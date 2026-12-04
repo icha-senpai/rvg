@@ -190,8 +190,35 @@ Future writers must validate ownership and references, keep archived cycles
 read-only, and keep one default account per owner. Derive balances from
 receipts using checked integer arithmetic. Transfer and settlement receipts
 must be corrected through their originating workflow, not edited as manual
-entries. Their links remain unwritten until those workflows have storage.
+entries. Settlement links remain unwritten until that workflow has storage.
 No balances, first wipe, accounts, receipts, or transfers are created here.
+
+## Funds Transfers
+
+`ledger_fund_transfer_request` stores the funds portion of Horizon 1's
+`ledger_transfer_requests`. It pins the source account and either a Horizon
+destination account or an external destination. Account IDs resolve the owners;
+the requester and reviewers are recorded separately. The wipe cycle, exact
+amount in hundredths, currency, and effective date are retained.
+
+Pending and rejected requests have no receipt links. Completion records the
+approval, posting time, and original receipt IDs. Reversal keeps that history
+and adds its own actor, timestamp, and compensating receipt IDs. An external
+payout has only a source-side receipt, including on reversal. Receipts use
+`LedgerReceiptOrigin::Transfer` and reversing receipts point to their originals.
+The receipt schema itself does not change.
+
+The table is private, additive, and unseeded. Future reducers must check
+authorization by state and account, distinct internal accounts, matching
+currencies, positive amounts within receipt range, and writable wipe cycles.
+Post approval and receipts in the same transaction. Reverse only a completed
+request and post the compensating receipts on the original accounts atomically.
+These checks and state transitions are not implemented by this slice.
+
+A future import must map posted transfers to their actual receipt accounts.
+If a historical request has no receipt, or its reversal points to a different
+account than the original, flag ambiguous or conflicting mappings for review;
+do not infer them from today's defaults or post any new receipts.
 
 ## Deferred Domain Tables
 
@@ -200,7 +227,7 @@ No balances, first wipe, accounts, receipts, or transfers are created here.
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
 | Ledger assets, trades, inventory, and audit | `ledger_ship_assets`, `ledger_trades`, `ledger_inventory_items`, `ledger_activity_logs` and receipt ship references | Retain account/wipe ownership, exact fixed-point quantities and prices, and original receipt and audit links. |
-| Transfers | `ledger_transfer_requests` | Retain both owners, approval and reversal actors, status history, and links to the original and reversing receipts. |
+| Inventory transfers | `ledger_transfer_requests` inventory rows and inventory provenance columns | Retain both owners, exact quantities, source and destination inventory items, and approval history when inventory is modeled. |
 | Settlements | `operation_settlements` and runtime balance fields on `operation_participants` | Retain draft/final/reopened state, starting and ending balances, and original receipt and inventory links. Verify that import cannot replay payouts. |
 | UEX catalog | `uex_companies`, `uex_factions`, `uex_jurisdictions`, `uex_star_systems`, `uex_planets`, `uex_moons`, `uex_cities`, `uex_space_stations`, `uex_outposts`, `uex_poi`, `uex_terminals`, `uex_categories`, `uex_commodities`, `uex_items`, `uex_vehicles`, `uex_category_attributes`, `uex_item_attributes` | Key retained reference data by UEX identifiers; decide which values to refresh from UEX rather than copy. |
 | UEX prices and sync | `uex_sync_runs`, `uex_commodity_prices`, `uex_item_prices`, `uex_fuel_prices`, `uex_vehicle_purchase_prices`, `uex_vehicle_rental_prices`, `uex_vehicle_loaners`, `uex_refinery_capacities`, `uex_refinery_yields`, `uex_currencies_index`, `uex_game_versions` | Retain exact values and source provenance where needed; distinguish refreshable snapshots from data referenced by historical ledger rows. |

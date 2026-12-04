@@ -1,5 +1,7 @@
 use spacetimedb::{SpacetimeType, Timestamp, table};
 
+mod transfers;
+
 #[derive(SpacetimeType)]
 pub enum LedgerWipeKind {
     None,
