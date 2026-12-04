@@ -1,5 +1,6 @@
 mod access;
 mod discord;
+mod media;
 mod operations;
 mod promotions;
 mod squadrons;
