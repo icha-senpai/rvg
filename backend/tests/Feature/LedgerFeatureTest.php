@@ -6,8 +6,8 @@ use App\Models\LedgerAccount;
 use App\Models\LedgerInventoryItem;
 use App\Models\LedgerShipAsset;
 use App\Models\LedgerTrade;
-use App\Models\LedgerTransferRequest;
 use App\Models\LedgerTransaction;
+use App\Models\LedgerTransferRequest;
 use App\Models\Role;
 use App\Models\Squadron;
 use App\Models\SquadronMember;
@@ -44,6 +44,33 @@ class LedgerFeatureTest extends TestCase
                 ->component('Member/Ledger')
                 ->where('ledger.account.name', 'Personal Ledger')
                 ->where('ledger.activeWipeFilter', 'current')
+            );
+    }
+
+    public function test_personal_fleet_shows_all_saved_ships_in_acquisition_order(): void
+    {
+        config()->set('services.ledger.enabled', true);
+
+        $member = $this->memberUser();
+        $ledgerUrl = route('ledger.index');
+        $this->actingAs($member)->from($ledgerUrl);
+
+        foreach (range(1, 6) as $shipNumber) {
+            $this->post(route('ledger.ships.store'), [
+                'vehicle_uex_id' => $shipNumber,
+                'custom_name' => "Ship {$shipNumber}",
+                'acquired_at' => now()->subDays($shipNumber)->toDateString(),
+            ])->assertSessionHasNoErrors()->assertRedirect($ledgerUrl);
+        }
+
+        $this->assertDatabaseCount('ledger_ship_assets', 6);
+
+        $this->get($ledgerUrl)
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('ledger.shipAssets', 6)
+                ->where('ledger.shipAssets.0.custom_name', 'Ship 1')
+                ->where('ledger.shipAssets.5.custom_name', 'Ship 6')
             );
     }
 
