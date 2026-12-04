@@ -79,6 +79,66 @@ export const CurrentUser = __t.object("CurrentUser", {
 });
 export type CurrentUser = __Infer<typeof CurrentUser>;
 
+export const DiscordAnnouncementDelivery = __t.object("DiscordAnnouncementDelivery", {
+  deliveryKey: __t.u128(),
+  operationId: __t.u64(),
+  discordChannelId: __t.u64(),
+  discordMessageId: __t.u64(),
+  deliveredAt: __t.timestamp(),
+  removedAt: __t.option(__t.timestamp()),
+  lastAppliedJobId: __t.option(__t.u64()),
+});
+export type DiscordAnnouncementDelivery = __Infer<typeof DiscordAnnouncementDelivery>;
+
+export const DiscordJob = __t.object("DiscordJob", {
+  id: __t.u64(),
+  idempotencyKey: __t.string(),
+  operationId: __t.u64(),
+  get effect() {
+    return DiscordJobEffect;
+  },
+  get status() {
+    return DiscordJobStatus;
+  },
+  attempts: __t.u32(),
+  availableAt: __t.timestamp(),
+  claimedBy: __t.option(__t.identity()),
+  leaseExpiresAt: __t.option(__t.timestamp()),
+  lastAttemptAt: __t.option(__t.timestamp()),
+  completedAt: __t.option(__t.timestamp()),
+  lastErrorCode: __t.option(__t.string()),
+  createdAt: __t.timestamp(),
+});
+export type DiscordJob = __Infer<typeof DiscordJob>;
+
+// The tagged union or sum type for the algebraic type `DiscordJobEffect`.
+export const DiscordJobEffect = __t.enum("DiscordJobEffect", {
+  UpsertAnnouncement: __t.u64(),
+  RemoveAnnouncement: __t.u64(),
+  get ProvisionVoiceChannel() {
+    return DiscordVoiceChannelProvision;
+  },
+  RemoveVoiceChannel: __t.u64(),
+});
+export type DiscordJobEffect = __Infer<typeof DiscordJobEffect>;
+
+// The tagged union or sum type for the algebraic type `DiscordJobStatus`.
+export const DiscordJobStatus = __t.enum("DiscordJobStatus", {
+  Pending: __t.unit(),
+  Processing: __t.unit(),
+  Completed: __t.unit(),
+  Failed: __t.unit(),
+  NeedsReconciliation: __t.unit(),
+  Superseded: __t.unit(),
+});
+export type DiscordJobStatus = __Infer<typeof DiscordJobStatus>;
+
+export const DiscordVoiceChannelProvision = __t.object("DiscordVoiceChannelProvision", {
+  voiceChannelId: __t.u64(),
+  discordGuildId: __t.u64(),
+});
+export type DiscordVoiceChannelProvision = __Infer<typeof DiscordVoiceChannelProvision>;
+
 export const HorizonUser = __t.object("HorizonUser", {
   id: __t.u64(),
   get status() {

@@ -90,13 +90,32 @@ must enforce manager access and reject attendance changes after settlement
 finalization unless reopened. Report text corrections must not silently change
 the roster or a settlement's attendance basis.
 
+## Discord Orchestration
+
+| Horizon 1 storage or effect | Horizon 2 disposition |
+| --- | --- |
+| `operations.discord_message_targets` / `discord_message_id` | `discord_announcement_delivery` tracks one Discord message per operation and channel, plus removal time and the last applied job when known. Legacy IDs without a verifiable channel must not be guessed. |
+| Inline announcement and voice-channel calls | `discord_job` stores one typed effect for one target, with an idempotency key, attempt/lease state, and a sanitized error code. Cleanup jobs can retain the Discord channel ID after the internal voice layout is removed. |
+
+Both tables are private, additive, and unseeded. Enqueueing must eventually be
+atomic with the originating operation change, and claims and acknowledgements
+must be limited to the authorized worker. Future reducers must resolve and
+recheck audience access before sending, prevent stale jobs from overwriting
+newer delivery state, and reconcile uncertain responses before retrying a
+Discord create. A database idempotency key alone does not make an external
+send exactly-once. Voice provisioning continues to use the existing layout
+table for the resulting Discord ID.
+
+No worker, reducers, target selection, imports, or external effects are added
+here. Ping policy and edit-versus-repost behavior remain open in the
+[operations behavior map](operations-behavior-map.md#decisions-before-implementation).
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
-| Discord orchestration | Discord announcement targets on `operations` and external channel setup/cleanup effects | Design durable per-target jobs and delivery state separately from the runtime layout and presence scans. |
 | Squadrons | `squadrons`, `squadron_members` | Retain stable squadron and membership references, command scopes, and Discord routing metadata. |
 | Promotions | `promotion_offers` | Preserve offer state, actors, deadlines, and terminal history; map resulting access grants separately. |
 | Media | `media` and operation image/icon fields | Keep object metadata, ownership, and access in SpaceTimeDB. Keep binaries in object storage and verify that references resolve. |
