@@ -1014,6 +1014,51 @@ export const OperationStatus = __t.enum("OperationStatus", {
 });
 export type OperationStatus = __Infer<typeof OperationStatus>;
 
+export const OperationTemplate = __t.object("OperationTemplate", {
+  id: __t.u64(),
+  get scope() {
+    return OperationTemplateScope;
+  },
+  name: __t.string(),
+  createdByUserId: __t.u64(),
+  title: __t.option(__t.string()),
+  description: __t.option(__t.string()),
+  extendedDescription: __t.option(__t.string()),
+  get kind() {
+    return __t.option(OperationKind);
+  },
+  gameplayType: __t.option(__t.string()),
+  branch: __t.option(__t.string()),
+  strictness: __t.option(__t.string()),
+  startLocation: __t.option(__t.string()),
+  operationLocation: __t.option(__t.string()),
+  get defaultVisibility() {
+    return __t.option(OperationVisibility);
+  },
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type OperationTemplate = __Infer<typeof OperationTemplate>;
+
+export const OperationTemplateRole = __t.object("OperationTemplateRole", {
+  id: __t.u64(),
+  templateId: __t.u64(),
+  name: __t.option(__t.string()),
+  displayName: __t.string(),
+  capacity: __t.option(__t.u32()),
+  isRequired: __t.bool(),
+  sortOrder: __t.u32(),
+});
+export type OperationTemplateRole = __Infer<typeof OperationTemplateRole>;
+
+// The tagged union or sum type for the algebraic type `OperationTemplateScope`.
+export const OperationTemplateScope = __t.enum("OperationTemplateScope", {
+  Personal: __t.u64(),
+  Squadron: __t.u64(),
+  Organization: __t.unit(),
+});
+export type OperationTemplateScope = __Infer<typeof OperationTemplateScope>;
+
 // The tagged union or sum type for the algebraic type `OperationVisibility`.
 export const OperationVisibility = __t.enum("OperationVisibility", {
   Open: __t.unit(),

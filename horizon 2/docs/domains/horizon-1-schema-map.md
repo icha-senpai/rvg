@@ -53,6 +53,29 @@ map](operations-behavior-map.md#decisions-before-implementation) tracks the
 open workflow and visibility decisions. This slice adds storage only: no
 reducers, public views, imports, or backfills.
 
+## Operation Templates
+
+`operation_template` stores typed defaults from `operation_templates`:
+title, descriptions, operation kind, gameplay type, branch, strictness,
+locations, and suggested visibility. Scope is personal, squadron, or
+organization-wide (legacy `global`). Template scope governs access to the
+template, not ownership or audience of the resulting operation. The creator
+is recorded independently of scope.
+
+`operation_template_role` stores ordered role defaults with their name,
+display label, optional capacity, and required flag. Missing capacity means
+unlimited; zero means closed. A future import should prefer the typed role
+entries, using legacy `slots` only when the role list was absent. Do not
+reuse legacy role IDs or turn CSV squadron names into audience links.
+
+Both tables are private, additive, and unseeded. They store no dates for the
+operation, owning squadron defaults, audience links, signups, Discord state,
+or settlement data. A future writer must authorize template use separately
+from operation creation, choose the owner and audience on the new draft, and
+copy role defaults to fresh operation role rows. Changes to a template must
+not affect existing operations. No editor, reducers, views, or imports are
+added here.
+
 ## Operation Runtime
 
 | Horizon 1 storage | Horizon 2 disposition |
@@ -403,7 +426,6 @@ categories. No imports, content rendering, user views, or writers are added.
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
-| Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
 
 Historical drop-only migrations for `companies`, `company_members`, `events`,

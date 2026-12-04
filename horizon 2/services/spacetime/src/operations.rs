@@ -1,6 +1,7 @@
 mod after_action;
 mod runtime;
 mod settlement;
+mod templates;
 
 use spacetimedb::{SpacetimeType, Timestamp, table};
 
