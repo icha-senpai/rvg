@@ -40,6 +40,11 @@ pub mod operation_status_type;
 pub mod operation_type;
 pub mod operation_visibility_type;
 pub mod operation_voice_channel_type;
+pub mod squadron_membership_status_type;
+pub mod squadron_membership_type;
+pub mod squadron_role_type;
+pub mod squadron_status_type;
+pub mod squadron_type;
 pub mod sync_citizen_identity_reducer;
 
 pub use access_permission_type::AccessPermission;
@@ -76,6 +81,11 @@ pub use operation_status_type::OperationStatus;
 pub use operation_type::Operation;
 pub use operation_visibility_type::OperationVisibility;
 pub use operation_voice_channel_type::OperationVoiceChannel;
+pub use squadron_membership_status_type::SquadronMembershipStatus;
+pub use squadron_membership_type::SquadronMembership;
+pub use squadron_role_type::SquadronRole;
+pub use squadron_status_type::SquadronStatus;
+pub use squadron_type::Squadron;
 pub use sync_citizen_identity_reducer::sync_citizen_identity;
 
 #[derive(Clone, PartialEq, Debug)]

@@ -1,6 +1,7 @@
 mod access;
 mod discord;
 mod operations;
+mod squadrons;
 mod users;
 
 use spacetimedb::{ReducerContext, reducer};

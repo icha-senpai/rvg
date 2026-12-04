@@ -377,3 +377,63 @@ export const OperationVoiceChannel = __t.object("OperationVoiceChannel", {
 });
 export type OperationVoiceChannel = __Infer<typeof OperationVoiceChannel>;
 
+export const Squadron = __t.object("Squadron", {
+  id: __t.u64(),
+  slug: __t.string(),
+  name: __t.string(),
+  get status() {
+    return SquadronStatus;
+  },
+  branch: __t.option(__t.string()),
+  division: __t.option(__t.string()),
+  motto: __t.option(__t.string()),
+  description: __t.option(__t.string()),
+  primaryColor: __t.option(__t.string()),
+  secondaryColor: __t.option(__t.string()),
+  recruiting: __t.bool(),
+  recruitmentMessage: __t.option(__t.string()),
+  discordChannelId: __t.option(__t.u64()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type Squadron = __Infer<typeof Squadron>;
+
+export const SquadronMembership = __t.object("SquadronMembership", {
+  userId: __t.u64(),
+  squadronId: __t.u64(),
+  get status() {
+    return SquadronMembershipStatus;
+  },
+  get role() {
+    return SquadronRole;
+  },
+  joinedAt: __t.option(__t.timestamp()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type SquadronMembership = __Infer<typeof SquadronMembership>;
+
+// The tagged union or sum type for the algebraic type `SquadronMembershipStatus`.
+export const SquadronMembershipStatus = __t.enum("SquadronMembershipStatus", {
+  Pending: __t.unit(),
+  Active: __t.unit(),
+  Banned: __t.unit(),
+});
+export type SquadronMembershipStatus = __Infer<typeof SquadronMembershipStatus>;
+
+// The tagged union or sum type for the algebraic type `SquadronRole`.
+export const SquadronRole = __t.enum("SquadronRole", {
+  Member: __t.unit(),
+  Lieutenant: __t.unit(),
+  Leader: __t.unit(),
+});
+export type SquadronRole = __Infer<typeof SquadronRole>;
+
+// The tagged union or sum type for the algebraic type `SquadronStatus`.
+export const SquadronStatus = __t.enum("SquadronStatus", {
+  Active: __t.unit(),
+  Inactive: __t.unit(),
+  Disbanded: __t.unit(),
+});
+export type SquadronStatus = __Infer<typeof SquadronStatus>;
+

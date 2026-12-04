@@ -44,9 +44,8 @@ Do not seed grants from Citizen iD or Discord role claims.
 | `operation_roles` | `operation_role` stores stable role IDs, display metadata, capacity, minimums, required flags, and sort order. The effects of requirements on signup/start remain undecided; the legacy requirements JSON is not ported here. |
 | `operation_participants` | `operation_participant` stores pre-start signup, one optional role ID, notes, and an optional sign-off timestamp. A key derived from operation and user IDs preserves one signup per pair. `slot`, runtime status, and final attendance are not part of this signup row. |
 
-All four tables are private, additive, and unseeded. User references are
-Horizon 2 IDs, and squadron references stay unwritten until a Horizon 2
-squadron source exists. Reducers must validate referenced rows and require an
+All four tables are private, additive, and unseeded. User and squadron
+references use Horizon 2 IDs. Reducers must validate referenced rows and require an
 assigned role to belong to the same operation. An audience link is not a
 management grant, and the presence of a sign-off timestamp does not decide
 whether a role still consumes capacity. The [operations behavior
@@ -110,15 +109,36 @@ No worker, reducers, target selection, imports, or external effects are added
 here. Ping policy and edit-versus-repost behavior remain open in the
 [operations behavior map](operations-behavior-map.md#decisions-before-implementation).
 
+## Squadrons and Membership
+
+| Horizon 1 storage | Horizon 2 disposition |
+| --- | --- |
+| `squadrons` | `squadron` stores stable IDs, unique names and slugs, lifecycle status, identity and recruiting fields, and the optional Discord routing channel. Operation owners and audience links can reference this ID without changing their existing schema. |
+| `squadron_members` | `squadron_membership` stores one current row per Horizon user across all squadrons, including pending applications and bans. It stores local member, lieutenant, and leader roles separately from global access grants. |
+
+Both tables are private, additive, and unseeded. The active leader membership
+is the command source; there is no duplicate `leader_id` on the squadron.
+Future reducers must check active status for command, enforce one active
+leader and the lieutenant cap, and perform leadership transfers atomically.
+Leaving or removal ends the current membership; history belongs in a future
+audit record, not in rows that block new applications. A pending application
+or ban does not grant command.
+
+A future import must flag duplicate memberships and disagreements between
+`squadrons.leader_id` and membership roles for review. Do not infer leadership
+from Discord or global roles. Legacy Discord sync health must be rechecked,
+not carried forward as proof that a link works; emblem paths remain deferred
+to media. No memberships are imported, no access changes, and no Discord
+sync is triggered by this slice.
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
-| Squadrons | `squadrons`, `squadron_members` | Retain stable squadron and membership references, command scopes, and Discord routing metadata. |
 | Promotions | `promotion_offers` | Preserve offer state, actors, deadlines, and terminal history; map resulting access grants separately. |
-| Media | `media` and operation image/icon fields | Keep object metadata, ownership, and access in SpaceTimeDB. Keep binaries in object storage and verify that references resolve. |
+| Media | `media`, operation image/icon fields, and `squadrons.emblem_path` | Keep object metadata, ownership, and access in SpaceTimeDB. Keep binaries in object storage and verify that references resolve. |
 | Ledger | `wipe_cycles`, `ledger_accounts`, `ledger_ship_assets`, `ledger_transactions`, `ledger_trades`, `ledger_inventory_items`, `ledger_activity_logs` | Retain account/wipe ownership, exact fixed-point amounts and quantities, and receipt provenance. Do not turn financial decimals into floats. |
 | Transfers | `ledger_transfer_requests` | Retain both owners, approval and reversal actors, status history, and links to the original and reversing receipts. |
 | Settlements | `operation_settlements` and runtime balance fields on `operation_participants` | Retain draft/final/reopened state, starting and ending balances, and original receipt and inventory links. Verify that import cannot replay payouts. |
