@@ -145,6 +145,24 @@ export const Operation = __t.object("Operation", {
 });
 export type Operation = __Infer<typeof Operation>;
 
+export const OperationAfterActionReport = __t.object("OperationAfterActionReport", {
+  id: __t.u64(),
+  operationId: __t.u64(),
+  body: __t.option(__t.string()),
+  recordedByUserId: __t.option(__t.u64()),
+  recordedAt: __t.timestamp(),
+});
+export type OperationAfterActionReport = __Infer<typeof OperationAfterActionReport>;
+
+// The tagged union or sum type for the algebraic type `OperationAttendanceOutcome`.
+export const OperationAttendanceOutcome = __t.enum("OperationAttendanceOutcome", {
+  Attended: __t.unit(),
+  NoShow: __t.unit(),
+  SignedOffEarly: __t.unit(),
+  Excused: __t.unit(),
+});
+export type OperationAttendanceOutcome = __Infer<typeof OperationAttendanceOutcome>;
+
 export const OperationAudienceSquadron = __t.object("OperationAudienceSquadron", {
   operationId: __t.u64(),
   squadronId: __t.u64(),
@@ -181,6 +199,44 @@ export const OperationParticipant = __t.object("OperationParticipant", {
 });
 export type OperationParticipant = __Infer<typeof OperationParticipant>;
 
+// The tagged union or sum type for the algebraic type `OperationPresenceKind`.
+export const OperationPresenceKind = __t.enum("OperationPresenceKind", {
+  Present: __t.unit(),
+  NotObserved: __t.unit(),
+  WalkIn: __t.unit(),
+});
+export type OperationPresenceKind = __Infer<typeof OperationPresenceKind>;
+
+export const OperationPresenceObservation = __t.object("OperationPresenceObservation", {
+  userId: __t.u64(),
+  get kind() {
+    return OperationPresenceKind;
+  },
+});
+export type OperationPresenceObservation = __Infer<typeof OperationPresenceObservation>;
+
+export const OperationPresenceSync = __t.object("OperationPresenceSync", {
+  id: __t.u64(),
+  operationId: __t.u64(),
+  syncedByUserId: __t.option(__t.u64()),
+  syncedAt: __t.timestamp(),
+  sourceDiscordChannelIds: __t.array(__t.u64()),
+  get observations() {
+    return __t.array(OperationPresenceObservation);
+  },
+});
+export type OperationPresenceSync = __Infer<typeof OperationPresenceSync>;
+
+export const OperationReportAttendance = __t.object("OperationReportAttendance", {
+  attendanceKey: __t.u128(),
+  reportId: __t.u64(),
+  userId: __t.u64(),
+  get outcome() {
+    return OperationAttendanceOutcome;
+  },
+});
+export type OperationReportAttendance = __Infer<typeof OperationReportAttendance>;
+
 export const OperationRole = __t.object("OperationRole", {
   id: __t.u64(),
   operationId: __t.u64(),
@@ -195,6 +251,42 @@ export const OperationRole = __t.object("OperationRole", {
   updatedAt: __t.timestamp(),
 });
 export type OperationRole = __Infer<typeof OperationRole>;
+
+export const OperationRuntimeMember = __t.object("OperationRuntimeMember", {
+  memberKey: __t.u128(),
+  operationId: __t.u64(),
+  userId: __t.u64(),
+  get source() {
+    return OperationRuntimeSource;
+  },
+  get status() {
+    return OperationRuntimeStatus;
+  },
+  voiceChannelId: __t.option(__t.u64()),
+  lastConfirmedPresentAt: __t.option(__t.timestamp()),
+  notes: __t.option(__t.string()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type OperationRuntimeMember = __Infer<typeof OperationRuntimeMember>;
+
+// The tagged union or sum type for the algebraic type `OperationRuntimeSource`.
+export const OperationRuntimeSource = __t.enum("OperationRuntimeSource", {
+  Signup: __t.unit(),
+  DiscordWalkIn: __t.unit(),
+  ManualWalkIn: __t.unit(),
+});
+export type OperationRuntimeSource = __Infer<typeof OperationRuntimeSource>;
+
+// The tagged union or sum type for the algebraic type `OperationRuntimeStatus`.
+export const OperationRuntimeStatus = __t.enum("OperationRuntimeStatus", {
+  Active: __t.unit(),
+  NotObserved: __t.unit(),
+  Excused: __t.unit(),
+  Finished: __t.unit(),
+  TechnicalIssue: __t.unit(),
+});
+export type OperationRuntimeStatus = __Infer<typeof OperationRuntimeStatus>;
 
 // The tagged union or sum type for the algebraic type `OperationStatus`.
 export const OperationStatus = __t.enum("OperationStatus", {
@@ -213,4 +305,15 @@ export const OperationVisibility = __t.enum("OperationVisibility", {
   Private: __t.unit(),
 });
 export type OperationVisibility = __Infer<typeof OperationVisibility>;
+
+export const OperationVoiceChannel = __t.object("OperationVoiceChannel", {
+  id: __t.u64(),
+  operationId: __t.u64(),
+  name: __t.string(),
+  sortOrder: __t.u32(),
+  discordChannelId: __t.option(__t.u64()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type OperationVoiceChannel = __Infer<typeof OperationVoiceChannel>;
 
