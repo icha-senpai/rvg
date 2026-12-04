@@ -377,6 +377,55 @@ export const OperationVoiceChannel = __t.object("OperationVoiceChannel", {
 });
 export type OperationVoiceChannel = __Infer<typeof OperationVoiceChannel>;
 
+// The tagged union or sum type for the algebraic type `PromotionBranch`.
+export const PromotionBranch = __t.enum("PromotionBranch", {
+  Industries: __t.unit(),
+  Defence: __t.unit(),
+  Frontiers: __t.unit(),
+  Lifelines: __t.unit(),
+});
+export type PromotionBranch = __Infer<typeof PromotionBranch>;
+
+export const PromotionCancellation = __t.object("PromotionCancellation", {
+  at: __t.timestamp(),
+  byUserId: __t.option(__t.u64()),
+});
+export type PromotionCancellation = __Infer<typeof PromotionCancellation>;
+
+export const PromotionOffer = __t.object("PromotionOffer", {
+  id: __t.u64(),
+  recipientUserId: __t.u64(),
+  issuedByUserId: __t.u64(),
+  fromRoleId: __t.u64(),
+  toRoleId: __t.u64(),
+  get branch() {
+    return __t.option(PromotionBranch);
+  },
+  get state() {
+    return PromotionOfferState;
+  },
+  issuedAt: __t.timestamp(),
+  expiresAt: __t.timestamp(),
+});
+export type PromotionOffer = __Infer<typeof PromotionOffer>;
+
+// The tagged union or sum type for the algebraic type `PromotionOfferState`.
+export const PromotionOfferState = __t.enum("PromotionOfferState", {
+  Pending: __t.unit(),
+  Accepted: __t.timestamp(),
+  get Canceled() {
+    return PromotionCancellation;
+  },
+  Expired: __t.timestamp(),
+});
+export type PromotionOfferState = __Infer<typeof PromotionOfferState>;
+
+export const PromotionPendingOffer = __t.object("PromotionPendingOffer", {
+  recipientUserId: __t.u64(),
+  offerId: __t.u64(),
+});
+export type PromotionPendingOffer = __Infer<typeof PromotionPendingOffer>;
+
 export const Squadron = __t.object("Squadron", {
   id: __t.u64(),
   slug: __t.string(),
