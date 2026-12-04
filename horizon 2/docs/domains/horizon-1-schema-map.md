@@ -304,10 +304,49 @@ signed integer hundredths (`DECIMAL(18,2)`) in the recorded currency. A
 missing price is not zero, and recording a price does not create an expense.
 Future writers must validate ship and linked row ownership and wipe scope
 before linking, and must not remove historical receipts when retiring a ship.
-Trade ship references remain deferred to the trade schema. A future import
-must crosswalk Horizon record IDs and flag missing or mismatched links; a UEX
-model ID is not an owned ship ID. No import, assignment logic, or payouts
-are added here.
+A future import must crosswalk Horizon record IDs and flag missing or
+mismatched links; a UEX model ID is not an owned ship ID. No import,
+assignment logic, or payouts are added here.
+
+## Ledger Trades
+
+`ledger_trade` maps Horizon 1's `ledger_trades`. The ledger account identifies
+the owner, and each trade records the wipe cycle, historical currency,
+optional ship, and external UEX commodity and terminal IDs. Quantities and
+cargo capacity retain four decimal places; unit prices, booked costs,
+revenue, and profit retain two. Signed profit fields preserve losses.
+
+Horizon 1 adds trade profit to an estimated balance, separate from its
+posted transactions. A trade is not a cash receipt in Horizon 2: do not
+create one on import or count its profit again in posted balances. A future
+import must retain stored results without recalculating them, reconcile
+totals per account, wipe, and currency, and flag mismatched owner or ship
+links. Horizon 1 trades have no currency column; verify the associated
+account's currency before mapping it rather than guessing.
+
+The table is private, additive, and unseeded. Future writers must validate
+ownership and wipe scope, keep archived cycles read-only, and settle on
+checked fixed-point arithmetic and a rounding rule for new trades. No
+imports, price lookups, balance updates, or receipt writes are added here.
+
+## Ledger Audit History
+
+`ledger_audit_event` maps `ledger_activity_logs`. It separates the acting user
+from the affected ledger owner and records the action, target kind and
+optional ID, wipe cycle, and timestamp. A global wipe event has no ledger
+owner; it is not a treasury event. Transfer and settlement events can share
+a typed correlation without merging the logs for different owners.
+
+The table is private, additive, and unseeded. Future writers must append
+audit events atomically with the underlying change and retain them when a
+target is removed. Audit entries are history, not receipts or instructions
+to replay. The typed details can hold exact amounts and quantities plus a
+sanitized summary; the legacy arbitrary metadata JSON is not copied.
+
+A future import must preserve stable action labels, map targets and owners
+through reviewed IDs, and flag unknown or missing references rather than
+assigning them to another owner's ledger. A missing legacy actor or target ID
+can stay unset. No import, audit-writing logic, or client views are added.
 
 ## Deferred Domain Tables
 
@@ -315,7 +354,6 @@ are added here.
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
-| Ledger trades and audit | `ledger_trades`, `ledger_activity_logs` | Retain owner and wipe scope, exact fixed-point quantities and prices, ship references, and original receipt and audit links. |
 | UEX catalog | `uex_companies`, `uex_factions`, `uex_jurisdictions`, `uex_star_systems`, `uex_planets`, `uex_moons`, `uex_cities`, `uex_space_stations`, `uex_outposts`, `uex_poi`, `uex_terminals`, `uex_categories`, `uex_commodities`, `uex_items`, `uex_vehicles`, `uex_category_attributes`, `uex_item_attributes` | Key retained reference data by UEX identifiers; decide which values to refresh from UEX rather than copy. |
 | UEX prices and sync | `uex_sync_runs`, `uex_commodity_prices`, `uex_item_prices`, `uex_fuel_prices`, `uex_vehicle_purchase_prices`, `uex_vehicle_rental_prices`, `uex_vehicle_loaners`, `uex_refinery_capacities`, `uex_refinery_yields`, `uex_currencies_index`, `uex_game_versions` | Retain exact values and source provenance where needed; distinguish refreshable snapshots from data referenced by historical ledger rows. |
 | Archive | `archive_topics`, `archive_entries`, `archive_categories`, `archive_tags`, `archive_category_entry`, `archive_entry_tag` | Preserve authorship, taxonomy links, topic-less entries, and deliberate archival/deletion state. |
