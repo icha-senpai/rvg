@@ -226,7 +226,8 @@ do not infer them from today's defaults or post any new receipts.
 belongs directly to a member, squadron, or the Horizon treasury in one wipe
 cycle, not to a cash account. It stores the UEX item, component, or commodity
 identifier (or a custom record), along with display metadata, unit, location,
-and status. Ship assignment is deferred until ship assets exist.
+and status. Ship assignment uses a separate link, described under Ledger Ship
+Assets.
 
 Quantities use integer ten-thousandths (`DECIMAL(18,4)`); optional purchase
 prices and estimated values use integer hundredths (`DECIMAL(18,2)`) in the
@@ -290,13 +291,31 @@ earlier settlement details; flag missing evidence rather than rebuilding
 history from current data. No settlement reducers, imports, or ledger writes
 are added here.
 
+## Ledger Ship Assets
+
+| Horizon 1 storage | Horizon 2 disposition |
+| --- | --- |
+| `ledger_ship_assets` | `ledger_ship_asset` stores one tracked ship with a personal, squadron, or treasury owner and a wipe cycle. It preserves the optional external UEX vehicle ID, label, location, status, and acquisition details. Identical vehicle models or labels can refer to distinct ships. |
+| `ledger_transactions.related_ship_asset_id` | `ledger_receipt_ship` maps a receipt to at most one related ship. Receipt and balance data are unchanged. |
+| `ledger_inventory_items.assigned_ship_asset_id` | `ledger_inventory_ship` maps an inventory item to at most one assigned ship. Many receipts and items can refer to the same ship. |
+
+All three tables are private, additive, and unseeded. Purchase prices use
+signed integer hundredths (`DECIMAL(18,2)`) in the recorded currency. A
+missing price is not zero, and recording a price does not create an expense.
+Future writers must validate ship and linked row ownership and wipe scope
+before linking, and must not remove historical receipts when retiring a ship.
+Trade ship references remain deferred to the trade schema. A future import
+must crosswalk Horizon record IDs and flag missing or mismatched links; a UEX
+model ID is not an owned ship ID. No import, assignment logic, or payouts
+are added here.
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
-| Ledger ship assets, trades, and audit | `ledger_ship_assets`, `ledger_trades`, `ledger_activity_logs`, and ship references from receipts and inventory | Retain owner and wipe scope, exact fixed-point quantities and prices, and original receipt and audit links. |
+| Ledger trades and audit | `ledger_trades`, `ledger_activity_logs` | Retain owner and wipe scope, exact fixed-point quantities and prices, ship references, and original receipt and audit links. |
 | UEX catalog | `uex_companies`, `uex_factions`, `uex_jurisdictions`, `uex_star_systems`, `uex_planets`, `uex_moons`, `uex_cities`, `uex_space_stations`, `uex_outposts`, `uex_poi`, `uex_terminals`, `uex_categories`, `uex_commodities`, `uex_items`, `uex_vehicles`, `uex_category_attributes`, `uex_item_attributes` | Key retained reference data by UEX identifiers; decide which values to refresh from UEX rather than copy. |
 | UEX prices and sync | `uex_sync_runs`, `uex_commodity_prices`, `uex_item_prices`, `uex_fuel_prices`, `uex_vehicle_purchase_prices`, `uex_vehicle_rental_prices`, `uex_vehicle_loaners`, `uex_refinery_capacities`, `uex_refinery_yields`, `uex_currencies_index`, `uex_game_versions` | Retain exact values and source provenance where needed; distinguish refreshable snapshots from data referenced by historical ledger rows. |
 | Archive | `archive_topics`, `archive_entries`, `archive_categories`, `archive_tags`, `archive_category_entry`, `archive_entry_tag` | Preserve authorship, taxonomy links, topic-less entries, and deliberate archival/deletion state. |

@@ -236,6 +236,12 @@ export const LedgerInventoryItem = __t.object("LedgerInventoryItem", {
 });
 export type LedgerInventoryItem = __Infer<typeof LedgerInventoryItem>;
 
+export const LedgerInventoryShip = __t.object("LedgerInventoryShip", {
+  inventoryItemId: __t.u64(),
+  shipAssetId: __t.u64(),
+});
+export type LedgerInventoryShip = __Infer<typeof LedgerInventoryShip>;
+
 // The tagged union or sum type for the algebraic type `LedgerInventorySource`.
 export const LedgerInventorySource = __t.enum("LedgerInventorySource", {
   Item: __t.u64(),
@@ -346,6 +352,33 @@ export const LedgerReceiptOrigin = __t.enum("LedgerReceiptOrigin", {
   OperationSettlement: __t.u64(),
 });
 export type LedgerReceiptOrigin = __Infer<typeof LedgerReceiptOrigin>;
+
+export const LedgerReceiptShip = __t.object("LedgerReceiptShip", {
+  receiptId: __t.u64(),
+  shipAssetId: __t.u64(),
+});
+export type LedgerReceiptShip = __Infer<typeof LedgerReceiptShip>;
+
+export const LedgerShipAsset = __t.object("LedgerShipAsset", {
+  id: __t.u64(),
+  get owner() {
+    return LedgerOwnerScope;
+  },
+  wipeCycleId: __t.u64(),
+  vehicleUexId: __t.option(__t.u64()),
+  customName: __t.option(__t.string()),
+  serialOrLabel: __t.option(__t.string()),
+  purchasePriceMinor: __t.option(__t.i64()),
+  currency: __t.string(),
+  acquisitionSource: __t.option(__t.string()),
+  currentLocation: __t.option(__t.string()),
+  status: __t.string(),
+  acquiredAt: __t.option(__t.timestamp()),
+  notes: __t.option(__t.string()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type LedgerShipAsset = __Infer<typeof LedgerShipAsset>;
 
 // The tagged union or sum type for the algebraic type `LedgerTransferDestination`.
 export const LedgerTransferDestination = __t.enum("LedgerTransferDestination", {
