@@ -205,6 +205,46 @@ export const LedgerFundTransferRequest = __t.object("LedgerFundTransferRequest",
 });
 export type LedgerFundTransferRequest = __Infer<typeof LedgerFundTransferRequest>;
 
+export const LedgerInventoryItem = __t.object("LedgerInventoryItem", {
+  id: __t.u64(),
+  get owner() {
+    return LedgerOwnerScope;
+  },
+  wipeCycleId: __t.u64(),
+  get source() {
+    return LedgerInventorySource;
+  },
+  customName: __t.option(__t.string()),
+  category: __t.option(__t.string()),
+  quantity1E4: __t.u64(),
+  unitLabel: __t.option(__t.string()),
+  locationName: __t.option(__t.string()),
+  terminalUexId: __t.option(__t.u64()),
+  purchasePriceMinor: __t.option(__t.i64()),
+  estimatedValueMinor: __t.option(__t.i64()),
+  currency: __t.string(),
+  status: __t.string(),
+  relatedOperationId: __t.option(__t.u64()),
+  operationSettlementId: __t.option(__t.u64()),
+  lastInventoryTransferId: __t.option(__t.u64()),
+  transferOriginItemId: __t.option(__t.u64()),
+  provenanceLocked: __t.bool(),
+  acquiredAt: __t.option(__t.timestamp()),
+  notes: __t.option(__t.string()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type LedgerInventoryItem = __Infer<typeof LedgerInventoryItem>;
+
+// The tagged union or sum type for the algebraic type `LedgerInventorySource`.
+export const LedgerInventorySource = __t.enum("LedgerInventorySource", {
+  Item: __t.u64(),
+  Component: __t.u64(),
+  Commodity: __t.u64(),
+  Custom: __t.unit(),
+});
+export type LedgerInventorySource = __Infer<typeof LedgerInventorySource>;
+
 // The tagged union or sum type for the algebraic type `LedgerOwnerScope`.
 export const LedgerOwnerScope = __t.enum("LedgerOwnerScope", {
   Personal: __t.u64(),
