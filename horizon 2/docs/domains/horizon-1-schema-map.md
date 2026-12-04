@@ -36,15 +36,33 @@ referenced records. Role slugs must be normalized by those reducers before
 lookup and insertion; unique strings alone do not reproduce SQL collation.
 Do not seed grants from Citizen iD or Discord role claims.
 
+## Scheduled Operations
+
+| Horizon 1 tables | Horizon 2 disposition |
+| --- | --- |
+| `operations` | `operation` stores scheduled metadata and typed lifecycle, scope, kind, and outcome. The creator and optional owning squadron are independent of additional `operation_audience_squadron` links. The links use IDs rather than CSV squadron names. |
+| `operation_roles` | `operation_role` stores stable role IDs, display metadata, capacity, minimums, required flags, and sort order. The effects of requirements on signup/start remain undecided; the legacy requirements JSON is not ported here. |
+| `operation_participants` | `operation_participant` stores pre-start signup, one optional role ID, notes, and an optional sign-off timestamp. A key derived from operation and user IDs preserves one signup per pair. `slot`, runtime status, and final attendance are not part of this signup row. |
+
+All four tables are private, additive, and unseeded. User references are
+Horizon 2 IDs, and squadron references stay unwritten until a Horizon 2
+squadron source exists. Reducers must validate referenced rows and require an
+assigned role to belong to the same operation. An audience link is not a
+management grant, and the presence of a sign-off timestamp does not decide
+whether a role still consumes capacity. The [operations behavior
+map](operations-behavior-map.md#decisions-before-implementation) tracks the
+open workflow and visibility decisions. This slice adds storage only: no
+reducers, public views, imports, or backfills.
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
-| Operations | `operations`, `operation_roles`, `operation_participants`, `operation_templates` | Separate owner from audience, retain canonical role assignments and participation history, and resolve the open decisions in the [operations behavior map](operations-behavior-map.md). Do not copy CSV squadron names or compatibility aliases. |
+| Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Runtime and attendance | `operation_discord_channels`, `operation_sync_runs` and runtime/reporting fields on `operations`, `operation_participants`, and `users` | Retain attendance outcomes, sync provenance, and report history. Design Discord job and delivery state separately. |
 | Squadrons | `squadrons`, `squadron_members` | Retain stable squadron and membership references, command scopes, and Discord routing metadata. |
 | Promotions | `promotion_offers` | Preserve offer state, actors, deadlines, and terminal history; map resulting access grants separately. |
-| Media | `media` | Keep object metadata, ownership, and access in SpaceTimeDB. Keep binaries in object storage and verify that references resolve. |
+| Media | `media` and operation image/icon fields | Keep object metadata, ownership, and access in SpaceTimeDB. Keep binaries in object storage and verify that references resolve. |
 | Ledger | `wipe_cycles`, `ledger_accounts`, `ledger_ship_assets`, `ledger_transactions`, `ledger_trades`, `ledger_inventory_items`, `ledger_activity_logs` | Retain account/wipe ownership, exact fixed-point amounts and quantities, and receipt provenance. Do not turn financial decimals into floats. |
 | Transfers | `ledger_transfer_requests` | Retain both owners, approval and reversal actors, status history, and links to the original and reversing receipts. |
 | Settlements | `operation_settlements` | Retain draft/final/reopened state and original receipt and inventory links. Verify that import cannot replay payouts. |
