@@ -43,6 +43,112 @@ export const AccessUserRole = __t.object("AccessUserRole", {
 });
 export type AccessUserRole = __Infer<typeof AccessUserRole>;
 
+export const ArchiveCategory = __t.object("ArchiveCategory", {
+  id: __t.u64(),
+  slug: __t.string(),
+  name: __t.string(),
+  description: __t.option(__t.string()),
+  sortOrder: __t.u32(),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+  deletedAt: __t.option(__t.timestamp()),
+});
+export type ArchiveCategory = __Infer<typeof ArchiveCategory>;
+
+export const ArchiveEntry = __t.object("ArchiveEntry", {
+  id: __t.u64(),
+  topicId: __t.option(__t.u64()),
+  slug: __t.string(),
+  title: __t.string(),
+  excerpt: __t.option(__t.string()),
+  get body() {
+    return __t.option(ArchiveEntryBody);
+  },
+  bannerMediaAssetId: __t.option(__t.u64()),
+  sortOrder: __t.u32(),
+  minimumRankLevel: __t.option(__t.u8()),
+  get publication() {
+    return ArchivePublication;
+  },
+  createdByUserId: __t.option(__t.u64()),
+  updatedByUserId: __t.option(__t.u64()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+  deletedAt: __t.option(__t.timestamp()),
+});
+export type ArchiveEntry = __Infer<typeof ArchiveEntry>;
+
+// The tagged union or sum type for the algebraic type `ArchiveEntryBody`.
+export const ArchiveEntryBody = __t.enum("ArchiveEntryBody", {
+  LegacyHtml: __t.string(),
+  get Structured() {
+    return ArchiveStructuredBody;
+  },
+});
+export type ArchiveEntryBody = __Infer<typeof ArchiveEntryBody>;
+
+export const ArchiveEntryCategory = __t.object("ArchiveEntryCategory", {
+  linkKey: __t.u128(),
+  entryId: __t.u64(),
+  categoryId: __t.u64(),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type ArchiveEntryCategory = __Infer<typeof ArchiveEntryCategory>;
+
+export const ArchiveEntryTag = __t.object("ArchiveEntryTag", {
+  linkKey: __t.u128(),
+  entryId: __t.u64(),
+  tagId: __t.u64(),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type ArchiveEntryTag = __Infer<typeof ArchiveEntryTag>;
+
+export const ArchivePublication = __t.object("ArchivePublication", {
+  enabled: __t.bool(),
+  publishedAt: __t.option(__t.timestamp()),
+});
+export type ArchivePublication = __Infer<typeof ArchivePublication>;
+
+export const ArchiveStructuredBody = __t.object("ArchiveStructuredBody", {
+  schemaVersion: __t.u32(),
+  documentJson: __t.string(),
+});
+export type ArchiveStructuredBody = __Infer<typeof ArchiveStructuredBody>;
+
+export const ArchiveTag = __t.object("ArchiveTag", {
+  id: __t.u64(),
+  slug: __t.string(),
+  name: __t.string(),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+  deletedAt: __t.option(__t.timestamp()),
+});
+export type ArchiveTag = __Infer<typeof ArchiveTag>;
+
+export const ArchiveTopic = __t.object("ArchiveTopic", {
+  id: __t.u64(),
+  slug: __t.string(),
+  title: __t.string(),
+  description: __t.option(__t.string()),
+  categoryId: __t.option(__t.u64()),
+  legacyCategoryLabel: __t.option(__t.string()),
+  cardMediaAssetId: __t.option(__t.u64()),
+  bannerMediaAssetId: __t.option(__t.u64()),
+  sortOrder: __t.u32(),
+  minimumRankLevel: __t.option(__t.u8()),
+  get publication() {
+    return ArchivePublication;
+  },
+  createdByUserId: __t.option(__t.u64()),
+  updatedByUserId: __t.option(__t.u64()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+  deletedAt: __t.option(__t.timestamp()),
+});
+export type ArchiveTopic = __Infer<typeof ArchiveTopic>;
+
 export const CitizenIdentity = __t.object("CitizenIdentity", {
   authIdentity: __t.identity(),
   horizonUserId: __t.u64(),

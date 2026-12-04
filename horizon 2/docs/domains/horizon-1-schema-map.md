@@ -375,13 +375,36 @@ and sync times are retained. These are refreshable snapshots, not a price
 history or authority for ownership, inventory, or booked ledger amounts.
 No imports, API calls, sync workers, reducers, or public views are added here.
 
+## Archive
+
+| Horizon 1 storage | Horizon 2 disposition |
+| --- | --- |
+| `archive_topics` | `archive_topic` keeps the title, unique slug, category link and legacy label, publication flag and date, rank threshold, sort order, and authorship. Card and banner images reference verified media assets, not legacy paths. |
+| `archive_entries` | `archive_entry` keeps content, authorship, and publication metadata. A missing topic is valid for entries filed directly under categories. The body distinguishes retained legacy HTML from a versioned structured document. |
+| `archive_categories` and `archive_tags` | `archive_category` and `archive_tag` keep separate slug namespaces. Topics may point to one category; entries can have multiple categories and tags. |
+| `archive_category_entry` and `archive_entry_tag` | `archive_entry_category` and `archive_entry_tag` retain link timestamps and use the entry/term pair as the identity. |
+
+All six tables are private, additive, and unseeded. `deleted_at` preserves
+recoverable trash separately from drafts and scheduled publication. Future
+writers must validate links, reserve a slug per topic or direct category
+as applicable, and keep trashed slugs reserved until explicitly released.
+Topic entries must not bypass a topic's visibility. Before exposing archive
+reads, map rank thresholds to Horizon access rules and check publication,
+trash, and parent visibility server-side; legacy thresholds are not grants.
+
+A future import must crosswalk user, taxonomy, and media IDs. Validate media
+objects before linking them and treat legacy HTML as untrusted content;
+convert or sanitize it before rendering. Keep trash and its surviving links
+without re-creating permanently deleted records. Review restore and purge
+cascades separately, especially when a direct entry is in multiple
+categories. No imports, content rendering, user views, or writers are added.
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
-| Archive | `archive_topics`, `archive_entries`, `archive_categories`, `archive_tags`, `archive_category_entry`, `archive_entry_tag` | Preserve authorship, taxonomy links, topic-less entries, and deliberate archival/deletion state. |
 
 Historical drop-only migrations for `companies`, `company_members`, `events`,
 `event_roles`, `event_members`, `missions`, and `mission_members` do not define
