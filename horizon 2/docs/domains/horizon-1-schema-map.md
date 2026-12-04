@@ -220,14 +220,37 @@ If a historical request has no receipt, or its reversal points to a different
 account than the original, flag ambiguous or conflicting mappings for review;
 do not infer them from today's defaults or post any new receipts.
 
+## Ledger Inventory
+
+`ledger_inventory_item` maps Horizon 1's `ledger_inventory_items`. A row
+belongs directly to a member, squadron, or the Horizon treasury in one wipe
+cycle, not to a cash account. It stores the UEX item, component, or commodity
+identifier (or a custom record), along with display metadata, unit, location,
+and status. Ship assignment is deferred until ship assets exist.
+
+Quantities use integer ten-thousandths (`DECIMAL(18,4)`); optional purchase
+prices and estimated values use integer hundredths (`DECIMAL(18,2)`) in the
+recorded currency. Missing values stay distinct from zero. A future import
+must parse decimals exactly, reconcile totals by owner, cycle, item and unit,
+and flag negative quantities, unknown references, or conflicting source and
+reference types rather than silently rewriting them.
+
+The table is private, additive, and unseeded. It can retain operation and
+settlement links separately from the latest inventory transfer and the source
+item lineage. Those inventory transfer and settlement IDs are not fund
+transfer IDs and must stay unset until their tables exist. The lock flag
+records provenance; future reducers must enforce it and check ownership,
+writable cycles, and available quantities. No inventory moves, valuation
+logic, imports, or balance changes are added here.
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
-| Ledger assets, trades, inventory, and audit | `ledger_ship_assets`, `ledger_trades`, `ledger_inventory_items`, `ledger_activity_logs` and receipt ship references | Retain account/wipe ownership, exact fixed-point quantities and prices, and original receipt and audit links. |
-| Inventory transfers | `ledger_transfer_requests` inventory rows and inventory provenance columns | Retain both owners, exact quantities, source and destination inventory items, and approval history when inventory is modeled. |
+| Ledger ship assets, trades, and audit | `ledger_ship_assets`, `ledger_trades`, `ledger_activity_logs`, and ship references from receipts and inventory | Retain owner and wipe scope, exact fixed-point quantities and prices, and original receipt and audit links. |
+| Inventory transfers | `ledger_transfer_requests` inventory rows | Retain both owners, exact quantities, source and destination inventory items, and approval history. |
 | Settlements | `operation_settlements` and runtime balance fields on `operation_participants` | Retain draft/final/reopened state, starting and ending balances, and original receipt and inventory links. Verify that import cannot replay payouts. |
 | UEX catalog | `uex_companies`, `uex_factions`, `uex_jurisdictions`, `uex_star_systems`, `uex_planets`, `uex_moons`, `uex_cities`, `uex_space_stations`, `uex_outposts`, `uex_poi`, `uex_terminals`, `uex_categories`, `uex_commodities`, `uex_items`, `uex_vehicles`, `uex_category_attributes`, `uex_item_attributes` | Key retained reference data by UEX identifiers; decide which values to refresh from UEX rather than copy. |
 | UEX prices and sync | `uex_sync_runs`, `uex_commodity_prices`, `uex_item_prices`, `uex_fuel_prices`, `uex_vehicle_purchase_prices`, `uex_vehicle_rental_prices`, `uex_vehicle_loaners`, `uex_refinery_capacities`, `uex_refinery_yields`, `uex_currencies_index`, `uex_game_versions` | Retain exact values and source provenance where needed; distinguish refreshable snapshots from data referenced by historical ledger rows. |

@@ -1,5 +1,6 @@
 use spacetimedb::{SpacetimeType, Timestamp, table};
 
+mod inventory;
 mod transfers;
 
 #[derive(SpacetimeType)]
