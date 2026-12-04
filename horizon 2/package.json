@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "workspaces": ["apps/web", "apps/desktop", "packages/generated/typescript"],
-  "engines": { "node": ">=24 <25", "npm": ">=11" },
+  "engines": { "node": ">=24.22.1 <25", "npm": ">=11" },
   "scripts": {
     "dev": "npm run dev --workspace @horizon/web -- --host 127.0.0.1 --port 5173 --strictPort",
     "check": "npm run check --workspace @horizon/web",

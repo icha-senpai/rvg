@@ -913,7 +913,7 @@ dependencies = [
  "libc",
  "option-ext",
  "redox_users",
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -1085,7 +1085,7 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "39cab71617ae0d63f51a36d69f866391735b51691dbda63cf6f96d042b63efeb"
 dependencies = [
  "libc",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -1643,6 +1643,30 @@ name = "hashbrown"
 version = "0.17.1"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "ed5909b6e89a2db4456e54cd5f673791d7eca6732202bbf2a9cc504fe2f9b84a"
+
+[[package]]
+name = "headers"
+version = "0.4.2"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "fc2700e3fe555c3310aa7286cac6167449f2c87e0eb58769c9208a1c58a1d106"
+dependencies = [
+ "base64 0.22.1",
+ "bytes",
+ "headers-core",
+ "http",
+ "httpdate",
+ "mime",
+ "sha1",
+]
+
+[[package]]
+name = "headers-core"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "54b4a22553d4242c49fddb9ba998a99962b5cc6f22cb5a3482bec22522403ce4"
+dependencies = [
+ "http",
+]
 
 [[package]]
 name = "heck"
@@ -2524,7 +2548,7 @@ version = "0.50.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "7957b9740744892f114936ab4a57b3f487491bbeafaf8083688b16841a4240e5"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.59.0",
 ]
 
 [[package]]
@@ -3208,7 +3232,7 @@ dependencies = [
  "once_cell",
  "socket2",
  "tracing",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3491,7 +3515,7 @@ dependencies = [
  "errno",
  "libc",
  "linux-raw-sys",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -3548,7 +3572,7 @@ dependencies = [
  "security-framework 3.7.0",
  "security-framework-sys",
  "webpki-root-certs",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -4082,9 +4106,9 @@ dependencies = [
 
 [[package]]
 name = "spacetimedb"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "0548e0145cec21baeead0dda2f7be76e6c7335cd43024d83ce20ea955796578a"
+checksum = "f682349e78980ce844a6ce50d459eac4e26872311d71778f7a72cdbe535e461a"
 dependencies = [
  "anyhow",
  "bytemuck",
@@ -4103,9 +4127,9 @@ dependencies = [
 
 [[package]]
 name = "spacetimedb-bindings-macro"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "07e91f9ee391e0392fc5a52a5fa4ce1a2a35973d368c506cefbb1a0d1e7e207b"
+checksum = "1cb9e0039298bdb2df5a48a4e47c82ef89027506ef00e5b06a128129fb4fa639"
 dependencies = [
  "heck 0.4.1",
  "humantime",
@@ -4116,23 +4140,25 @@ dependencies = [
 
 [[package]]
 name = "spacetimedb-bindings-sys"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "c01ad6597f99929af55390e392b79532b719373f84de9b3aacbeba9881eb46d6"
+checksum = "33d2fbcb842244b82da61c1bf16b54dae4541f374365e0eaab6ce464a7b10d05"
 dependencies = [
  "spacetimedb-primitives",
 ]
 
 [[package]]
 name = "spacetimedb-client-api-messages"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "72ae964e898419bb5e9173f13d9047c369a2e8584b097acc10e82215cc73d376"
+checksum = "b0fb61de3d8fca1746e384a8f70e798602a955cc64be2a086163ab86da2f73fa"
 dependencies = [
  "bytes",
  "bytestring",
  "derive_more 0.99.20",
  "enum-as-inner",
+ "headers",
+ "http",
  "serde",
  "serde_json",
  "serde_with",
@@ -4145,9 +4171,9 @@ dependencies = [
 
 [[package]]
 name = "spacetimedb-data-structures"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "cdf3a7fbc6bbd498006e532030e8612d4bdd8bae638437cebf557944be506b19"
+checksum = "f3dc8189f48acb26bd41c8f989842f230a130bfb90c4886bf1b8eda3ae295a90"
 dependencies = [
  "ahash",
  "crossbeam-queue",
@@ -4160,9 +4186,9 @@ dependencies = [
 
 [[package]]
 name = "spacetimedb-lib"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "22bc3455d2fd0eb2a0e92709979fd65f432c0970602938ec63399630262cc4b1"
+checksum = "073b5c7100d300ebae16210cf016db5e2dbbba01a269eebbb6468718f25db2f0"
 dependencies = [
  "anyhow",
  "blake3",
@@ -4177,9 +4203,9 @@ dependencies = [
 
 [[package]]
 name = "spacetimedb-metrics"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "aa962fb8c7c4d294014ca4bfcbf800a3b68f2034a1151d37fad7ebf4914b756a"
+checksum = "362c025d91e353e3502d657e9bea84a4438556b52d902815b1473b2a30119ca8"
 dependencies = [
  "arrayvec",
  "itertools",
@@ -4189,9 +4215,9 @@ dependencies = [
 
 [[package]]
 name = "spacetimedb-primitives"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "e3086796b6672ee54441a4a8f10490f1a43ed5c5981f66a64970e176134539ea"
+checksum = "58dfad7307a1589d893549fbf5d12b8db551ed10d6e1aba44c33a3a26011fb7a"
 dependencies = [
  "bitflags 2.13.2",
  "either",
@@ -4202,18 +4228,18 @@ dependencies = [
 
 [[package]]
 name = "spacetimedb-query-builder"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "1020ed2c620d75061aa7046f990f1b590321905f82656f72f23b4b95df9afdec"
+checksum = "c49e75404c713f5b5274ad993d18c3ad2f32f46d6831bbc90265f2b649ac54ad"
 dependencies = [
  "spacetimedb-lib",
 ]
 
 [[package]]
 name = "spacetimedb-sats"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "86e17facab9869bf619498348ba8864ff9a535a7e546553e2cadbdd1fcd4791e"
+checksum = "dbc947ed357ccd2ed7a4c34a69af40fb4c6fd208309d233c92c612cf586b7ffe"
 dependencies = [
  "anyhow",
  "arrayvec",
@@ -4242,9 +4268,9 @@ dependencies = [
 
 [[package]]
 name = "spacetimedb-sdk"
-version = "2.10.2"
+version = "2.17.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "983a8e10097331d068c7c546a1aa342dec14c8029c7fb90bb76e653262d2b44e"
+checksum = "feb9aca14845aa16c3d7b6a6b7f9d65e9333ea099fa40ae8029428509011cc2a"
 dependencies = [
  "anymap3",
  "brotli 3.5.0",
@@ -4704,7 +4730,7 @@ dependencies = [
  "getrandom 0.4.3",
  "once_cell",
  "rustix",
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
@@ -5619,7 +5645,7 @@ version = "0.1.11"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "c2a7b1c03c876122aa43f3020e6c3c3ee5c05081c9a00739faf7503aeba10d22"
 dependencies = [
- "windows-sys 0.61.2",
+ "windows-sys 0.52.0",
 ]
 
 [[package]]
