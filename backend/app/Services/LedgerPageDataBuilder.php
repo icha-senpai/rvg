@@ -26,7 +26,7 @@ class LedgerPageDataBuilder
         $owner = $this->personalOwner($user);
         $state = $this->pageState($owner, $wipeFilter);
 
-        [$transactions, $trades, $inventoryItems, $shipAssets] = $this->recentCollectionsForOwner($owner, $state['resolvedFilter'], false);
+        [$transactions, $trades, $inventoryItems] = $this->recentCollectionsForOwner($owner, $state['resolvedFilter'], false);
         [$allTransactions, $allTrades, $allInventoryItems, $allShipAssets] = $this->allCollectionsForOwner($owner, $state['resolvedFilter']);
         [$allUserTransactions, $allUserTrades, $allUserInventoryItems, $allUserShipAssets] = $this->allCollectionsForOwner($owner, [
             'mode' => 'all',
@@ -79,7 +79,7 @@ class LedgerPageDataBuilder
             'inventoryItems' => $inventoryItems->map(
                 fn (LedgerInventoryItem $item) => $this->references->presentInventoryItem($item, $state['referenceMaps'], $state['inventorySuggestionMaps'])
             )->all(),
-            'shipAssets' => $shipAssets->map(
+            'shipAssets' => $allShipAssets->map(
                 fn (LedgerShipAsset $asset) => $this->references->presentShipAsset($asset, $state['referenceMaps'], $state['shipPricingMap'])
             )->all(),
             'reports' => $this->summaries->buildReportsForCollections(
@@ -103,9 +103,16 @@ class LedgerPageDataBuilder
             ->orderBy('id')
             ->get();
 
-        [$transactions, $trades, $inventoryItems, $shipAssets] = $this->recentCollectionsForOwner($owner, $state['resolvedFilter'], true);
+        [$transactions, $trades, $inventoryItems] = $this->recentCollectionsForOwner($owner, $state['resolvedFilter'], true);
         [$allTransactions, $allTrades, $allInventoryItems, $allShipAssets] = $this->allCollectionsForOwner($owner, $state['resolvedFilter']);
         $state += $this->valuationMaps($allInventoryItems, $allShipAssets);
+        $shipAssets = $allShipAssets->map(
+            fn (LedgerShipAsset $asset) => $this->withLedgerOwner(
+                $this->references->presentShipAsset($asset, $state['referenceMaps'], $state['shipPricingMap']),
+                (int) $asset->user_id,
+                $memberLabels
+            )
+        )->all();
         $overviewCards = $this->summaries->summarizeLedgerCollections(
             $allTransactions,
             $allTrades,
@@ -153,13 +160,7 @@ class LedgerPageDataBuilder
                         $memberLabels
                     )
                 )->all(),
-                'recentShipAssets' => $shipAssets->map(
-                    fn (LedgerShipAsset $asset) => $this->withLedgerOwner(
-                        $this->references->presentShipAsset($asset, $state['referenceMaps'], $state['shipPricingMap']),
-                        (int) $asset->user_id,
-                        $memberLabels
-                    )
-                )->all(),
+                'recentShipAssets' => array_slice($shipAssets, 0, 5),
                 'recentTransactions' => $transactions->map(
                     fn (LedgerTransaction $transaction) => $this->withLedgerOwner(
                         $this->references->presentTransaction($transaction, $state['referenceMaps']),
@@ -198,13 +199,7 @@ class LedgerPageDataBuilder
                     $memberLabels
                 )
             )->all(),
-            'shipAssets' => $shipAssets->map(
-                fn (LedgerShipAsset $asset) => $this->withLedgerOwner(
-                    $this->references->presentShipAsset($asset, $state['referenceMaps'], $state['shipPricingMap']),
-                    (int) $asset->user_id,
-                    $memberLabels
-                )
-            )->all(),
+            'shipAssets' => $shipAssets,
             'reports' => $this->summaries->buildReportsForCollections(
                 $allTransactions,
                 $allTrades,
@@ -220,9 +215,12 @@ class LedgerPageDataBuilder
         $owner = $this->orgOwner($actor);
         $state = $this->pageState($owner, $wipeFilter);
 
-        [$transactions, $trades, $inventoryItems, $shipAssets] = $this->recentCollectionsForOwner($owner, $state['resolvedFilter'], true);
+        [$transactions, $trades, $inventoryItems] = $this->recentCollectionsForOwner($owner, $state['resolvedFilter'], true);
         [$allTransactions, $allTrades, $allInventoryItems, $allShipAssets] = $this->allCollectionsForOwner($owner, $state['resolvedFilter']);
         $state += $this->valuationMaps($allInventoryItems, $allShipAssets);
+        $shipAssets = $allShipAssets->map(
+            fn (LedgerShipAsset $asset) => $this->references->presentShipAsset($asset, $state['referenceMaps'], $state['shipPricingMap'])
+        )->all();
         $overviewCards = $this->summaries->summarizeLedgerCollections(
             $allTransactions,
             $allTrades,
@@ -261,9 +259,7 @@ class LedgerPageDataBuilder
                 'recentInventoryChanges' => $inventoryItems->map(
                     fn (LedgerInventoryItem $item) => $this->references->presentInventoryItem($item, $state['referenceMaps'], $state['inventorySuggestionMaps'])
                 )->all(),
-                'recentShipAssets' => $shipAssets->map(
-                    fn (LedgerShipAsset $asset) => $this->references->presentShipAsset($asset, $state['referenceMaps'], $state['shipPricingMap'])
-                )->all(),
+                'recentShipAssets' => array_slice($shipAssets, 0, 5),
                 'recentActivity' => $this->recentActivityPayload($owner, 8),
                 'topCommodityTrades' => $this->summaries->tradeProfitBreakdown($allTrades)->take(5)->values()->all(),
             ],
@@ -272,9 +268,7 @@ class LedgerPageDataBuilder
             'inventoryItems' => $inventoryItems->map(
                 fn (LedgerInventoryItem $item) => $this->references->presentInventoryItem($item, $state['referenceMaps'], $state['inventorySuggestionMaps'])
             )->all(),
-            'shipAssets' => $shipAssets->map(
-                fn (LedgerShipAsset $asset) => $this->references->presentShipAsset($asset, $state['referenceMaps'], $state['shipPricingMap'])
-            )->all(),
+            'shipAssets' => $shipAssets,
             'reports' => $this->summaries->buildReportsForCollections(
                 $allTransactions,
                 $allTrades,
@@ -373,13 +367,11 @@ class LedgerPageDataBuilder
         $transactionRelations = ['account:id,name', 'shipAsset:id,custom_name,serial_or_label,vehicle_uex_id', 'operation:id,title'];
         $tradeRelations = ['account:id,name', 'shipAsset:id,custom_name,serial_or_label,vehicle_uex_id'];
         $inventoryRelations = ['assignedShipAsset:id,custom_name,serial_or_label,vehicle_uex_id', 'operation:id,title'];
-        $shipRelations = [];
 
         if ($includeUserRelations) {
             $transactionRelations[] = 'user:id,name,rsi_handle,discord_name';
             $tradeRelations[] = 'user:id,name,rsi_handle,discord_name';
             $inventoryRelations[] = 'user:id,name,rsi_handle,discord_name';
-            $shipRelations[] = 'user:id,name,rsi_handle,discord_name';
         }
 
         $transactions = $this->cycles->applyWipeFilter(
@@ -406,15 +398,7 @@ class LedgerPageDataBuilder
             $resolvedFilter
         )->limit(5)->get();
 
-        $shipAssets = $this->cycles->applyWipeFilter(
-            $owner->scopeOwned(LedgerShipAsset::query())
-                ->with($shipRelations)
-                ->orderByDesc('acquired_at')
-                ->orderByDesc('id'),
-            $resolvedFilter
-        )->limit(5)->get();
-
-        return [$transactions, $trades, $inventoryItems, $shipAssets];
+        return [$transactions, $trades, $inventoryItems];
     }
 
     protected function allCollectionsForOwner(LedgerOwner $owner, array $resolvedFilter): array
@@ -422,7 +406,13 @@ class LedgerPageDataBuilder
         $transactions = $this->cycles->applyWipeFilter($owner->scopeOwned(LedgerTransaction::query()), $resolvedFilter)->get();
         $trades = $this->cycles->applyWipeFilter($owner->scopeOwned(LedgerTrade::query()), $resolvedFilter)->get();
         $inventoryItems = $this->cycles->applyWipeFilter($owner->scopeOwned(LedgerInventoryItem::query()), $resolvedFilter)->get();
-        $shipAssets = $this->cycles->applyWipeFilter($owner->scopeOwned(LedgerShipAsset::query()), $resolvedFilter)->get();
+        // The Fleet tab uses the full list, and the recent overview takes its first five.
+        $shipAssets = $this->cycles->applyWipeFilter(
+            $owner->scopeOwned(LedgerShipAsset::query())
+                ->orderByDesc('acquired_at')
+                ->orderByDesc('id'),
+            $resolvedFilter
+        )->get();
 
         return [$transactions, $trades, $inventoryItems, $shipAssets];
     }
