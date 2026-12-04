@@ -1,3 +1,6 @@
+mod after_action;
+mod runtime;
+
 use spacetimedb::{SpacetimeType, Timestamp, table};
 
 #[derive(SpacetimeType)]

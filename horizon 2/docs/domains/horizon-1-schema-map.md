@@ -54,18 +54,55 @@ map](operations-behavior-map.md#decisions-before-implementation) tracks the
 open workflow and visibility decisions. This slice adds storage only: no
 reducers, public views, imports, or backfills.
 
+## Operation Runtime
+
+| Horizon 1 storage | Horizon 2 disposition |
+| --- | --- |
+| `operation_discord_channels` | `operation_voice_channel` keeps the ordered internal layout separate from optional Discord channel IDs. |
+| Runtime fields on `operation_participants` | `operation_runtime_member` holds one live roster row per operation/user pair, including walk-ins without a signup. Channel assignment, live status, presence time, and notes do not overwrite the scheduled signup. |
+| `operation_sync_runs` | `operation_presence_sync` retains each Discord scan's time, actor, source channels, and typed member observations. A Discord walk-in observation also means present in that scan. Manual walk-ins do not rewrite scan history. |
+
+All three tables are private, additive, and unseeded. Writers must verify
+Horizon user and operation references, require assigned channels to belong to
+the same operation, and keep one classification per member in each scan.
+`NotObserved` is not a final no-show: users without a matching Discord identity
+must not be inferred absent. Presence evidence, final attendance, and Discord
+delivery state are separate. No reducers, jobs, imports, or public views are
+added here.
+
+## After-Action Reports and Final Attendance
+
+| Horizon 1 storage | Horizon 2 disposition |
+| --- | --- |
+| `operations.after_action_report` and `after_action_report_updated_at` | `operation_after_action_report` stores a complete revision, including optional text, recording time, and the Horizon editor when known. Horizon 1 stores only the latest version; a future import can retain it but cannot reconstruct earlier edits. |
+| `operations.after_action_*_user_ids` | `operation_report_attendance` holds one outcome per report revision and Horizon user: attended, no-show, signed off early, or excused. Absence of an outcome is unclassified, not a no-show. |
+| Attendance counters on `users` | Derive from each operation's latest reviewed revision when needed; do not import the counters or count superseded outcomes. |
+
+These tables are private, additive, and unseeded. A revision is a complete
+snapshot: future reducers must write the report and all its attendance rows
+atomically on a completed operation. The highest report ID for that operation
+is current; prior revisions are retained. No revision means no recorded report,
+while a revision with no attendance rows records an empty roster. Signup and
+Discord presence remain evidence, not automatic final outcomes.
+
+No report writers, public views, or imports are added here. Future writers
+must enforce manager access and reject attendance changes after settlement
+finalization unless reopened. Report text corrections must not silently change
+the roster or a settlement's attendance basis.
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
-| Runtime and attendance | `operation_discord_channels`, `operation_sync_runs` and runtime/reporting fields on `operations`, `operation_participants`, and `users` | Retain attendance outcomes, sync provenance, and report history. Design Discord job and delivery state separately. |
+| Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
+| Discord orchestration | Discord announcement targets on `operations` and external channel setup/cleanup effects | Design durable per-target jobs and delivery state separately from the runtime layout and presence scans. |
 | Squadrons | `squadrons`, `squadron_members` | Retain stable squadron and membership references, command scopes, and Discord routing metadata. |
 | Promotions | `promotion_offers` | Preserve offer state, actors, deadlines, and terminal history; map resulting access grants separately. |
 | Media | `media` and operation image/icon fields | Keep object metadata, ownership, and access in SpaceTimeDB. Keep binaries in object storage and verify that references resolve. |
 | Ledger | `wipe_cycles`, `ledger_accounts`, `ledger_ship_assets`, `ledger_transactions`, `ledger_trades`, `ledger_inventory_items`, `ledger_activity_logs` | Retain account/wipe ownership, exact fixed-point amounts and quantities, and receipt provenance. Do not turn financial decimals into floats. |
 | Transfers | `ledger_transfer_requests` | Retain both owners, approval and reversal actors, status history, and links to the original and reversing receipts. |
-| Settlements | `operation_settlements` | Retain draft/final/reopened state and original receipt and inventory links. Verify that import cannot replay payouts. |
+| Settlements | `operation_settlements` and runtime balance fields on `operation_participants` | Retain draft/final/reopened state, starting and ending balances, and original receipt and inventory links. Verify that import cannot replay payouts. |
 | UEX catalog | `uex_companies`, `uex_factions`, `uex_jurisdictions`, `uex_star_systems`, `uex_planets`, `uex_moons`, `uex_cities`, `uex_space_stations`, `uex_outposts`, `uex_poi`, `uex_terminals`, `uex_categories`, `uex_commodities`, `uex_items`, `uex_vehicles`, `uex_category_attributes`, `uex_item_attributes` | Key retained reference data by UEX identifiers; decide which values to refresh from UEX rather than copy. |
 | UEX prices and sync | `uex_sync_runs`, `uex_commodity_prices`, `uex_item_prices`, `uex_fuel_prices`, `uex_vehicle_purchase_prices`, `uex_vehicle_rental_prices`, `uex_vehicle_loaners`, `uex_refinery_capacities`, `uex_refinery_yields`, `uex_currencies_index`, `uex_game_versions` | Retain exact values and source provenance where needed; distinguish refreshable snapshots from data referenced by historical ledger rows. |
 | Archive | `archive_topics`, `archive_entries`, `archive_categories`, `archive_tags`, `archive_category_entry`, `archive_entry_tag` | Preserve authorship, taxonomy links, topic-less entries, and deliberate archival/deletion state. |
