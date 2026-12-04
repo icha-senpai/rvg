@@ -1,5 +1,7 @@
 use spacetimedb::{SpacetimeType, Timestamp, table};
 
+use super::LedgerOwnerScope;
+
 #[derive(SpacetimeType)]
 pub enum LedgerTransferDestination {
     Account(u64),
@@ -67,4 +69,51 @@ pub struct LedgerFundTransferRequest {
     pub requested_at: Timestamp,
     pub occurred_at: Timestamp,
     pub state: LedgerTransferState,
+}
+
+#[derive(SpacetimeType)]
+pub enum LedgerInventoryTransferDestination {
+    Owner(LedgerOwnerScope),
+    External,
+}
+
+#[derive(SpacetimeType)]
+pub struct LedgerInventoryTransferCompletion {
+    pub approved_by_user_id: Option<u64>,
+    pub approved_at: Timestamp,
+    pub completed_at: Timestamp,
+    // A full internal move can reuse the source item; an external move has no destination item.
+    pub destination_item_id: Option<u64>,
+}
+
+#[derive(SpacetimeType)]
+pub enum LedgerInventoryTransferState {
+    Pending,
+    Rejected(LedgerTransferRejection),
+    Completed(LedgerInventoryTransferCompletion),
+}
+
+#[table(
+    accessor = ledger_inventory_transfer_request,
+    private,
+    index(accessor = by_source_cycle, btree(columns = [source_owner, wipe_cycle_id])),
+    index(accessor = by_destination_cycle, btree(columns = [destination, wipe_cycle_id]))
+)]
+pub struct LedgerInventoryTransferRequest {
+    #[primary_key]
+    #[auto_inc]
+    pub id: u64,
+    pub requested_by_user_id: u64,
+    pub source_owner: LedgerOwnerScope,
+    pub destination: LedgerInventoryTransferDestination,
+    pub wipe_cycle_id: u64,
+    // Legacy completed external moves may have lost the source row and its ID.
+    #[index(btree)]
+    pub source_item_id: Option<u64>,
+    pub item_label: String,
+    pub quantity_1e4: u64,
+    pub unit_label: Option<String>,
+    pub notes: Option<String>,
+    pub requested_at: Timestamp,
+    pub state: LedgerInventoryTransferState,
 }

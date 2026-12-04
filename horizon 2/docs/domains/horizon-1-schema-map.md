@@ -190,7 +190,7 @@ Future writers must validate ownership and references, keep archived cycles
 read-only, and keep one default account per owner. Derive balances from
 receipts using checked integer arithmetic. Transfer and settlement receipts
 must be corrected through their originating workflow, not edited as manual
-entries. Settlement links remain unwritten until that workflow has storage.
+entries. The settlement origin refers to a specific settlement revision.
 No balances, first wipe, accounts, receipts, or transfers are created here.
 
 ## Funds Transfers
@@ -237,11 +237,58 @@ reference types rather than silently rewriting them.
 
 The table is private, additive, and unseeded. It can retain operation and
 settlement links separately from the latest inventory transfer and the source
-item lineage. Those inventory transfer and settlement IDs are not fund
-transfer IDs and must stay unset until their tables exist. The lock flag
-records provenance; future reducers must enforce it and check ownership,
-writable cycles, and available quantities. No inventory moves, valuation
-logic, imports, or balance changes are added here.
+item lineage. `last_inventory_transfer_id` refers to an inventory transfer
+request, not a fund transfer. Settlement IDs refer to a specific settlement
+revision. The lock flag records provenance; future reducers must
+enforce it and check ownership, writable cycles, and available quantities.
+No inventory moves, valuation logic, imports, or balance changes are added
+here.
+
+## Inventory Transfers
+
+`ledger_inventory_transfer_request` stores the inventory portion of Horizon 1's
+`ledger_transfer_requests`, separately from funds. It records the original
+owner and destination (a Horizon owner or external), wipe cycle, requester,
+item reference, and exact quantity in ten-thousandths. The item label and unit
+can be retained even if the item later changes. This is not a cash receipt.
+
+Pending and rejected requests have no destination item. Rejection keeps the
+reviewer, time, and reason; completion keeps the approval and completion
+times and the destination item when applicable. A full internal move can
+reuse the source item ID; a partial internal move links a separate item. An
+external move has no destination item. A future import may preserve a missing
+source ID on a verified completed external move if Horizon 1 deleted the
+source row; do not invent an item ID or infer the historical owner from stock
+as it exists today. Flag other broken or ambiguous item links for review.
+
+The table is private, additive, and unseeded. Future reducers must verify
+ownership, wipe, unit, available quantity, and approval authority at execution
+time, and record completion and stock changes atomically. Replaying a
+completion must not move stock twice. No move, rejection, approval, or
+reversal workflow is added here; Horizon 1 only supports reversals for funds.
+
+## Operation Settlements
+
+| Horizon 1 storage | Horizon 2 disposition |
+| --- | --- |
+| `operation_settlements.prep_money_rows` | `operation_settlement_prep` holds typed pre-operation funds planning and its last editor. It does not post a payout. |
+| `operation_settlements` finalization and reopen fields | `operation_settlement` stores draft, finalized, and reopened revisions. A revision can pin a reviewed after-action report and a ledger wipe cycle. Reopening retains the original finalization and actor when known. |
+| `operation_settlements.money_rows` and `loot_rows` | `operation_settlement_allocation` stores ordered typed lines for members, squadrons, or the treasury. Funds are aUEC in integer hundredths; loot quantities are integer ten-thousandths of the recorded unit. Draft lines may be incomplete. Posted lines link the original ledger receipt or inventory item, which in turn references the settlement revision. |
+| `operation_participants.starting_auec` and `ending_auec` | `operation_balance_observation` keeps one pair of optional whole-aUEC readings per operation and user. Missing is not zero. These readings are evidence, not automatic payouts or eligibility decisions. |
+
+All four tables are private, additive, and unseeded. Future writers must
+permit at most one active revision per operation and validate the exact
+reviewed attendance revision and recipient eligibility before finalizing.
+Posting allocations and locking the revision must be atomic and safe to
+retry. Reopening must preserve original postings, check downstream transfers,
+and resolve their ledger effects before a replacement draft can be posted.
+This slice does not decide the compensation workflow.
+
+A future import must link already-posted receipts and inventory items without
+paying them out again. Horizon 1 can delete receipts on reopen and overwrite
+earlier settlement details; flag missing evidence rather than rebuilding
+history from current data. No settlement reducers, imports, or ledger writes
+are added here.
 
 ## Deferred Domain Tables
 
@@ -250,8 +297,6 @@ logic, imports, or balance changes are added here.
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
 | Ledger ship assets, trades, and audit | `ledger_ship_assets`, `ledger_trades`, `ledger_activity_logs`, and ship references from receipts and inventory | Retain owner and wipe scope, exact fixed-point quantities and prices, and original receipt and audit links. |
-| Inventory transfers | `ledger_transfer_requests` inventory rows | Retain both owners, exact quantities, source and destination inventory items, and approval history. |
-| Settlements | `operation_settlements` and runtime balance fields on `operation_participants` | Retain draft/final/reopened state, starting and ending balances, and original receipt and inventory links. Verify that import cannot replay payouts. |
 | UEX catalog | `uex_companies`, `uex_factions`, `uex_jurisdictions`, `uex_star_systems`, `uex_planets`, `uex_moons`, `uex_cities`, `uex_space_stations`, `uex_outposts`, `uex_poi`, `uex_terminals`, `uex_categories`, `uex_commodities`, `uex_items`, `uex_vehicles`, `uex_category_attributes`, `uex_item_attributes` | Key retained reference data by UEX identifiers; decide which values to refresh from UEX rather than copy. |
 | UEX prices and sync | `uex_sync_runs`, `uex_commodity_prices`, `uex_item_prices`, `uex_fuel_prices`, `uex_vehicle_purchase_prices`, `uex_vehicle_rental_prices`, `uex_vehicle_loaners`, `uex_refinery_capacities`, `uex_refinery_yields`, `uex_currencies_index`, `uex_game_versions` | Retain exact values and source provenance where needed; distinguish refreshable snapshots from data referenced by historical ledger rows. |
 | Archive | `archive_topics`, `archive_entries`, `archive_categories`, `archive_tags`, `archive_category_entry`, `archive_entry_tag` | Preserve authorship, taxonomy links, topic-less entries, and deliberate archival/deletion state. |
