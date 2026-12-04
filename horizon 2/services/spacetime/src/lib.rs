@@ -1,4 +1,5 @@
 mod access;
+mod operations;
 mod users;
 
 use spacetimedb::{ReducerContext, reducer};

@@ -111,3 +111,106 @@ export const IdentityAuditKind = __t.enum("IdentityAuditKind", {
 });
 export type IdentityAuditKind = __Infer<typeof IdentityAuditKind>;
 
+export const Operation = __t.object("Operation", {
+  id: __t.u64(),
+  creatorUserId: __t.u64(),
+  ownerSquadronId: __t.option(__t.u64()),
+  get visibility() {
+    return OperationVisibility;
+  },
+  get status() {
+    return OperationStatus;
+  },
+  get kind() {
+    return OperationKind;
+  },
+  title: __t.string(),
+  description: __t.option(__t.string()),
+  extendedDescription: __t.option(__t.string()),
+  branch: __t.option(__t.string()),
+  gameplayType: __t.option(__t.string()),
+  startLocation: __t.option(__t.string()),
+  operationLocation: __t.option(__t.string()),
+  difficulty: __t.option(__t.string()),
+  strictness: __t.option(__t.string()),
+  startsAt: __t.timestamp(),
+  endsAt: __t.option(__t.timestamp()),
+  rsvpDeadline: __t.option(__t.timestamp()),
+  get completionOutcome() {
+    return __t.option(OperationOutcome);
+  },
+  cancellationReason: __t.option(__t.string()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type Operation = __Infer<typeof Operation>;
+
+export const OperationAudienceSquadron = __t.object("OperationAudienceSquadron", {
+  operationId: __t.u64(),
+  squadronId: __t.u64(),
+});
+export type OperationAudienceSquadron = __Infer<typeof OperationAudienceSquadron>;
+
+// The tagged union or sum type for the algebraic type `OperationKind`.
+export const OperationKind = __t.enum("OperationKind", {
+  Operation: __t.unit(),
+  SquadronTraining: __t.unit(),
+  WingTraining: __t.unit(),
+  Roleplay: __t.unit(),
+  Meeting: __t.unit(),
+  Event: __t.unit(),
+});
+export type OperationKind = __Infer<typeof OperationKind>;
+
+// The tagged union or sum type for the algebraic type `OperationOutcome`.
+export const OperationOutcome = __t.enum("OperationOutcome", {
+  Success: __t.unit(),
+  Failed: __t.unit(),
+});
+export type OperationOutcome = __Infer<typeof OperationOutcome>;
+
+export const OperationParticipant = __t.object("OperationParticipant", {
+  signupKey: __t.u128(),
+  operationId: __t.u64(),
+  userId: __t.u64(),
+  roleId: __t.option(__t.u64()),
+  notes: __t.option(__t.string()),
+  joinedAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+  signedOffAt: __t.option(__t.timestamp()),
+});
+export type OperationParticipant = __Infer<typeof OperationParticipant>;
+
+export const OperationRole = __t.object("OperationRole", {
+  id: __t.u64(),
+  operationId: __t.u64(),
+  name: __t.string(),
+  displayName: __t.option(__t.string()),
+  capacity: __t.option(__t.u32()),
+  minRequired: __t.u32(),
+  isRequired: __t.bool(),
+  description: __t.option(__t.string()),
+  sortOrder: __t.u32(),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type OperationRole = __Infer<typeof OperationRole>;
+
+// The tagged union or sum type for the algebraic type `OperationStatus`.
+export const OperationStatus = __t.enum("OperationStatus", {
+  Draft: __t.unit(),
+  Published: __t.unit(),
+  InProgress: __t.unit(),
+  Completed: __t.unit(),
+  Canceled: __t.unit(),
+});
+export type OperationStatus = __Infer<typeof OperationStatus>;
+
+// The tagged union or sum type for the algebraic type `OperationVisibility`.
+export const OperationVisibility = __t.enum("OperationVisibility", {
+  Open: __t.unit(),
+  Squadron: __t.unit(),
+  Private: __t.unit(),
+});
+export type OperationVisibility = __Infer<typeof OperationVisibility>;
+

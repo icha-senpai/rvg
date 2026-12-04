@@ -17,6 +17,14 @@ pub mod horizon_user_status_type;
 pub mod horizon_user_type;
 pub mod identity_audit_kind_type;
 pub mod identity_audit_type;
+pub mod operation_audience_squadron_type;
+pub mod operation_kind_type;
+pub mod operation_outcome_type;
+pub mod operation_participant_type;
+pub mod operation_role_type;
+pub mod operation_status_type;
+pub mod operation_type;
+pub mod operation_visibility_type;
 pub mod sync_citizen_identity_reducer;
 
 pub use access_permission_type::AccessPermission;
@@ -30,6 +38,14 @@ pub use horizon_user_status_type::HorizonUserStatus;
 pub use horizon_user_type::HorizonUser;
 pub use identity_audit_kind_type::IdentityAuditKind;
 pub use identity_audit_type::IdentityAudit;
+pub use operation_audience_squadron_type::OperationAudienceSquadron;
+pub use operation_kind_type::OperationKind;
+pub use operation_outcome_type::OperationOutcome;
+pub use operation_participant_type::OperationParticipant;
+pub use operation_role_type::OperationRole;
+pub use operation_status_type::OperationStatus;
+pub use operation_type::Operation;
+pub use operation_visibility_type::OperationVisibility;
 pub use sync_citizen_identity_reducer::sync_citizen_identity;
 
 #[derive(Clone, PartialEq, Debug)]
