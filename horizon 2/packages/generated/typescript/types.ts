@@ -10,6 +10,39 @@ import {
   type Infer as __Infer,
 } from "spacetimedb";
 
+export const AccessPermission = __t.object("AccessPermission", {
+  id: __t.u64(),
+  slug: __t.string(),
+  name: __t.string(),
+  description: __t.option(__t.string()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type AccessPermission = __Infer<typeof AccessPermission>;
+
+export const AccessRole = __t.object("AccessRole", {
+  id: __t.u64(),
+  slug: __t.string(),
+  name: __t.string(),
+  description: __t.option(__t.string()),
+  isSystem: __t.bool(),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type AccessRole = __Infer<typeof AccessRole>;
+
+export const AccessRolePermission = __t.object("AccessRolePermission", {
+  roleId: __t.u64(),
+  permissionId: __t.u64(),
+});
+export type AccessRolePermission = __Infer<typeof AccessRolePermission>;
+
+export const AccessUserRole = __t.object("AccessUserRole", {
+  userId: __t.u64(),
+  roleId: __t.u64(),
+});
+export type AccessUserRole = __Infer<typeof AccessUserRole>;
+
 export const CitizenIdentity = __t.object("CitizenIdentity", {
   authIdentity: __t.identity(),
   horizonUserId: __t.u64(),

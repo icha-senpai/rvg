@@ -8,6 +8,6 @@
     "./types": "./types.ts"
   },
   "dependencies": {
-    "spacetimedb": "2.12.0"
+    "spacetimedb": "2.17.0"
   }
 }

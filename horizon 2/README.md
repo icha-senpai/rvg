@@ -4,19 +4,21 @@ The separately scaffolded Horizon Interstellar rebuild. The supplied foundation 
 
 The first source-backed workflow review is in [docs/domains/operations-behavior-map.md](docs/domains/operations-behavior-map.md). It records Horizon 1 operation behavior, test references, and decisions to resolve before implementation; it is not an implemented Horizon 2 feature.
 
+The [Horizon 1 schema migration map](docs/domains/horizon-1-schema-map.md) tracks which Laravel tables are replaced, ported, deferred, or retired. A schema port does not import existing rows.
+
 Citizen iD discovery is in [docs/domains/citizenid-identity-research.md](docs/domains/citizenid-identity-research.md). It records the current public OAuth/OIDC, RSI claim, Discord claim, and integration constraints before any auth implementation.
 
 ## Installed foundation
 
 - `apps/web`: Svelte 5, SvelteKit, TypeScript, Vite, static adapter, and vanilla CSS. TipTap core, ProseMirror, and StarterKit are installed for a future Horizon editor wrapper.
-- `services/spacetime`: Rust SpaceTimeDB 2.10.2 module, with an initialization reducer and no domain schema yet.
+- `services/spacetime`: Rust SpaceTimeDB 2.17.0 module with Citizen iD identity sync and private access-control tables. Access roles and grants are not seeded or used for authorization yet.
 - `services/discord`: Rust executable with Twilight Gateway/HTTP/model, Tokio, tracing, and the SpaceTimeDB SDK. It compiles the generated Rust bindings; running it currently only reports that the scaffold is ready.
 - `apps/desktop`: Tauri 2 shell using the same built Svelte UI.
 - `packages/generated`: generated TypeScript and Rust SpaceTimeDB bindings. Never edit these by hand.
 - `tooling`: project-pinned SpaceTimeDB CLI wrapper and binding generation.
 - ESLint, Prettier, Svelte checks, Rustfmt, Clippy, and Playwright with Chromium.
 
-Dependencies are locked in `package-lock.json` and `Cargo.lock`. Rust is pinned by `rust-toolchain.toml`. Use Node 24 and npm 11 or newer.
+Dependencies are locked in `package-lock.json` and `Cargo.lock`. Rust is pinned by `rust-toolchain.toml`. Use Node 24.22.1 or later on the 24.x line and npm 11 or newer.
 
 ## Setup
 
@@ -24,13 +26,12 @@ Run these commands from this folder:
 
 ```powershell
 npm ci
-spacetime version install 2.10.2
-spacetime version install 2.12.0
+spacetime version install 2.17.0
 npm run bindings
 npm exec -- playwright install chromium
 ```
 
-The database runtime, module and native Rust SDK stay on 2.10.2. The web SDK and TypeScript binding generator use 2.12.0 for automatic reconnect. On Windows, the CLI wrapper selects the installed version directly without changing other projects' global SpaceTimeDB version. Elsewhere, set `HORIZON_SPACETIME_CLI` and `HORIZON_TYPESCRIPT_CLI` to the respective executables; otherwise the wrapper checks `spacetime` on PATH against the requested version.
+Horizon 2 targets SpaceTimeDB 2.17.0 for the runtime, Rust module, Rust and web SDKs, and both binding generators. On Windows, the CLI wrapper selects the installed version directly without changing other projects' global SpaceTimeDB version. Set `HORIZON_SPACETIME_CLI` to override the executable; otherwise the wrapper falls back to checking `spacetime` on PATH. Installing the CLI and generating bindings does not upgrade an existing database.
 
 ## Connection recovery
 
