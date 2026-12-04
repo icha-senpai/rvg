@@ -11,7 +11,7 @@ Citizen iD discovery is in [docs/domains/citizenid-identity-research.md](docs/do
 ## Installed foundation
 
 - `apps/web`: Svelte 5, SvelteKit, TypeScript, Vite, static adapter, and vanilla CSS. TipTap core, ProseMirror, and StarterKit are installed for a future Horizon editor wrapper.
-- `services/spacetime`: Rust SpaceTimeDB 2.17.0 module with Citizen iD identity sync and private access-control, operations, Discord orchestration, squadron, promotion, media, and ledger tables. Those domains are schema-only; access grants are not seeded or used for authorization yet.
+- `services/spacetime`: Rust SpaceTimeDB 2.17.0 module with Citizen iD identity sync and private access-control, operations, Discord orchestration, squadron, promotion, media, and ledger tables (including funds-transfer records). Those domains are schema-only; access grants are not seeded or used for authorization yet.
 - `services/discord`: Rust executable with Twilight Gateway/HTTP/model, Tokio, tracing, and the SpaceTimeDB SDK. It compiles the generated Rust bindings; running it currently only reports that the scaffold is ready.
 - `apps/desktop`: Tauri 2 shell using the same built Svelte UI.
 - `packages/generated`: generated TypeScript and Rust SpaceTimeDB bindings. Never edit these by hand.

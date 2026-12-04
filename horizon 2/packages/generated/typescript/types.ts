@@ -185,6 +185,26 @@ export const LedgerAccount = __t.object("LedgerAccount", {
 });
 export type LedgerAccount = __Infer<typeof LedgerAccount>;
 
+export const LedgerFundTransferRequest = __t.object("LedgerFundTransferRequest", {
+  id: __t.u64(),
+  requestedByUserId: __t.u64(),
+  sourceAccountId: __t.u64(),
+  get destination() {
+    return LedgerTransferDestination;
+  },
+  wipeCycleId: __t.u64(),
+  amountMinor: __t.u64(),
+  currency: __t.string(),
+  description: __t.string(),
+  notes: __t.option(__t.string()),
+  requestedAt: __t.timestamp(),
+  occurredAt: __t.timestamp(),
+  get state() {
+    return LedgerTransferState;
+  },
+});
+export type LedgerFundTransferRequest = __Infer<typeof LedgerFundTransferRequest>;
+
 // The tagged union or sum type for the algebraic type `LedgerOwnerScope`.
 export const LedgerOwnerScope = __t.enum("LedgerOwnerScope", {
   Personal: __t.u64(),
@@ -235,6 +255,64 @@ export const LedgerReceiptOrigin = __t.enum("LedgerReceiptOrigin", {
   OperationSettlement: __t.u64(),
 });
 export type LedgerReceiptOrigin = __Infer<typeof LedgerReceiptOrigin>;
+
+// The tagged union or sum type for the algebraic type `LedgerTransferDestination`.
+export const LedgerTransferDestination = __t.enum("LedgerTransferDestination", {
+  Account: __t.u64(),
+  External: __t.unit(),
+});
+export type LedgerTransferDestination = __Infer<typeof LedgerTransferDestination>;
+
+export const LedgerTransferPosting = __t.object("LedgerTransferPosting", {
+  approvedByUserId: __t.option(__t.u64()),
+  approvedAt: __t.timestamp(),
+  completedAt: __t.timestamp(),
+  get receipts() {
+    return LedgerTransferReceiptPair;
+  },
+});
+export type LedgerTransferPosting = __Infer<typeof LedgerTransferPosting>;
+
+export const LedgerTransferReceiptPair = __t.object("LedgerTransferReceiptPair", {
+  sourceReceiptId: __t.u64(),
+  destinationReceiptId: __t.option(__t.u64()),
+});
+export type LedgerTransferReceiptPair = __Infer<typeof LedgerTransferReceiptPair>;
+
+export const LedgerTransferRejection = __t.object("LedgerTransferRejection", {
+  rejectedByUserId: __t.option(__t.u64()),
+  rejectedAt: __t.timestamp(),
+  reason: __t.option(__t.string()),
+});
+export type LedgerTransferRejection = __Infer<typeof LedgerTransferRejection>;
+
+export const LedgerTransferReversal = __t.object("LedgerTransferReversal", {
+  get posting() {
+    return LedgerTransferPosting;
+  },
+  reversedByUserId: __t.option(__t.u64()),
+  reversedAt: __t.timestamp(),
+  notes: __t.option(__t.string()),
+  get receipts() {
+    return LedgerTransferReceiptPair;
+  },
+});
+export type LedgerTransferReversal = __Infer<typeof LedgerTransferReversal>;
+
+// The tagged union or sum type for the algebraic type `LedgerTransferState`.
+export const LedgerTransferState = __t.enum("LedgerTransferState", {
+  Pending: __t.unit(),
+  get Rejected() {
+    return LedgerTransferRejection;
+  },
+  get Completed() {
+    return LedgerTransferPosting;
+  },
+  get Reversed() {
+    return LedgerTransferReversal;
+  },
+});
+export type LedgerTransferState = __Infer<typeof LedgerTransferState>;
 
 export const LedgerUexReference = __t.object("LedgerUexReference", {
   kind: __t.string(),
