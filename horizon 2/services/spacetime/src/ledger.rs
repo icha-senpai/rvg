@@ -1,7 +1,9 @@
 use spacetimedb::{SpacetimeType, Timestamp, table};
 
+mod audit;
 pub(crate) mod inventory;
 mod ships;
+mod trades;
 mod transfers;
 
 #[derive(SpacetimeType)]

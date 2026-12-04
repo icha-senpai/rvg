@@ -185,6 +185,61 @@ export const LedgerAccount = __t.object("LedgerAccount", {
 });
 export type LedgerAccount = __Infer<typeof LedgerAccount>;
 
+// The tagged union or sum type for the algebraic type `LedgerAuditCorrelation`.
+export const LedgerAuditCorrelation = __t.enum("LedgerAuditCorrelation", {
+  FundTransfer: __t.u64(),
+  InventoryTransfer: __t.u64(),
+  OperationSettlement: __t.u64(),
+});
+export type LedgerAuditCorrelation = __Infer<typeof LedgerAuditCorrelation>;
+
+export const LedgerAuditDetails = __t.object("LedgerAuditDetails", {
+  amountMinor: __t.option(__t.i64()),
+  currency: __t.option(__t.string()),
+  quantity1E4: __t.option(__t.u64()),
+  unitLabel: __t.option(__t.string()),
+  summary: __t.option(__t.string()),
+});
+export type LedgerAuditDetails = __Infer<typeof LedgerAuditDetails>;
+
+export const LedgerAuditEvent = __t.object("LedgerAuditEvent", {
+  id: __t.u64(),
+  actorUserId: __t.option(__t.u64()),
+  get owner() {
+    return __t.option(LedgerOwnerScope);
+  },
+  wipeCycleId: __t.option(__t.u64()),
+  action: __t.string(),
+  get targetKind() {
+    return LedgerAuditTargetKind;
+  },
+  targetId: __t.option(__t.u64()),
+  get correlation() {
+    return __t.option(LedgerAuditCorrelation);
+  },
+  source: __t.option(__t.string()),
+  get details() {
+    return __t.option(LedgerAuditDetails);
+  },
+  recordedAt: __t.timestamp(),
+});
+export type LedgerAuditEvent = __Infer<typeof LedgerAuditEvent>;
+
+// The tagged union or sum type for the algebraic type `LedgerAuditTargetKind`.
+export const LedgerAuditTargetKind = __t.enum("LedgerAuditTargetKind", {
+  WipeCycle: __t.unit(),
+  Account: __t.unit(),
+  Receipt: __t.unit(),
+  ShipAsset: __t.unit(),
+  Trade: __t.unit(),
+  InventoryItem: __t.unit(),
+  FundTransferRequest: __t.unit(),
+  InventoryTransferRequest: __t.unit(),
+  OperationSettlement: __t.unit(),
+  Legacy: __t.string(),
+});
+export type LedgerAuditTargetKind = __Infer<typeof LedgerAuditTargetKind>;
+
 export const LedgerFundTransferRequest = __t.object("LedgerFundTransferRequest", {
   id: __t.u64(),
   requestedByUserId: __t.u64(),
@@ -379,6 +434,31 @@ export const LedgerShipAsset = __t.object("LedgerShipAsset", {
   updatedAt: __t.timestamp(),
 });
 export type LedgerShipAsset = __Infer<typeof LedgerShipAsset>;
+
+export const LedgerTrade = __t.object("LedgerTrade", {
+  id: __t.u64(),
+  accountId: __t.u64(),
+  wipeCycleId: __t.u64(),
+  commodityUexId: __t.option(__t.u64()),
+  buyTerminalUexId: __t.option(__t.u64()),
+  sellTerminalUexId: __t.option(__t.u64()),
+  quantity1E4: __t.u64(),
+  unitType: __t.string(),
+  currency: __t.string(),
+  buyPricePerUnitMinor: __t.i64(),
+  sellPricePerUnitMinor: __t.i64(),
+  totalCostMinor: __t.i64(),
+  totalRevenueMinor: __t.i64(),
+  profitMinor: __t.i64(),
+  profitPerUnitMinor: __t.i64(),
+  shipAssetId: __t.option(__t.u64()),
+  cargoCapacityUsed1E4: __t.option(__t.u64()),
+  tradedAt: __t.timestamp(),
+  notes: __t.option(__t.string()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type LedgerTrade = __Infer<typeof LedgerTrade>;
 
 // The tagged union or sum type for the algebraic type `LedgerTransferDestination`.
 export const LedgerTransferDestination = __t.enum("LedgerTransferDestination", {
