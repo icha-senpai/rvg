@@ -1036,3 +1036,399 @@ export const SquadronStatus = __t.enum("SquadronStatus", {
 });
 export type SquadronStatus = __Infer<typeof SquadronStatus>;
 
+// The tagged union or sum type for the algebraic type `UexAttributeKind`.
+export const UexAttributeKind = __t.enum("UexAttributeKind", {
+  Category: __t.unit(),
+  Item: __t.unit(),
+});
+export type UexAttributeKind = __Infer<typeof UexAttributeKind>;
+
+export const UexAttributeLabels = __t.object("UexAttributeLabels", {
+  attributeKey: __t.u128(),
+  code: __t.option(__t.string()),
+  slug: __t.option(__t.string()),
+});
+export type UexAttributeLabels = __Infer<typeof UexAttributeLabels>;
+
+export const UexCatalogAttribute = __t.object("UexCatalogAttribute", {
+  attributeKey: __t.u128(),
+  get kind() {
+    return UexAttributeKind;
+  },
+  uexId: __t.u64(),
+  parentUexId: __t.option(__t.u64()),
+  categoryUexId: __t.option(__t.u64()),
+  itemUexId: __t.option(__t.u64()),
+  name: __t.option(__t.string()),
+  sourceKey: __t.option(__t.string()),
+  valueText: __t.option(__t.string()),
+  valueNumber1E4: __t.option(__t.i64()),
+  unit: __t.option(__t.string()),
+  sourceModifiedAt: __t.option(__t.timestamp()),
+  lastSyncedAt: __t.timestamp(),
+});
+export type UexCatalogAttribute = __Infer<typeof UexCatalogAttribute>;
+
+export const UexCatalogDetails = __t.object("UexCatalogDetails", {
+  catalogKey: __t.u128(),
+  unresolvedParentUexId: __t.option(__t.u64()),
+  orbitUexId: __t.option(__t.u64()),
+  displayName: __t.option(__t.string()),
+  nickname: __t.option(__t.string()),
+  sourceKind: __t.option(__t.string()),
+  industry: __t.option(__t.string()),
+  padType: __t.option(__t.string()),
+  wiki: __t.option(__t.string()),
+  priceBuy1E4: __t.option(__t.i64()),
+  priceSell1E4: __t.option(__t.i64()),
+  scu1E4: __t.option(__t.i64()),
+  mass1E4: __t.option(__t.i64()),
+  width1E4: __t.option(__t.i64()),
+  height1E4: __t.option(__t.i64()),
+  length1E4: __t.option(__t.i64()),
+  fuelQuantum1E4: __t.option(__t.i64()),
+  fuelHydrogen1E4: __t.option(__t.i64()),
+  isAvailableLive: __t.option(__t.bool()),
+  isVisible: __t.option(__t.bool()),
+  isDefault: __t.option(__t.bool()),
+  isItemManufacturer: __t.option(__t.bool()),
+  isVehicleManufacturer: __t.option(__t.bool()),
+  isBuyable: __t.option(__t.bool()),
+  isSellable: __t.option(__t.bool()),
+  isIllegal: __t.option(__t.bool()),
+  isGroundVehicle: __t.option(__t.bool()),
+  isSpaceship: __t.option(__t.bool()),
+  isCargo: __t.option(__t.bool()),
+  isMining: __t.option(__t.bool()),
+  isRefinery: __t.option(__t.bool()),
+  isMedical: __t.option(__t.bool()),
+});
+export type UexCatalogDetails = __Infer<typeof UexCatalogDetails>;
+
+export const UexCatalogEntry = __t.object("UexCatalogEntry", {
+  catalogKey: __t.u128(),
+  get kind() {
+    return UexCatalogKind;
+  },
+  uexId: __t.u64(),
+  name: __t.option(__t.string()),
+  fullName: __t.option(__t.string()),
+  code: __t.option(__t.string()),
+  slug: __t.option(__t.string()),
+  sourceType: __t.option(__t.string()),
+  uuid: __t.option(__t.string()),
+  imageUrl: __t.option(__t.string()),
+  get parent() {
+    return __t.option(UexCatalogReference);
+  },
+  get related() {
+    return __t.array(UexCatalogReference);
+  },
+  isAvailable: __t.option(__t.bool()),
+  gameVersion: __t.option(__t.string()),
+  sourceModifiedAt: __t.option(__t.timestamp()),
+  lastSyncedAt: __t.timestamp(),
+});
+export type UexCatalogEntry = __Infer<typeof UexCatalogEntry>;
+
+// The tagged union or sum type for the algebraic type `UexCatalogKind`.
+export const UexCatalogKind = __t.enum("UexCatalogKind", {
+  Company: __t.unit(),
+  Faction: __t.unit(),
+  Jurisdiction: __t.unit(),
+  StarSystem: __t.unit(),
+  Planet: __t.unit(),
+  Moon: __t.unit(),
+  City: __t.unit(),
+  SpaceStation: __t.unit(),
+  Outpost: __t.unit(),
+  PointOfInterest: __t.unit(),
+  Terminal: __t.unit(),
+  Category: __t.unit(),
+  Commodity: __t.unit(),
+  Item: __t.unit(),
+  Vehicle: __t.unit(),
+});
+export type UexCatalogKind = __Infer<typeof UexCatalogKind>;
+
+export const UexCatalogReference = __t.object("UexCatalogReference", {
+  get kind() {
+    return UexCatalogKind;
+  },
+  uexId: __t.u64(),
+});
+export type UexCatalogReference = __Infer<typeof UexCatalogReference>;
+
+export const UexCommodityPrice = __t.object("UexCommodityPrice", {
+  priceKey: __t.u128(),
+  sourceUexId: __t.option(__t.u64()),
+  commodityUexId: __t.u64(),
+  terminalUexId: __t.u64(),
+  get commodityLabel() {
+    return __t.option(UexMarketLabel);
+  },
+  get terminalLabel() {
+    return __t.option(UexMarketLabel);
+  },
+  priceBuy1E4: __t.option(__t.i64()),
+  priceBuyAvg1E4: __t.option(__t.i64()),
+  priceSell1E4: __t.option(__t.i64()),
+  priceSellAvg1E4: __t.option(__t.i64()),
+  quantityBuy1E4: __t.option(__t.i64()),
+  quantityBuyAvg1E4: __t.option(__t.i64()),
+  quantitySell1E4: __t.option(__t.i64()),
+  quantitySellAvg1E4: __t.option(__t.i64()),
+  stockValue1E4: __t.option(__t.i64()),
+  stockValueAvg1E4: __t.option(__t.i64()),
+  statusBuy: __t.option(__t.i32()),
+  statusSell: __t.option(__t.i32()),
+  containerSizes: __t.option(__t.string()),
+  quality: __t.option(__t.i32()),
+  get source() {
+    return UexSourceStamp;
+  },
+});
+export type UexCommodityPrice = __Infer<typeof UexCommodityPrice>;
+
+export const UexCurrencyIndex = __t.object("UexCurrencyIndex", {
+  metricKey: __t.string(),
+  label: __t.option(__t.string()),
+  value1E4: __t.option(__t.i64()),
+  valuePrevious1E4: __t.option(__t.i64()),
+  changeAmount1E4: __t.option(__t.i64()),
+  changePercent1E4: __t.option(__t.i64()),
+  get source() {
+    return UexSourceStamp;
+  },
+});
+export type UexCurrencyIndex = __Infer<typeof UexCurrencyIndex>;
+
+export const UexFuelPrice = __t.object("UexFuelPrice", {
+  priceKey: __t.u128(),
+  sourceUexId: __t.option(__t.u64()),
+  commodityUexId: __t.u64(),
+  terminalUexId: __t.u64(),
+  get commodityLabel() {
+    return __t.option(UexMarketLabel);
+  },
+  get terminalLabel() {
+    return __t.option(UexMarketLabel);
+  },
+  priceBuy1E4: __t.option(__t.i64()),
+  priceBuyAvg1E4: __t.option(__t.i64()),
+  get source() {
+    return UexSourceStamp;
+  },
+});
+export type UexFuelPrice = __Infer<typeof UexFuelPrice>;
+
+export const UexGameVersion = __t.object("UexGameVersion", {
+  scopeKey: __t.string(),
+  live: __t.option(__t.string()),
+  ptu: __t.option(__t.string()),
+  get source() {
+    return UexSourceStamp;
+  },
+});
+export type UexGameVersion = __Infer<typeof UexGameVersion>;
+
+export const UexItemPrice = __t.object("UexItemPrice", {
+  priceKey: __t.u128(),
+  sourceUexId: __t.option(__t.u64()),
+  itemUexId: __t.u64(),
+  terminalUexId: __t.u64(),
+  categoryUexId: __t.option(__t.u64()),
+  itemName: __t.option(__t.string()),
+  itemUuid: __t.option(__t.string()),
+  terminalName: __t.option(__t.string()),
+  priceBuy1E4: __t.option(__t.i64()),
+  priceSell1E4: __t.option(__t.i64()),
+  get source() {
+    return UexSourceStamp;
+  },
+});
+export type UexItemPrice = __Infer<typeof UexItemPrice>;
+
+export const UexMarketLabel = __t.object("UexMarketLabel", {
+  name: __t.option(__t.string()),
+  code: __t.option(__t.string()),
+  slug: __t.option(__t.string()),
+});
+export type UexMarketLabel = __Infer<typeof UexMarketLabel>;
+
+export const UexRefineryCapacity = __t.object("UexRefineryCapacity", {
+  refineryKey: __t.u128(),
+  commodityUexId: __t.u64(),
+  terminalUexId: __t.u64(),
+  get report() {
+    return UexRefineryReport;
+  },
+});
+export type UexRefineryCapacity = __Infer<typeof UexRefineryCapacity>;
+
+export const UexRefineryLocation = __t.object("UexRefineryLocation", {
+  starSystemUexId: __t.option(__t.u64()),
+  starSystemName: __t.option(__t.string()),
+  planetUexId: __t.option(__t.u64()),
+  planetName: __t.option(__t.string()),
+  orbitUexId: __t.option(__t.u64()),
+  orbitName: __t.option(__t.string()),
+  moonUexId: __t.option(__t.u64()),
+  moonName: __t.option(__t.string()),
+  spaceStationUexId: __t.option(__t.u64()),
+  spaceStationName: __t.option(__t.string()),
+  cityUexId: __t.option(__t.u64()),
+  cityName: __t.option(__t.string()),
+  outpostUexId: __t.option(__t.u64()),
+  outpostName: __t.option(__t.string()),
+  poiUexId: __t.option(__t.u64()),
+  factionUexId: __t.option(__t.u64()),
+});
+export type UexRefineryLocation = __Infer<typeof UexRefineryLocation>;
+
+export const UexRefineryReport = __t.object("UexRefineryReport", {
+  sourceUexId: __t.option(__t.u64()),
+  reportUexId: __t.option(__t.u64()),
+  commodityName: __t.option(__t.string()),
+  terminalName: __t.option(__t.string()),
+  get location() {
+    return __t.option(UexRefineryLocation);
+  },
+  value1E4: __t.option(__t.i64()),
+  valueWeek1E4: __t.option(__t.i64()),
+  valueMonth1E4: __t.option(__t.i64()),
+  get source() {
+    return UexSourceStamp;
+  },
+});
+export type UexRefineryReport = __Infer<typeof UexRefineryReport>;
+
+export const UexRefineryYield = __t.object("UexRefineryYield", {
+  refineryKey: __t.u128(),
+  commodityUexId: __t.u64(),
+  terminalUexId: __t.u64(),
+  get report() {
+    return UexRefineryReport;
+  },
+});
+export type UexRefineryYield = __Infer<typeof UexRefineryYield>;
+
+export const UexSourceStamp = __t.object("UexSourceStamp", {
+  sourceModifiedAt: __t.option(__t.timestamp()),
+  lastSyncedAt: __t.timestamp(),
+  syncRunId: __t.option(__t.u64()),
+});
+export type UexSourceStamp = __Infer<typeof UexSourceStamp>;
+
+// The tagged union or sum type for the algebraic type `UexSyncResource`.
+export const UexSyncResource = __t.enum("UexSyncResource", {
+  get Catalog() {
+    return UexCatalogKind;
+  },
+  get Attribute() {
+    return UexAttributeKind;
+  },
+  CommodityPrices: __t.unit(),
+  ItemPrices: __t.unit(),
+  FuelPrices: __t.unit(),
+  VehiclePurchasePrices: __t.unit(),
+  VehicleRentalPrices: __t.unit(),
+  VehicleLoaners: __t.unit(),
+  RefineryCapacities: __t.unit(),
+  RefineryYields: __t.unit(),
+  CurrencyIndexes: __t.unit(),
+  GameVersions: __t.unit(),
+});
+export type UexSyncResource = __Infer<typeof UexSyncResource>;
+
+// The tagged union or sum type for the algebraic type `UexSyncResourceOutcome`.
+export const UexSyncResourceOutcome = __t.enum("UexSyncResourceOutcome", {
+  Succeeded: __t.u64(),
+  Failed: __t.option(__t.string()),
+});
+export type UexSyncResourceOutcome = __Infer<typeof UexSyncResourceOutcome>;
+
+export const UexSyncResourceResult = __t.object("UexSyncResourceResult", {
+  get resource() {
+    return UexSyncResource;
+  },
+  get outcome() {
+    return UexSyncResourceOutcome;
+  },
+  startedAt: __t.timestamp(),
+  finishedAt: __t.timestamp(),
+});
+export type UexSyncResourceResult = __Infer<typeof UexSyncResourceResult>;
+
+export const UexSyncRun = __t.object("UexSyncRun", {
+  id: __t.u64(),
+  scope: __t.string(),
+  get requestedResources() {
+    return __t.array(UexSyncResource);
+  },
+  get status() {
+    return UexSyncStatus;
+  },
+  get resourceResults() {
+    return __t.array(UexSyncResourceResult);
+  },
+  totalRecords: __t.u64(),
+  successfulResources: __t.u16(),
+  failedResources: __t.u16(),
+  errorSummary: __t.option(__t.string()),
+  startedAt: __t.timestamp(),
+  finishedAt: __t.option(__t.timestamp()),
+});
+export type UexSyncRun = __Infer<typeof UexSyncRun>;
+
+// The tagged union or sum type for the algebraic type `UexSyncStatus`.
+export const UexSyncStatus = __t.enum("UexSyncStatus", {
+  Running: __t.unit(),
+  Succeeded: __t.unit(),
+  PartiallyFailed: __t.unit(),
+  Failed: __t.unit(),
+});
+export type UexSyncStatus = __Infer<typeof UexSyncStatus>;
+
+export const UexVehicleLoaner = __t.object("UexVehicleLoaner", {
+  loanerKey: __t.u128(),
+  vehicleUexId: __t.u64(),
+  loanerVehicleUexId: __t.u64(),
+  companyUexId: __t.option(__t.u64()),
+  parentUexId: __t.option(__t.u64()),
+  vehicleName: __t.option(__t.string()),
+  vehicleFullName: __t.option(__t.string()),
+  get source() {
+    return UexSourceStamp;
+  },
+});
+export type UexVehicleLoaner = __Infer<typeof UexVehicleLoaner>;
+
+export const UexVehiclePurchasePrice = __t.object("UexVehiclePurchasePrice", {
+  priceKey: __t.u128(),
+  sourceUexId: __t.option(__t.u64()),
+  vehicleUexId: __t.u64(),
+  terminalUexId: __t.u64(),
+  vehicleName: __t.option(__t.string()),
+  terminalName: __t.option(__t.string()),
+  priceBuy1E4: __t.option(__t.i64()),
+  get source() {
+    return UexSourceStamp;
+  },
+});
+export type UexVehiclePurchasePrice = __Infer<typeof UexVehiclePurchasePrice>;
+
+export const UexVehicleRentalPrice = __t.object("UexVehicleRentalPrice", {
+  priceKey: __t.u128(),
+  sourceUexId: __t.option(__t.u64()),
+  vehicleUexId: __t.u64(),
+  terminalUexId: __t.u64(),
+  vehicleName: __t.option(__t.string()),
+  terminalName: __t.option(__t.string()),
+  priceRent1E4: __t.option(__t.i64()),
+  get source() {
+    return UexSourceStamp;
+  },
+});
+export type UexVehicleRentalPrice = __Infer<typeof UexVehicleRentalPrice>;
+
