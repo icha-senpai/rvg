@@ -170,13 +170,36 @@ and squadron `emblem_path` fallbacks require separate review; arbitrary URLs or
 paths are not trusted object references. Operation icon styling is not an
 attachment. No uploads, signing, serving, or imports are added here.
 
+## Ledger Foundation
+
+| Horizon 1 storage | Horizon 2 disposition |
+| --- | --- |
+| `wipe_cycles` | `ledger_wipe_cycle` retains version, wipe classification, dates, and current-cycle status. Archived cycles are historical; switching the current cycle must be atomic in future reducers. |
+| `ledger_accounts` | `ledger_account` stores a typed owner: one Horizon user, one squadron, or the Horizon treasury. Accounts persist across wipes. An acting user on a legacy shared account is not the account owner. |
+| `ledger_transactions` | `ledger_receipt` records an account and wipe cycle, the signed amount and actual currency, and provenance for manual entries, transfers, or operation settlements. A reversal can reference the original receipt. Actor, operation, and UEX references are kept separately from account ownership. |
+
+All three tables are private, additive, and unseeded. Amounts are stored as
+signed integer hundredths, preserving the legacy `DECIMAL(18,2)` range. A
+legacy expense has a positive stored amount but becomes a negative delta;
+income stays positive and adjustments keep their sign. An eventual import
+must parse the decimal exactly and compare original and imported totals per
+account, wipe cycle, and currency. Do not rewrite a historical receipt's
+currency to match the account or combine different currencies into one balance.
+
+Future writers must validate ownership and references, keep archived cycles
+read-only, and keep one default account per owner. Derive balances from
+receipts using checked integer arithmetic. Transfer and settlement receipts
+must be corrected through their originating workflow, not edited as manual
+entries. Their links remain unwritten until those workflows have storage.
+No balances, first wipe, accounts, receipts, or transfers are created here.
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
-| Ledger | `wipe_cycles`, `ledger_accounts`, `ledger_ship_assets`, `ledger_transactions`, `ledger_trades`, `ledger_inventory_items`, `ledger_activity_logs` | Retain account/wipe ownership, exact fixed-point amounts and quantities, and receipt provenance. Do not turn financial decimals into floats. |
+| Ledger assets, trades, inventory, and audit | `ledger_ship_assets`, `ledger_trades`, `ledger_inventory_items`, `ledger_activity_logs` and receipt ship references | Retain account/wipe ownership, exact fixed-point quantities and prices, and original receipt and audit links. |
 | Transfers | `ledger_transfer_requests` | Retain both owners, approval and reversal actors, status history, and links to the original and reversing receipts. |
 | Settlements | `operation_settlements` and runtime balance fields on `operation_participants` | Retain draft/final/reopened state, starting and ending balances, and original receipt and inventory links. Verify that import cannot replay payouts. |
 | UEX catalog | `uex_companies`, `uex_factions`, `uex_jurisdictions`, `uex_star_systems`, `uex_planets`, `uex_moons`, `uex_cities`, `uex_space_stations`, `uex_outposts`, `uex_poi`, `uex_terminals`, `uex_categories`, `uex_commodities`, `uex_items`, `uex_vehicles`, `uex_category_attributes`, `uex_item_attributes` | Key retained reference data by UEX identifiers; decide which values to refresh from UEX rather than copy. |

@@ -171,6 +171,106 @@ export const IdentityAuditKind = __t.enum("IdentityAuditKind", {
 });
 export type IdentityAuditKind = __Infer<typeof IdentityAuditKind>;
 
+export const LedgerAccount = __t.object("LedgerAccount", {
+  id: __t.u64(),
+  get owner() {
+    return LedgerOwnerScope;
+  },
+  name: __t.string(),
+  currency: __t.string(),
+  isDefault: __t.bool(),
+  isArchived: __t.bool(),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type LedgerAccount = __Infer<typeof LedgerAccount>;
+
+// The tagged union or sum type for the algebraic type `LedgerOwnerScope`.
+export const LedgerOwnerScope = __t.enum("LedgerOwnerScope", {
+  Personal: __t.u64(),
+  Squadron: __t.u64(),
+  Treasury: __t.unit(),
+});
+export type LedgerOwnerScope = __Infer<typeof LedgerOwnerScope>;
+
+export const LedgerReceipt = __t.object("LedgerReceipt", {
+  id: __t.u64(),
+  accountId: __t.u64(),
+  wipeCycleId: __t.u64(),
+  get kind() {
+    return LedgerReceiptKind;
+  },
+  amountMinor: __t.i64(),
+  currency: __t.string(),
+  get origin() {
+    return LedgerReceiptOrigin;
+  },
+  reversalOfReceiptId: __t.option(__t.u64()),
+  relatedOperationId: __t.option(__t.u64()),
+  get relatedUex() {
+    return __t.option(LedgerUexReference);
+  },
+  sourceLabel: __t.option(__t.string()),
+  description: __t.string(),
+  notes: __t.option(__t.string()),
+  recordedByUserId: __t.option(__t.u64()),
+  occurredAt: __t.timestamp(),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type LedgerReceipt = __Infer<typeof LedgerReceipt>;
+
+// The tagged union or sum type for the algebraic type `LedgerReceiptKind`.
+export const LedgerReceiptKind = __t.enum("LedgerReceiptKind", {
+  Income: __t.unit(),
+  Expense: __t.unit(),
+  Adjustment: __t.unit(),
+});
+export type LedgerReceiptKind = __Infer<typeof LedgerReceiptKind>;
+
+// The tagged union or sum type for the algebraic type `LedgerReceiptOrigin`.
+export const LedgerReceiptOrigin = __t.enum("LedgerReceiptOrigin", {
+  Manual: __t.unit(),
+  Transfer: __t.u64(),
+  OperationSettlement: __t.u64(),
+});
+export type LedgerReceiptOrigin = __Infer<typeof LedgerReceiptOrigin>;
+
+export const LedgerUexReference = __t.object("LedgerUexReference", {
+  kind: __t.string(),
+  externalId: __t.u64(),
+});
+export type LedgerUexReference = __Infer<typeof LedgerUexReference>;
+
+export const LedgerWipeCycle = __t.object("LedgerWipeCycle", {
+  id: __t.u64(),
+  name: __t.string(),
+  gameVersion: __t.option(__t.string()),
+  get kind() {
+    return LedgerWipeKind;
+  },
+  startedAt: __t.option(__t.timestamp()),
+  endedAt: __t.option(__t.timestamp()),
+  isCurrent: __t.bool(),
+  notes: __t.option(__t.string()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type LedgerWipeCycle = __Infer<typeof LedgerWipeCycle>;
+
+// The tagged union or sum type for the algebraic type `LedgerWipeKind`.
+export const LedgerWipeKind = __t.enum("LedgerWipeKind", {
+  None: __t.unit(),
+  Partial: __t.unit(),
+  Full: __t.unit(),
+  Economy: __t.unit(),
+  Inventory: __t.unit(),
+  Ships: __t.unit(),
+  Reputation: __t.unit(),
+  Unknown: __t.unit(),
+});
+export type LedgerWipeKind = __Infer<typeof LedgerWipeKind>;
+
 export const MediaAsset = __t.object("MediaAsset", {
   id: __t.u64(),
   ownerUserId: __t.u64(),
