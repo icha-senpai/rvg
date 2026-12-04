@@ -245,6 +245,57 @@ export const LedgerInventorySource = __t.enum("LedgerInventorySource", {
 });
 export type LedgerInventorySource = __Infer<typeof LedgerInventorySource>;
 
+export const LedgerInventoryTransferCompletion = __t.object("LedgerInventoryTransferCompletion", {
+  approvedByUserId: __t.option(__t.u64()),
+  approvedAt: __t.timestamp(),
+  completedAt: __t.timestamp(),
+  destinationItemId: __t.option(__t.u64()),
+});
+export type LedgerInventoryTransferCompletion = __Infer<typeof LedgerInventoryTransferCompletion>;
+
+// The tagged union or sum type for the algebraic type `LedgerInventoryTransferDestination`.
+export const LedgerInventoryTransferDestination = __t.enum("LedgerInventoryTransferDestination", {
+  get Owner() {
+    return LedgerOwnerScope;
+  },
+  External: __t.unit(),
+});
+export type LedgerInventoryTransferDestination = __Infer<typeof LedgerInventoryTransferDestination>;
+
+export const LedgerInventoryTransferRequest = __t.object("LedgerInventoryTransferRequest", {
+  id: __t.u64(),
+  requestedByUserId: __t.u64(),
+  get sourceOwner() {
+    return LedgerOwnerScope;
+  },
+  get destination() {
+    return LedgerInventoryTransferDestination;
+  },
+  wipeCycleId: __t.u64(),
+  sourceItemId: __t.option(__t.u64()),
+  itemLabel: __t.string(),
+  quantity1E4: __t.u64(),
+  unitLabel: __t.option(__t.string()),
+  notes: __t.option(__t.string()),
+  requestedAt: __t.timestamp(),
+  get state() {
+    return LedgerInventoryTransferState;
+  },
+});
+export type LedgerInventoryTransferRequest = __Infer<typeof LedgerInventoryTransferRequest>;
+
+// The tagged union or sum type for the algebraic type `LedgerInventoryTransferState`.
+export const LedgerInventoryTransferState = __t.enum("LedgerInventoryTransferState", {
+  Pending: __t.unit(),
+  get Rejected() {
+    return LedgerTransferRejection;
+  },
+  get Completed() {
+    return LedgerInventoryTransferCompletion;
+  },
+});
+export type LedgerInventoryTransferState = __Infer<typeof LedgerInventoryTransferState>;
+
 // The tagged union or sum type for the algebraic type `LedgerOwnerScope`.
 export const LedgerOwnerScope = __t.enum("LedgerOwnerScope", {
   Personal: __t.u64(),
@@ -506,6 +557,15 @@ export const OperationAudienceSquadron = __t.object("OperationAudienceSquadron",
 });
 export type OperationAudienceSquadron = __Infer<typeof OperationAudienceSquadron>;
 
+export const OperationBalanceObservation = __t.object("OperationBalanceObservation", {
+  observationKey: __t.u128(),
+  operationId: __t.u64(),
+  userId: __t.u64(),
+  startingAuec: __t.option(__t.u64()),
+  endingAuec: __t.option(__t.u64()),
+});
+export type OperationBalanceObservation = __Infer<typeof OperationBalanceObservation>;
+
 // The tagged union or sum type for the algebraic type `OperationKind`.
 export const OperationKind = __t.enum("OperationKind", {
   Operation: __t.unit(),
@@ -624,6 +684,106 @@ export const OperationRuntimeStatus = __t.enum("OperationRuntimeStatus", {
   TechnicalIssue: __t.unit(),
 });
 export type OperationRuntimeStatus = __Infer<typeof OperationRuntimeStatus>;
+
+export const OperationSettlement = __t.object("OperationSettlement", {
+  id: __t.u64(),
+  operationId: __t.u64(),
+  attendanceReportId: __t.option(__t.u64()),
+  wipeCycleId: __t.option(__t.u64()),
+  get state() {
+    return OperationSettlementState;
+  },
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type OperationSettlement = __Infer<typeof OperationSettlement>;
+
+export const OperationSettlementAllocation = __t.object("OperationSettlementAllocation", {
+  id: __t.u64(),
+  settlementId: __t.u64(),
+  sortOrder: __t.u32(),
+  get recipient() {
+    return __t.option(LedgerOwnerScope);
+  },
+  get kind() {
+    return OperationSettlementAllocationKind;
+  },
+  notes: __t.option(__t.string()),
+});
+export type OperationSettlementAllocation = __Infer<typeof OperationSettlementAllocation>;
+
+// The tagged union or sum type for the algebraic type `OperationSettlementAllocationKind`.
+export const OperationSettlementAllocationKind = __t.enum("OperationSettlementAllocationKind", {
+  get Funds() {
+    return OperationSettlementFunds;
+  },
+  get Loot() {
+    return OperationSettlementLoot;
+  },
+});
+export type OperationSettlementAllocationKind = __Infer<typeof OperationSettlementAllocationKind>;
+
+export const OperationSettlementFinalization = __t.object("OperationSettlementFinalization", {
+  finalizedByUserId: __t.option(__t.u64()),
+  finalizedAt: __t.timestamp(),
+});
+export type OperationSettlementFinalization = __Infer<typeof OperationSettlementFinalization>;
+
+export const OperationSettlementFunds = __t.object("OperationSettlementFunds", {
+  amountMinor: __t.option(__t.i64()),
+  receiptId: __t.option(__t.u64()),
+});
+export type OperationSettlementFunds = __Infer<typeof OperationSettlementFunds>;
+
+export const OperationSettlementLoot = __t.object("OperationSettlementLoot", {
+  get source() {
+    return __t.option(LedgerInventorySource);
+  },
+  quantity1E4: __t.option(__t.u64()),
+  unitLabel: __t.option(__t.string()),
+  inventoryItemId: __t.option(__t.u64()),
+});
+export type OperationSettlementLoot = __Infer<typeof OperationSettlementLoot>;
+
+export const OperationSettlementPrep = __t.object("OperationSettlementPrep", {
+  operationId: __t.u64(),
+  get moneyLines() {
+    return __t.array(OperationSettlementPrepLine);
+  },
+  updatedByUserId: __t.option(__t.u64()),
+  updatedAt: __t.timestamp(),
+});
+export type OperationSettlementPrep = __Infer<typeof OperationSettlementPrep>;
+
+export const OperationSettlementPrepLine = __t.object("OperationSettlementPrepLine", {
+  get recipient() {
+    return __t.option(LedgerOwnerScope);
+  },
+  amountMinor: __t.option(__t.i64()),
+  notes: __t.option(__t.string()),
+});
+export type OperationSettlementPrepLine = __Infer<typeof OperationSettlementPrepLine>;
+
+export const OperationSettlementReopen = __t.object("OperationSettlementReopen", {
+  get finalization() {
+    return __t.option(OperationSettlementFinalization);
+  },
+  reopenedByUserId: __t.option(__t.u64()),
+  reopenedAt: __t.timestamp(),
+});
+export type OperationSettlementReopen = __Infer<typeof OperationSettlementReopen>;
+
+// The tagged union or sum type for the algebraic type `OperationSettlementState`.
+export const OperationSettlementState = __t.enum("OperationSettlementState", {
+  Draft: __t.unit(),
+  get Finalized() {
+    return OperationSettlementFinalization;
+  },
+  get Reopened() {
+    return OperationSettlementReopen;
+  },
+});
+export type OperationSettlementState = __Infer<typeof OperationSettlementState>;
 
 // The tagged union or sum type for the algebraic type `OperationStatus`.
 export const OperationStatus = __t.enum("OperationStatus", {
