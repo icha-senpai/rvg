@@ -348,14 +348,39 @@ through reviewed IDs, and flag unknown or missing references rather than
 assigning them to another owner's ledger. A missing legacy actor or target ID
 can stay unset. No import, audit-writing logic, or client views are added.
 
+## UEX Schema
+
+| Horizon 1 storage | Horizon 2 disposition |
+| --- | --- |
+| `uex_companies`, `uex_factions`, `uex_jurisdictions`, `uex_star_systems`, `uex_planets`, `uex_moons`, `uex_cities`, `uex_space_stations`, `uex_outposts`, `uex_poi`, `uex_terminals`, `uex_categories`, `uex_commodities`, `uex_items`, `uex_vehicles` | `uex_catalog_entry` keeps names, identifiers, typed links, and source timestamps by kind and upstream ID. Item and component references both resolve to the item namespace. Optional `uex_catalog_details` adds display metadata, orbit and unresolved parent IDs, physical measurements, feed prices, and flags without changing existing catalog rows. |
+| `uex_category_attributes`, `uex_item_attributes` | `uex_catalog_attribute` keeps separate attribute namespaces, item and category links, text, units, and exact values. Optional `uex_attribute_labels` retains the upstream code and slug. |
+| `uex_commodity_prices`, `uex_item_prices`, `uex_fuel_prices`, `uex_vehicle_purchase_prices`, `uex_vehicle_rental_prices` | `uex_commodity_price`, `uex_item_price`, `uex_fuel_price`, `uex_vehicle_purchase_price`, `uex_vehicle_rental_price` keep one current observation per subject/terminal pair, separately per feed. They retain report IDs, source labels, prices, and any feed-specific quantities, stock, statuses, or container sizes. |
+| `uex_vehicle_loaners` | `uex_vehicle_loaner` keeps each ordered vehicle/loaner pair with its manufacturer and upstream context. |
+| `uex_refinery_capacities`, `uex_refinery_yields` | `uex_refinery_capacity` and `uex_refinery_yield` keep separate observations for the same commodity/terminal pair, including report identity, location fields, and current, weekly, and monthly values. |
+| `uex_currencies_index`, `uex_game_versions` | `uex_currency_index` stores current and previous values and signed changes by metric key. `uex_game_version` stores live and PTU version strings by scope. |
+| `uex_sync_runs` | `uex_sync_run` stores the requested resources, overall state, counts, timestamps, and typed resource outcomes so one feed can succeed while another fails. New market and reference-state records can link to the successful run that supplied them. |
+
+All 28 legacy UEX tables map to 15 private, unseeded Horizon 2 tables. New
+tables are additive. UEX IDs are not Horizon record IDs and can overlap across
+resource kinds. All legacy `DECIMAL(18,4)` values use signed integer
+ten-thousandths, including prices, quantities, measurements, and index
+changes. Missing values are distinct from zero.
+
+Future writers must derive stable keys from the feed and upstream identifiers,
+validate each link's namespace, parse decimals without floats, and apply a
+successful feed update without discarding prior data for failed feeds. Preserve
+ambiguous legacy parent IDs as unresolved rather than guessing. Raw upstream
+JSON and Laravel bookkeeping timestamps are not copied; source modification
+and sync times are retained. These are refreshable snapshots, not a price
+history or authority for ownership, inventory, or booked ledger amounts.
+No imports, API calls, sync workers, reducers, or public views are added here.
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
-| UEX catalog | `uex_companies`, `uex_factions`, `uex_jurisdictions`, `uex_star_systems`, `uex_planets`, `uex_moons`, `uex_cities`, `uex_space_stations`, `uex_outposts`, `uex_poi`, `uex_terminals`, `uex_categories`, `uex_commodities`, `uex_items`, `uex_vehicles`, `uex_category_attributes`, `uex_item_attributes` | Key retained reference data by UEX identifiers; decide which values to refresh from UEX rather than copy. |
-| UEX prices and sync | `uex_sync_runs`, `uex_commodity_prices`, `uex_item_prices`, `uex_fuel_prices`, `uex_vehicle_purchase_prices`, `uex_vehicle_rental_prices`, `uex_vehicle_loaners`, `uex_refinery_capacities`, `uex_refinery_yields`, `uex_currencies_index`, `uex_game_versions` | Retain exact values and source provenance where needed; distinguish refreshable snapshots from data referenced by historical ledger rows. |
 | Archive | `archive_topics`, `archive_entries`, `archive_categories`, `archive_tags`, `archive_category_entry`, `archive_entry_tag` | Preserve authorship, taxonomy links, topic-less entries, and deliberate archival/deletion state. |
 
 Historical drop-only migrations for `companies`, `company_members`, `events`,

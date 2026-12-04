@@ -5,6 +5,7 @@ mod media;
 mod operations;
 mod promotions;
 mod squadrons;
+mod uex;
 mod users;
 
 use spacetimedb::{ReducerContext, reducer};
