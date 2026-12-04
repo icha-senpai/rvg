@@ -150,13 +150,32 @@ Future acceptance must verify the recipient and deadline, recheck the current
 rank and eligibility, and commit the grant change and resolution atomically.
 Importing a terminal offer must not apply the promotion again.
 
+## Media Metadata and Attachments
+
+| Horizon 1 storage | Horizon 2 disposition |
+| --- | --- |
+| `media` ownership and object metadata | `media_asset` records the Horizon owner, collection, visibility, original and optional variant object keys, MIME type, byte size, dimensions, and alt text. Files live in object storage. Laravel disk names, arbitrary metadata JSON, credentials, and signed URLs are not stored here. |
+| `media.mediable_type` / `mediable_id` | `media_attachment` stores one current avatar per user, emblem per squadron, and image per operation. An asset may be unattached or reused without duplicating its metadata or object. Site and ship assets are library records here; ship attachment rules are deferred. |
+
+Both tables are private, additive, and unseeded. Future writers must verify the
+objects, owner and target IDs, enforce collection/attachment compatibility, and
+authorize attachment changes. Detaching an asset does not delete its objects.
+Downloads must respect the asset visibility and the target's access rules;
+legacy `public` disk placement is not evidence of consent to publish an asset.
+
+A future import must verify object keys and file availability, reconcile
+duplicate legacy rows pointing to the same file (including conflicting
+metadata), and map owners and targets through Horizon IDs. Operation `image_url`
+and squadron `emblem_path` fallbacks require separate review; arbitrary URLs or
+paths are not trusted object references. Operation icon styling is not an
+attachment. No uploads, signing, serving, or imports are added here.
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
-| Media | `media`, operation image/icon fields, and `squadrons.emblem_path` | Keep object metadata, ownership, and access in SpaceTimeDB. Keep binaries in object storage and verify that references resolve. |
 | Ledger | `wipe_cycles`, `ledger_accounts`, `ledger_ship_assets`, `ledger_transactions`, `ledger_trades`, `ledger_inventory_items`, `ledger_activity_logs` | Retain account/wipe ownership, exact fixed-point amounts and quantities, and receipt provenance. Do not turn financial decimals into floats. |
 | Transfers | `ledger_transfer_requests` | Retain both owners, approval and reversal actors, status history, and links to the original and reversing receipts. |
 | Settlements | `operation_settlements` and runtime balance fields on `operation_participants` | Retain draft/final/reopened state, starting and ending balances, and original receipt and inventory links. Verify that import cannot replay payouts. |

@@ -171,6 +171,65 @@ export const IdentityAuditKind = __t.enum("IdentityAuditKind", {
 });
 export type IdentityAuditKind = __Infer<typeof IdentityAuditKind>;
 
+export const MediaAsset = __t.object("MediaAsset", {
+  id: __t.u64(),
+  ownerUserId: __t.u64(),
+  get collection() {
+    return MediaCollection;
+  },
+  get visibility() {
+    return MediaVisibility;
+  },
+  originalFilename: __t.string(),
+  objectKey: __t.string(),
+  thumbnailObjectKey: __t.option(__t.string()),
+  mediumObjectKey: __t.option(__t.string()),
+  mimeType: __t.string(),
+  sizeBytes: __t.u64(),
+  width: __t.option(__t.u32()),
+  height: __t.option(__t.u32()),
+  altText: __t.option(__t.string()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type MediaAsset = __Infer<typeof MediaAsset>;
+
+export const MediaAttachment = __t.object("MediaAttachment", {
+  attachmentKey: __t.u128(),
+  get kind() {
+    return MediaAttachmentKind;
+  },
+  targetId: __t.u64(),
+  assetId: __t.u64(),
+  attachedAt: __t.timestamp(),
+});
+export type MediaAttachment = __Infer<typeof MediaAttachment>;
+
+// The tagged union or sum type for the algebraic type `MediaAttachmentKind`.
+export const MediaAttachmentKind = __t.enum("MediaAttachmentKind", {
+  Avatar: __t.unit(),
+  SquadronEmblem: __t.unit(),
+  OperationImage: __t.unit(),
+});
+export type MediaAttachmentKind = __Infer<typeof MediaAttachmentKind>;
+
+// The tagged union or sum type for the algebraic type `MediaCollection`.
+export const MediaCollection = __t.enum("MediaCollection", {
+  Avatar: __t.unit(),
+  SquadronEmblem: __t.unit(),
+  OperationImage: __t.unit(),
+  ShipImage: __t.unit(),
+  SiteAsset: __t.unit(),
+});
+export type MediaCollection = __Infer<typeof MediaCollection>;
+
+// The tagged union or sum type for the algebraic type `MediaVisibility`.
+export const MediaVisibility = __t.enum("MediaVisibility", {
+  Private: __t.unit(),
+  Public: __t.unit(),
+});
+export type MediaVisibility = __Infer<typeof MediaVisibility>;
+
 export const Operation = __t.object("Operation", {
   id: __t.u64(),
   creatorUserId: __t.u64(),
