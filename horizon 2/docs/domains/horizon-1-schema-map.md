@@ -131,13 +131,31 @@ not carried forward as proof that a link works; emblem paths remain deferred
 to media. No memberships are imported, no access changes, and no Discord
 sync is triggered by this slice.
 
+## Promotion Offers
+
+| Horizon 1 storage | Horizon 2 disposition |
+| --- | --- |
+| `promotion_offers` | `promotion_offer` records the recipient, issuer, proposed move between Horizon `access_role` IDs, optional branch, deadline, and typed resolution. Acceptance is by the recipient; cancellation can record a separate actor; expiry has no user actor. Terminal records remain as history. |
+| One pending offer per recipient (legacy workflow rule) | `promotion_pending_offer` reserves one slot per recipient and can reference an offer only once. Writers must open and close the slot atomically with the offer and validate that it references a pending offer for that recipient. |
+
+Both tables are private, additive, and unseeded. This is for global rank
+offers, not squadron-local promotions. A future import must crosswalk users and
+rank slugs to Horizon IDs and flag duplicate pending offers or unknown
+mappings for review. Branch is Horizon domain data, not a Discord role ID:
+legacy branch roles require a reviewed mapping, and Discord DM/quarter
+message IDs belong to future promotion delivery tracking.
+
+No workflow, rank grants, expiry scheduler, or notification jobs are added.
+Future acceptance must verify the recipient and deadline, recheck the current
+rank and eligibility, and commit the grant change and resolution atomically.
+Importing a terminal offer must not apply the promotion again.
+
 ## Deferred Domain Tables
 
 | Domain | Horizon 1 tables | What the port needs to preserve |
 | --- | --- | --- |
 | Operation templates | `operation_templates` | Model template scope and reusable fields after the editor and ownership rules are settled; do not copy the legacy payload blob. |
 | Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
-| Promotions | `promotion_offers` | Preserve offer state, actors, deadlines, and terminal history; map resulting access grants separately. |
 | Media | `media`, operation image/icon fields, and `squadrons.emblem_path` | Keep object metadata, ownership, and access in SpaceTimeDB. Keep binaries in object storage and verify that references resolve. |
 | Ledger | `wipe_cycles`, `ledger_accounts`, `ledger_ship_assets`, `ledger_transactions`, `ledger_trades`, `ledger_inventory_items`, `ledger_activity_logs` | Retain account/wipe ownership, exact fixed-point amounts and quantities, and receipt provenance. Do not turn financial decimals into floats. |
 | Transfers | `ledger_transfer_requests` | Retain both owners, approval and reversal actors, status history, and links to the original and reversing receipts. |
