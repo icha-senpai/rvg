@@ -1,4 +1,5 @@
 mod claims;
+mod profiles;
 
 use claims::{CitizenClaims, validate_claims};
 use spacetimedb::{
