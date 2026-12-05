@@ -43,6 +43,17 @@ export const AccessUserRole = __t.object("AccessUserRole", {
 });
 export type AccessUserRole = __Infer<typeof AccessUserRole>;
 
+export const AdmiralCommand = __t.object("AdmiralCommand", {
+  id: __t.u64(),
+  slug: __t.string(),
+  name: __t.string(),
+  grandAdmiralCommandId: __t.option(__t.u64()),
+  admiralUserId: __t.option(__t.u64()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type AdmiralCommand = __Infer<typeof AdmiralCommand>;
+
 export const ArchiveCategory = __t.object("ArchiveCategory", {
   id: __t.u64(),
   slug: __t.string(),
@@ -167,6 +178,17 @@ export const CitizenIdentity = __t.object("CitizenIdentity", {
 });
 export type CitizenIdentity = __Infer<typeof CitizenIdentity>;
 
+export const CommandWing = __t.object("CommandWing", {
+  id: __t.u64(),
+  slug: __t.string(),
+  name: __t.string(),
+  admiralCommandId: __t.option(__t.u64()),
+  wingCommanderUserId: __t.option(__t.u64()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type CommandWing = __Infer<typeof CommandWing>;
+
 export const CurrentUser = __t.object("CurrentUser", {
   id: __t.u64(),
   get status() {
@@ -244,6 +266,16 @@ export const DiscordVoiceChannelProvision = __t.object("DiscordVoiceChannelProvi
   discordGuildId: __t.u64(),
 });
 export type DiscordVoiceChannelProvision = __Infer<typeof DiscordVoiceChannelProvision>;
+
+export const GrandAdmiralCommand = __t.object("GrandAdmiralCommand", {
+  id: __t.u64(),
+  slug: __t.string(),
+  name: __t.string(),
+  grandAdmiralUserId: __t.option(__t.u64()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type GrandAdmiralCommand = __Infer<typeof GrandAdmiralCommand>;
 
 export const HorizonUser = __t.object("HorizonUser", {
   id: __t.u64(),
@@ -1280,6 +1312,12 @@ export const SquadronStatus = __t.enum("SquadronStatus", {
   Disbanded: __t.unit(),
 });
 export type SquadronStatus = __Infer<typeof SquadronStatus>;
+
+export const SquadronWing = __t.object("SquadronWing", {
+  squadronId: __t.u64(),
+  wingId: __t.u64(),
+});
+export type SquadronWing = __Infer<typeof SquadronWing>;
 
 // The tagged union or sum type for the algebraic type `UexAttributeKind`.
 export const UexAttributeKind = __t.enum("UexAttributeKind", {
