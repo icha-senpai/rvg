@@ -718,6 +718,100 @@ export const MediaVisibility = __t.enum("MediaVisibility", {
 });
 export type MediaVisibility = __Infer<typeof MediaVisibility>;
 
+export const MemberExperienceRatings = __t.object("MemberExperienceRatings", {
+  spaceCombat: __t.option(__t.u8()),
+  groundCombat: __t.option(__t.u8()),
+  logisticsSupport: __t.option(__t.u8()),
+  medical: __t.option(__t.u8()),
+});
+export type MemberExperienceRatings = __Infer<typeof MemberExperienceRatings>;
+
+export const MemberLeaveDate = __t.object("MemberLeaveDate", {
+  year: __t.u16(),
+  month: __t.u8(),
+  day: __t.u8(),
+});
+export type MemberLeaveDate = __Infer<typeof MemberLeaveDate>;
+
+export const MemberNotificationSetting = __t.object("MemberNotificationSetting", {
+  key: __t.string(),
+  enabled: __t.bool(),
+});
+export type MemberNotificationSetting = __Infer<typeof MemberNotificationSetting>;
+
+// The tagged union or sum type for the algebraic type `MemberOperationCommitment`.
+export const MemberOperationCommitment = __t.enum("MemberOperationCommitment", {
+  Full: __t.unit(),
+  Partial: __t.unit(),
+  Flexible: __t.unit(),
+});
+export type MemberOperationCommitment = __Infer<typeof MemberOperationCommitment>;
+
+// The tagged union or sum type for the algebraic type `MemberParticipationStatus`.
+export const MemberParticipationStatus = __t.enum("MemberParticipationStatus", {
+  Active: __t.unit(),
+  Inactive: __t.unit(),
+  LeaveOfAbsence: __t.unit(),
+});
+export type MemberParticipationStatus = __Infer<typeof MemberParticipationStatus>;
+
+export const MemberPreference = __t.object("MemberPreference", {
+  userId: __t.u64(),
+  get participationStatus() {
+    return __t.option(MemberParticipationStatus);
+  },
+  availabilityStatus: __t.option(__t.string()),
+  get loaUntil() {
+    return __t.option(MemberLeaveDate);
+  },
+  loaNote: __t.option(__t.string()),
+  preferredTimes: __t.array(__t.string()),
+  focus: __t.array(__t.string()),
+  preferredRoles: __t.array(__t.string()),
+  participationRoles: __t.array(__t.string()),
+  get typicalOpCommitment() {
+    return __t.option(MemberOperationCommitment);
+  },
+  get notificationSettings() {
+    return __t.array(MemberNotificationSetting);
+  },
+  siteTheme: __t.option(__t.string()),
+  notes: __t.option(__t.string()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type MemberPreference = __Infer<typeof MemberPreference>;
+
+export const MemberProfile = __t.object("MemberProfile", {
+  userId: __t.u64(),
+  callsign: __t.option(__t.string()),
+  bio: __t.option(__t.string()),
+  timezone: __t.option(__t.string()),
+  get region() {
+    return __t.option(MemberRegion);
+  },
+  favoriteShips: __t.array(__t.string()),
+  favoriteGuns: __t.array(__t.string()),
+  primaryRole: __t.option(__t.string()),
+  secondaryRole: __t.option(__t.string()),
+  get experienceRatings() {
+    return __t.option(MemberExperienceRatings);
+  },
+  preferredGameplayStyle: __t.option(__t.string()),
+  personalTags: __t.array(__t.string()),
+  createdAt: __t.timestamp(),
+  updatedAt: __t.timestamp(),
+});
+export type MemberProfile = __Infer<typeof MemberProfile>;
+
+// The tagged union or sum type for the algebraic type `MemberRegion`.
+export const MemberRegion = __t.enum("MemberRegion", {
+  Europe: __t.unit(),
+  UnitedStates: __t.unit(),
+  AsiaPacific: __t.unit(),
+});
+export type MemberRegion = __Infer<typeof MemberRegion>;
+
 export const Operation = __t.object("Operation", {
   id: __t.u64(),
   creatorUserId: __t.u64(),

@@ -14,12 +14,12 @@ Implementations are ordered by the
 
 | Horizon 1 tables | Horizon 2 disposition |
 | --- | --- |
-| `users` | `horizon_user` and `citizen_identity` already separate the internal member ID from the Citizen iD account. This covers sign-in identity, not Horizon 1 profile, rank, or membership state. |
+| `users` | `horizon_user` and `citizen_identity` separate the internal member ID from the Citizen iD account. `member_profile` and `member_preference` retain Horizon-owned self-service data separately from identity claims, rank, and membership. |
 | `roles`, `permissions` | `access_role`, `access_permission`: private catalogs with stable numeric IDs and unique slugs. |
 | `role_user`, `permission_role` | `access_user_role`, `access_role_permission`: private sets of ID pairs. `user_id` refers to `horizon_user.id`, never a Citizen iD, Discord, or Horizon 1 ID. |
-| `member_preferences` | Deferred. Separate Horizon-owned profile and participation preferences from identity claims and access grants. |
-| `auth_audit_logs` | `identity_audit` already records Citizen iD identity creation/profile changes. It is not a copy of the old login/security log; decide historical retention separately. |
-| `rsi_change_requests` | Not ported as a Laravel verification queue. Citizen iD is the source of current verified RSI claims; unresolved legacy requests need a separate disposition if retained. |
+| `member_preferences` | `member_preference` retains participation status, leave dates, preferred times, focus, participation roles, and notes. |
+| `auth_audit_logs` | Do not port or import old login/security logs. Keep Horizon 2's existing `identity_audit` for Citizen iD identity creation/profile changes. |
+| `rsi_change_requests` | Do not port the verification queue or import unresolved requests. Citizen iD is the source of current verified RSI claims. |
 | `password_reset_tokens`, `sessions`, `personal_access_tokens`, `failed_attempts` | Retired as Horizon 1 authentication machinery. Do not import passwords, tokens, verification secrets, or session payloads. |
 | `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs` | Retired as Laravel infrastructure. Horizon 2 Discord jobs are domain records, not copies of Laravel's queue. |
 
@@ -35,6 +35,25 @@ grant/revoke history atomically. The same applies to cleanup when removing
 referenced records. Role slugs must be normalized by those reducers before
 lookup and insertion; unique strings alone do not reproduce SQL collation.
 Do not seed grants from Citizen iD or Discord role claims.
+
+## Member Profiles and Preferences
+
+The private `member_profile` and `member_preference` tables each store at
+most one row per Horizon user ID. Profiles keep callsign, bio, time zone,
+region, favorites, gameplay labels, self-rated experience, and tags.
+Preferences keep participation and availability, leave of absence, preferred
+times and roles, operation commitment, notification choices, and theme.
+Free-text availability is separate from the structured participation status;
+neither changes account status or grants access. Leave is a calendar date,
+not a timestamp. The profile's preferred roles and the participation form's
+role list are separate inputs in Horizon 1.
+
+A future import must crosswalk verified Horizon user IDs and flag duplicate
+legacy preference rows rather than silently choosing one. Missing legacy
+lists normalize to empty, while missing leave dates or ratings remain unset.
+Future writers must validate calendar dates, time zones, rating ranges, and
+supported notification keys and themes. No rows are seeded on login, no new
+views expose profile data, and no identity or access reducers change.
 
 ## Scheduled Operations
 
@@ -422,11 +441,13 @@ without re-creating permanently deleted records. Review restore and purge
 cascades separately, especially when a direct entry is in multiple
 categories. No imports, content rendering, user views, or writers are added.
 
-## Deferred Domain Tables
+## Legacy Data Not Carried Forward
 
-| Domain | Horizon 1 tables | What the port needs to preserve |
-| --- | --- | --- |
-| Legacy participant attendance | `operation_participants.attendance_status` and `stats` | Do not treat these as reviewed outcomes. Review separately if historical imports need them as pre-review evidence. |
+Do not import legacy `operation_participants.attendance_status` or `stats`,
+even as historical evidence. This does not change the disposition of reviewed
+after-action attendance. Do not import legacy `auth_audit_logs` or unresolved
+`rsi_change_requests`. These are Horizon 2 retention decisions, not deletions
+from Horizon 1.
 
 Historical drop-only migrations for `companies`, `company_members`, `events`,
 `event_roles`, `event_members`, `missions`, and `mission_members` do not define
