@@ -258,6 +258,24 @@ Future reducer/adapter acceptance checklist, after D01-D13 are resolved:
 - Test per-target Discord success, partial failure, retry after restart, unknown/deleted message, failed update, and private-operation routing.
 - Verify Discord outages do not roll back valid operation state and are visible as recoverable jobs rather than untracked successes.
 
+## Later: Operation Statistics
+
+Build this after operation completion and after-action review workflows can
+write the authoritative records. Do not import Horizon 1 counters,
+participant `attendance_status`, or `stats` blobs.
+
+- Derive completed and canceled operation counts from operations. Break down
+  completed outcomes as success, failure, or unrecorded. Do not credit the
+  operation's outcome to its creator as personal performance.
+- Keep signups separate from reviewed attendance. Count a member at most once
+  per operation; use only the latest reviewed report for attendance. Missing
+  outcomes are unreviewed, not no-shows. Discord presence is evidence only.
+- Start with derived totals, not mutable counters. Acceptance case: after
+  leave/rejoin and a correction from no-show to attended, the member has one
+  signup, one attended operation, and zero no-shows for that operation.
+- Defer gameplay contribution metrics until their definitions, recording
+  authority, and verification are agreed. No free-form stats field.
+
 ## Deferred Maps
 
 The remaining Horizon 1 areas need separate source/test passes before their implementation:

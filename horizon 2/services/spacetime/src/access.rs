@@ -1,5 +1,54 @@
 use spacetimedb::{Timestamp, table};
 
+// This catalog defines role identity and scope for future access reducers.
+// A definition is not a grant and does not confer access by itself.
+#[allow(dead_code)]
+pub mod builtins {
+    #[derive(Clone, Copy, Debug, Eq, PartialEq)]
+    pub enum AuthorityScope {
+        Member,
+        Squadron,
+        Wing,
+        AdmiralCommand,
+        GrandAdmiralCommand,
+        Organization,
+    }
+
+    pub struct BuiltinRole {
+        pub slug: &'static str,
+        pub name: &'static str,
+        pub scope: AuthorityScope,
+    }
+
+    const fn role(slug: &'static str, name: &'static str, scope: AuthorityScope) -> BuiltinRole {
+        BuiltinRole { slug, name, scope }
+    }
+
+    use AuthorityScope::*;
+
+    pub const MEMBER: BuiltinRole = role("member", "Member", Member);
+    pub const CIT: BuiltinRole = role("cit", "Commander in Training", Squadron);
+    pub const COMMANDER: BuiltinRole = role("commander", "Commander", Squadron);
+    pub const WING_COMMANDER: BuiltinRole = role("wing_commander", "Wing Commander", Wing);
+    pub const ADMIRAL: BuiltinRole = role("admiral", "Admiral", AdmiralCommand);
+    pub const GRAND_ADMIRAL: BuiltinRole =
+        role("grand_admiral", "Grand Admiral", GrandAdmiralCommand);
+    pub const DIRECTOR: BuiltinRole = role("director", "Director", Organization);
+    pub const TECH_DIRECTOR: BuiltinRole =
+        role("tech_director", "Technical Director", Organization);
+
+    pub const ALL: [BuiltinRole; 8] = [
+        MEMBER,
+        CIT,
+        COMMANDER,
+        WING_COMMANDER,
+        ADMIRAL,
+        GRAND_ADMIRAL,
+        DIRECTOR,
+        TECH_DIRECTOR,
+    ];
+}
+
 #[table(accessor = access_role, private)]
 pub struct AccessRole {
     #[primary_key]

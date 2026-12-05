@@ -1,5 +1,6 @@
 mod access;
 mod archive;
+mod command;
 mod discord;
 mod ledger;
 mod media;

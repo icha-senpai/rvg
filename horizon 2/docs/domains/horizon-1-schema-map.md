@@ -36,6 +36,29 @@ referenced records. Role slugs must be normalized by those reducers before
 lookup and insertion; unique strings alone do not reproduce SQL collation.
 Do not seed grants from Citizen iD or Discord role claims.
 
+## Rank and Command Structure
+
+The Horizon 2 access module defines built-in roles for Member, C.I.T.,
+Commander, Wing Commander, Admiral, Grand Admiral, Director, and Technical
+Director. Member is the baseline for verified users, but this slice does not
+assign it at sign-in. Lieutenant stays a local squadron appointment. C.I.T.
+is a probationary squadron leader with the same squadron authority as a
+Commander; confirming the rank does not change the appointment. Director
+and Technical Director are separate appointments with the same full
+application authority, outside the ordinary promotion ladder.
+
+`command_grand_admiral`, `command_admiral`, `command_wing`, and `squadron_wing`
+store the command structure from Grand Admiral through squadron. A command
+can exist without an assignee, and admirals, wings, and squadrons need not be
+attached to a parent yet. Three direct reports is a planning target, not a
+schema constraint. No fixed fan-out limit is enforced.
+
+Future authorized writers must validate user, rank and parent references and
+check the caller's actual assignment, not just rank. An unassigned command
+rank does not grant authority over other commands. Add any later headcount
+limits to those writers, not as fixed schema slots. These private tables do
+not seed roles, grant access, change promotions, or assign members.
+
 ## Member Profiles and Preferences
 
 The private `member_profile` and `member_preference` tables each store at
