@@ -15,6 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 class LedgerTransferRequestService
 {
+    protected const TRANSACTION_ATTEMPTS = 3;
+
     public function __construct(
         protected LedgerTransferContextService $contexts,
         protected LedgerReferenceService $references,
@@ -114,7 +116,7 @@ class LedgerTransferRequestService
             return $transferKind === 'funds'
                 ? $completeFundTransfer($actor, $transferRequest)
                 : $completeInventoryTransfer($actor, $transferRequest);
-        });
+        }, self::TRANSACTION_ATTEMPTS);
     }
 
     protected function lockTransferRequest(LedgerTransferRequest $transferRequest, array $with): LedgerTransferRequest
@@ -187,7 +189,7 @@ class LedgerTransferRequestService
             );
 
             return $transferRequest->fresh();
-        });
+        }, self::TRANSACTION_ATTEMPTS);
     }
 
     public function reverseCompletedFundTransferForContext(
@@ -303,7 +305,7 @@ class LedgerTransferRequestService
                 'source_reversal' => $sourceReversal,
                 'destination_reversal' => $destinationReversal,
             ];
-        });
+        }, self::TRANSACTION_ATTEMPTS);
     }
 
     protected function recentTransfersForContext(
