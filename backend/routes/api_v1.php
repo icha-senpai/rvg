@@ -51,7 +51,7 @@ Route::get('/ping', function () {
 |
 */
 
-Route::middleware(['auth:sanctum',])->group(function () {
+Route::middleware(['auth:sanctum', 'rsi.verified'])->group(function () {
  
     // Legacy authenticated profile endpoint.
     Route::get('/profile', [UserController::class, 'profile']);
