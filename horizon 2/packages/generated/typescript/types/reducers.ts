@@ -6,17 +6,29 @@
 import { type Infer as __Infer } from "spacetimedb";
 
 // Import all reducer arg schemas
+import ChangeOperationSignupRoleReducer from "../change_operation_signup_role_reducer";
 import CreateCommandReducer from "../create_command_reducer";
+import CreateOperationDraftReducer from "../create_operation_draft_reducer";
+import EditOperationDraftReducer from "../edit_operation_draft_reducer";
+import LeaveOperationReducer from "../leave_operation_reducer";
+import PublishOperationReducer from "../publish_operation_reducer";
 import SetAccessRoleReducer from "../set_access_role_reducer";
 import SetCommandAssigneeReducer from "../set_command_assignee_reducer";
 import SetCommandParentReducer from "../set_command_parent_reducer";
 import SetSquadronLieutenantReducer from "../set_squadron_lieutenant_reducer";
+import SignupForOperationReducer from "../signup_for_operation_reducer";
 import SyncCitizenIdentityReducer from "../sync_citizen_identity_reducer";
 
+export type ChangeOperationSignupRoleParams = __Infer<typeof ChangeOperationSignupRoleReducer>;
 export type CreateCommandParams = __Infer<typeof CreateCommandReducer>;
+export type CreateOperationDraftParams = __Infer<typeof CreateOperationDraftReducer>;
+export type EditOperationDraftParams = __Infer<typeof EditOperationDraftReducer>;
+export type LeaveOperationParams = __Infer<typeof LeaveOperationReducer>;
+export type PublishOperationParams = __Infer<typeof PublishOperationReducer>;
 export type SetAccessRoleParams = __Infer<typeof SetAccessRoleReducer>;
 export type SetCommandAssigneeParams = __Infer<typeof SetCommandAssigneeReducer>;
 export type SetCommandParentParams = __Infer<typeof SetCommandParentReducer>;
 export type SetSquadronLieutenantParams = __Infer<typeof SetSquadronLieutenantReducer>;
+export type SignupForOperationParams = __Infer<typeof SignupForOperationReducer>;
 export type SyncCitizenIdentityParams = __Infer<typeof SyncCitizenIdentityReducer>;
 

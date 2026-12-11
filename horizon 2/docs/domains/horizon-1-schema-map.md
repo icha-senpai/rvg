@@ -55,8 +55,7 @@ never convey Horizon authority. The sign-in contract is unchanged.
 and effective scoped permissions. `access_command_directory` returns
 command IDs and assignments only to the two administrator roles. The
 permission catalog starts with access and the basic squadron/operation
-capabilities needed by the next slice; those Operations reducers and
-audience checks are not implemented here.
+capabilities used by the first Operations workflow.
 
 ## Rank and Command Structure
 
@@ -82,10 +81,10 @@ or remove a lieutenant, and the existing Horizon 1 cap of two active
 lieutenants is preserved. This is separate from the uncapped upper command
 hierarchy. Revoking a rank disables its command permissions immediately;
 vacating the seat is a separate action. An explicit regrant can reactivate
-an appointment that has not been vacated. Future Operations authorization
-must check audience and follow the actual command assignment chain, not
-compare rank levels. Promotion offers and squadron enrollment are still
-separate workflows.
+an appointment that has not been vacated. Operations checks audience and
+follows the actual command assignment chain instead of comparing rank
+levels. Promotion offers and squadron enrollment are still separate
+workflows.
 
 ## Member Profiles and Preferences
 
@@ -114,14 +113,14 @@ views expose profile data, and no identity or access reducers change.
 | `operation_roles` | `operation_role` stores stable role IDs, display metadata, capacity, minimums, required flags, and sort order. The effects of requirements on signup/start remain undecided; the legacy requirements JSON is not ported here. |
 | `operation_participants` | `operation_participant` stores pre-start signup, one optional role ID, notes, and an optional sign-off timestamp. A key derived from operation and user IDs preserves one signup per pair. `slot`, runtime status, and final attendance are not part of this signup row. |
 
-All four tables are private, additive, and unseeded. User and squadron
-references use Horizon 2 IDs. Reducers must validate referenced rows and require an
-assigned role to belong to the same operation. An audience link is not a
-management grant, and the presence of a sign-off timestamp does not decide
-whether a role still consumes capacity. The [operations behavior
-map](operations-behavior-map.md#decisions-before-implementation) tracks the
-open workflow and visibility decisions. This slice adds storage only: no
-reducers, public views, imports, or backfills.
+All four tables are private, additive, and unseeded. The first Operations
+workflow adds authorized draft creation, publication, and self-signup.
+`operation_draft_request` stores a creator-scoped nonce for creation
+retries; existing operations need no backfill. `visible_operations`
+projects authorized operations, role counts, and the caller's own signup.
+User and squadron references use Horizon 2 IDs; an audience link is not a
+management grant. See the [implemented workflow](operations-behavior-map.md#horizon-2-first-backend-slice)
+for the exact scope and intentional differences from Horizon 1.
 
 ## Operation Templates
 

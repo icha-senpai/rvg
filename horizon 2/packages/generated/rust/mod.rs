@@ -30,11 +30,13 @@ pub mod archive_structured_body_type;
 pub mod archive_tag_type;
 pub mod archive_topic_type;
 pub mod bootstrap_admin_role_type;
+pub mod change_operation_signup_role_reducer;
 pub mod citizen_identity_type;
 pub mod command_directory_entry_type;
 pub mod command_level_type;
 pub mod command_wing_type;
 pub mod create_command_reducer;
+pub mod create_operation_draft_reducer;
 pub mod current_user_table;
 pub mod current_user_type;
 pub mod discord_announcement_delivery_type;
@@ -42,11 +44,16 @@ pub mod discord_job_effect_type;
 pub mod discord_job_status_type;
 pub mod discord_job_type;
 pub mod discord_voice_channel_provision_type;
+pub mod draft_role_edit_type;
+pub mod draft_text_edit_type;
+pub mod draft_time_edit_type;
+pub mod edit_operation_draft_reducer;
 pub mod grand_admiral_command_type;
 pub mod horizon_user_status_type;
 pub mod horizon_user_type;
 pub mod identity_audit_kind_type;
 pub mod identity_audit_type;
+pub mod leave_operation_reducer;
 pub mod ledger_account_type;
 pub mod ledger_audit_correlation_type;
 pub mod ledger_audit_details_type;
@@ -95,6 +102,12 @@ pub mod operation_after_action_report_type;
 pub mod operation_attendance_outcome_type;
 pub mod operation_audience_squadron_type;
 pub mod operation_balance_observation_type;
+pub mod operation_draft_input_type;
+pub mod operation_draft_patch_type;
+pub mod operation_draft_request_type;
+pub mod operation_draft_role_type;
+pub mod operation_draft_version_type;
+pub mod operation_draft_versions_table;
 pub mod operation_kind_type;
 pub mod operation_outcome_type;
 pub mod operation_participant_type;
@@ -123,16 +136,19 @@ pub mod operation_template_type;
 pub mod operation_type;
 pub mod operation_visibility_type;
 pub mod operation_voice_channel_type;
+pub mod own_operation_signup_type;
 pub mod promotion_branch_type;
 pub mod promotion_cancellation_type;
 pub mod promotion_offer_state_type;
 pub mod promotion_offer_type;
 pub mod promotion_pending_offer_type;
+pub mod publish_operation_reducer;
 pub mod scoped_permission_type;
 pub mod set_access_role_reducer;
 pub mod set_command_assignee_reducer;
 pub mod set_command_parent_reducer;
 pub mod set_squadron_lieutenant_reducer;
+pub mod signup_for_operation_reducer;
 pub mod squadron_membership_status_type;
 pub mod squadron_membership_type;
 pub mod squadron_role_type;
@@ -166,6 +182,9 @@ pub mod uex_sync_status_type;
 pub mod uex_vehicle_loaner_type;
 pub mod uex_vehicle_purchase_price_type;
 pub mod uex_vehicle_rental_price_type;
+pub mod visible_operation_role_type;
+pub mod visible_operation_type;
+pub mod visible_operations_table;
 
 pub use access_assignment_change_type::AccessAssignmentChange;
 pub use access_audit_type::AccessAudit;
@@ -191,11 +210,13 @@ pub use archive_structured_body_type::ArchiveStructuredBody;
 pub use archive_tag_type::ArchiveTag;
 pub use archive_topic_type::ArchiveTopic;
 pub use bootstrap_admin_role_type::BootstrapAdminRole;
+pub use change_operation_signup_role_reducer::change_operation_signup_role;
 pub use citizen_identity_type::CitizenIdentity;
 pub use command_directory_entry_type::CommandDirectoryEntry;
 pub use command_level_type::CommandLevel;
 pub use command_wing_type::CommandWing;
 pub use create_command_reducer::create_command;
+pub use create_operation_draft_reducer::create_operation_draft;
 pub use current_user_table::*;
 pub use current_user_type::CurrentUser;
 pub use discord_announcement_delivery_type::DiscordAnnouncementDelivery;
@@ -203,11 +224,16 @@ pub use discord_job_effect_type::DiscordJobEffect;
 pub use discord_job_status_type::DiscordJobStatus;
 pub use discord_job_type::DiscordJob;
 pub use discord_voice_channel_provision_type::DiscordVoiceChannelProvision;
+pub use draft_role_edit_type::DraftRoleEdit;
+pub use draft_text_edit_type::DraftTextEdit;
+pub use draft_time_edit_type::DraftTimeEdit;
+pub use edit_operation_draft_reducer::edit_operation_draft;
 pub use grand_admiral_command_type::GrandAdmiralCommand;
 pub use horizon_user_status_type::HorizonUserStatus;
 pub use horizon_user_type::HorizonUser;
 pub use identity_audit_kind_type::IdentityAuditKind;
 pub use identity_audit_type::IdentityAudit;
+pub use leave_operation_reducer::leave_operation;
 pub use ledger_account_type::LedgerAccount;
 pub use ledger_audit_correlation_type::LedgerAuditCorrelation;
 pub use ledger_audit_details_type::LedgerAuditDetails;
@@ -256,6 +282,12 @@ pub use operation_after_action_report_type::OperationAfterActionReport;
 pub use operation_attendance_outcome_type::OperationAttendanceOutcome;
 pub use operation_audience_squadron_type::OperationAudienceSquadron;
 pub use operation_balance_observation_type::OperationBalanceObservation;
+pub use operation_draft_input_type::OperationDraftInput;
+pub use operation_draft_patch_type::OperationDraftPatch;
+pub use operation_draft_request_type::OperationDraftRequest;
+pub use operation_draft_role_type::OperationDraftRole;
+pub use operation_draft_version_type::OperationDraftVersion;
+pub use operation_draft_versions_table::*;
 pub use operation_kind_type::OperationKind;
 pub use operation_outcome_type::OperationOutcome;
 pub use operation_participant_type::OperationParticipant;
@@ -284,16 +316,19 @@ pub use operation_template_type::OperationTemplate;
 pub use operation_type::Operation;
 pub use operation_visibility_type::OperationVisibility;
 pub use operation_voice_channel_type::OperationVoiceChannel;
+pub use own_operation_signup_type::OwnOperationSignup;
 pub use promotion_branch_type::PromotionBranch;
 pub use promotion_cancellation_type::PromotionCancellation;
 pub use promotion_offer_state_type::PromotionOfferState;
 pub use promotion_offer_type::PromotionOffer;
 pub use promotion_pending_offer_type::PromotionPendingOffer;
+pub use publish_operation_reducer::publish_operation;
 pub use scoped_permission_type::ScopedPermission;
 pub use set_access_role_reducer::set_access_role;
 pub use set_command_assignee_reducer::set_command_assignee;
 pub use set_command_parent_reducer::set_command_parent;
 pub use set_squadron_lieutenant_reducer::set_squadron_lieutenant;
+pub use signup_for_operation_reducer::signup_for_operation;
 pub use squadron_membership_status_type::SquadronMembershipStatus;
 pub use squadron_membership_type::SquadronMembership;
 pub use squadron_role_type::SquadronRole;
@@ -327,6 +362,9 @@ pub use uex_sync_status_type::UexSyncStatus;
 pub use uex_vehicle_loaner_type::UexVehicleLoaner;
 pub use uex_vehicle_purchase_price_type::UexVehiclePurchasePrice;
 pub use uex_vehicle_rental_price_type::UexVehicleRentalPrice;
+pub use visible_operation_role_type::VisibleOperationRole;
+pub use visible_operation_type::VisibleOperation;
+pub use visible_operations_table::*;
 
 #[derive(Clone, PartialEq, Debug)]
 
@@ -336,10 +374,32 @@ pub use uex_vehicle_rental_price_type::UexVehicleRentalPrice;
 /// to indicate which reducer caused the event.
 
 pub enum Reducer {
+    ChangeOperationSignupRole {
+        operation_id: u64,
+        joined_at: __sdk::Timestamp,
+        expected_role_id: Option<u64>,
+        role_id: Option<u64>,
+    },
     CreateCommand {
         level: CommandLevel,
         slug: String,
         name: String,
+    },
+    CreateOperationDraft {
+        request_id: u64,
+        input: OperationDraftInput,
+    },
+    EditOperationDraft {
+        operation_id: u64,
+        expected_updated_at: __sdk::Timestamp,
+        patch: OperationDraftPatch,
+    },
+    LeaveOperation {
+        operation_id: u64,
+        joined_at: __sdk::Timestamp,
+    },
+    PublishOperation {
+        operation_id: u64,
     },
     SetAccessRole {
         user_id: u64,
@@ -359,6 +419,11 @@ pub enum Reducer {
         user_id: u64,
         appointed: bool,
     },
+    SignupForOperation {
+        operation_id: u64,
+        role_id: Option<u64>,
+        notes: Option<String>,
+    },
     SyncCitizenIdentity,
 }
 
@@ -369,11 +434,17 @@ impl __sdk::InModule for Reducer {
 impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
+            Reducer::ChangeOperationSignupRole { .. } => "change_operation_signup_role",
             Reducer::CreateCommand { .. } => "create_command",
+            Reducer::CreateOperationDraft { .. } => "create_operation_draft",
+            Reducer::EditOperationDraft { .. } => "edit_operation_draft",
+            Reducer::LeaveOperation { .. } => "leave_operation",
+            Reducer::PublishOperation { .. } => "publish_operation",
             Reducer::SetAccessRole { .. } => "set_access_role",
             Reducer::SetCommandAssignee { .. } => "set_command_assignee",
             Reducer::SetCommandParent { .. } => "set_command_parent",
             Reducer::SetSquadronLieutenant { .. } => "set_squadron_lieutenant",
+            Reducer::SignupForOperation { .. } => "signup_for_operation",
             Reducer::SyncCitizenIdentity => "sync_citizen_identity",
             _ => unreachable!(),
         }
@@ -381,11 +452,51 @@ impl __sdk::Reducer for Reducer {
     #[allow(clippy::clone_on_copy)]
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
+            Reducer::ChangeOperationSignupRole {
+                operation_id,
+                joined_at,
+                expected_role_id,
+                role_id,
+            } => __sats::bsatn::to_vec(
+                &change_operation_signup_role_reducer::ChangeOperationSignupRoleArgs {
+                    operation_id: operation_id.clone(),
+                    joined_at: joined_at.clone(),
+                    expected_role_id: expected_role_id.clone(),
+                    role_id: role_id.clone(),
+                },
+            ),
             Reducer::CreateCommand { level, slug, name } => {
                 __sats::bsatn::to_vec(&create_command_reducer::CreateCommandArgs {
                     level: level.clone(),
                     slug: slug.clone(),
                     name: name.clone(),
+                })
+            }
+            Reducer::CreateOperationDraft { request_id, input } => {
+                __sats::bsatn::to_vec(&create_operation_draft_reducer::CreateOperationDraftArgs {
+                    request_id: request_id.clone(),
+                    input: input.clone(),
+                })
+            }
+            Reducer::EditOperationDraft {
+                operation_id,
+                expected_updated_at,
+                patch,
+            } => __sats::bsatn::to_vec(&edit_operation_draft_reducer::EditOperationDraftArgs {
+                operation_id: operation_id.clone(),
+                expected_updated_at: expected_updated_at.clone(),
+                patch: patch.clone(),
+            }),
+            Reducer::LeaveOperation {
+                operation_id,
+                joined_at,
+            } => __sats::bsatn::to_vec(&leave_operation_reducer::LeaveOperationArgs {
+                operation_id: operation_id.clone(),
+                joined_at: joined_at.clone(),
+            }),
+            Reducer::PublishOperation { operation_id } => {
+                __sats::bsatn::to_vec(&publish_operation_reducer::PublishOperationArgs {
+                    operation_id: operation_id.clone(),
                 })
             }
             Reducer::SetAccessRole {
@@ -420,6 +531,15 @@ impl __sdk::Reducer for Reducer {
                     appointed: appointed.clone(),
                 },
             ),
+            Reducer::SignupForOperation {
+                operation_id,
+                role_id,
+                notes,
+            } => __sats::bsatn::to_vec(&signup_for_operation_reducer::SignupForOperationArgs {
+                operation_id: operation_id.clone(),
+                role_id: role_id.clone(),
+                notes: notes.clone(),
+            }),
             Reducer::SyncCitizenIdentity => {
                 __sats::bsatn::to_vec(&sync_citizen_identity_reducer::SyncCitizenIdentityArgs {})
             }
@@ -435,6 +555,8 @@ pub struct DbUpdate {
     access_command_directory: __sdk::TableUpdate<CommandDirectoryEntry>,
     current_user: __sdk::TableUpdate<CurrentUser>,
     my_access: __sdk::TableUpdate<MyAccess>,
+    operation_draft_versions: __sdk::TableUpdate<OperationDraftVersion>,
+    visible_operations: __sdk::TableUpdate<VisibleOperation>,
 }
 
 impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
@@ -452,6 +574,12 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "my_access" => db_update
                     .my_access
                     .append(my_access_table::parse_table_update(table_update)?),
+                "operation_draft_versions" => db_update.operation_draft_versions.append(
+                    operation_draft_versions_table::parse_table_update(table_update)?,
+                ),
+                "visible_operations" => db_update
+                    .visible_operations
+                    .append(visible_operations_table::parse_table_update(table_update)?),
 
                 unknown => {
                     return Err(__sdk::InternalError::unknown_name(
@@ -485,6 +613,14 @@ impl __sdk::DbUpdate for DbUpdate {
         diff.current_user =
             cache.apply_diff_to_table::<CurrentUser>("current_user", &self.current_user);
         diff.my_access = cache.apply_diff_to_table::<MyAccess>("my_access", &self.my_access);
+        diff.operation_draft_versions = cache.apply_diff_to_table::<OperationDraftVersion>(
+            "operation_draft_versions",
+            &self.operation_draft_versions,
+        );
+        diff.visible_operations = cache.apply_diff_to_table::<VisibleOperation>(
+            "visible_operations",
+            &self.visible_operations,
+        );
 
         diff
     }
@@ -500,6 +636,12 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "my_access" => db_update
                     .my_access
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "operation_draft_versions" => db_update
+                    .operation_draft_versions
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "visible_operations" => db_update
+                    .visible_operations
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -523,6 +665,12 @@ impl __sdk::DbUpdate for DbUpdate {
                 "my_access" => db_update
                     .my_access
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "operation_draft_versions" => db_update
+                    .operation_draft_versions
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "visible_operations" => db_update
+                    .visible_operations
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 unknown => {
                     return Err(
                         __sdk::InternalError::unknown_name("table", unknown, "QueryRows").into(),
@@ -541,6 +689,8 @@ pub struct AppliedDiff<'r> {
     access_command_directory: __sdk::TableAppliedDiff<'r, CommandDirectoryEntry>,
     current_user: __sdk::TableAppliedDiff<'r, CurrentUser>,
     my_access: __sdk::TableAppliedDiff<'r, MyAccess>,
+    operation_draft_versions: __sdk::TableAppliedDiff<'r, OperationDraftVersion>,
+    visible_operations: __sdk::TableAppliedDiff<'r, VisibleOperation>,
     __unused: std::marker::PhantomData<&'r ()>,
 }
 
@@ -565,6 +715,16 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
             event,
         );
         callbacks.invoke_table_row_callbacks::<MyAccess>("my_access", &self.my_access, event);
+        callbacks.invoke_table_row_callbacks::<OperationDraftVersion>(
+            "operation_draft_versions",
+            &self.operation_draft_versions,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<VisibleOperation>(
+            "visible_operations",
+            &self.visible_operations,
+            event,
+        );
     }
 }
 
@@ -1228,7 +1388,14 @@ impl __sdk::SpacetimeModule for RemoteModule {
         access_command_directory_table::register_table(client_cache);
         current_user_table::register_table(client_cache);
         my_access_table::register_table(client_cache);
+        operation_draft_versions_table::register_table(client_cache);
+        visible_operations_table::register_table(client_cache);
     }
-    const ALL_TABLE_NAMES: &'static [&'static str] =
-        &["access_command_directory", "current_user", "my_access"];
+    const ALL_TABLE_NAMES: &'static [&'static str] = &[
+        "access_command_directory",
+        "current_user",
+        "my_access",
+        "operation_draft_versions",
+        "visible_operations",
+    ];
 }

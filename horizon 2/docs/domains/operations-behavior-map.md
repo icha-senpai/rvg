@@ -227,7 +227,7 @@ These are open questions and recommended directions, not approved behavior chang
 
 ## Test Evidence and Future Acceptance Cases
 
-Existing tests below were inspected, not run. Their presence is evidence of intended behavior, not proof the current suite passes. Horizon 2 has no implemented operation reducers or acceptance tests yet.
+The Horizon 1 tests below were inspected, not run. Their presence is evidence of intended behavior, not proof the current suite passes. The implemented Horizon 2 subset is described separately.
 
 | Existing test source                                                                                                       | Relevant assertions/intents                                                                                                                                |
 | -------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -257,6 +257,61 @@ Future reducer/adapter acceptance checklist, after D01-D13 are resolved:
 - Verify web and Discord adapters produce identical authorized domain outcomes with different origin audit metadata.
 - Test per-target Discord success, partial failure, retry after restart, unknown/deleted message, failed update, and private-operation routing.
 - Verify Discord outages do not roll back valid operation state and are visible as recoverable jobs rather than untracked successes.
+
+## Horizon 2 First Backend Slice
+
+- `create_operation_draft` writes an operation, ordered roles, and audience
+  links atomically. It uses a caller-scoped `request_id` (a `u64` nonce) so
+  retrying does not create a second draft. The same nonce returns the
+  original result through `visible_operations.draft_request_id` for the
+  creator; use a new nonce for a different draft. Creation does not enroll
+  the creator as a participant.
+- Organization-level operation authority can manage unowned operations.
+  A scoped manager needs `operation.create` in the owning squadron or a
+  command above it in the actual assignment chain. The creator's identity
+  or an invitation to the audience does not grant management.
+- `publish_operation` permits only draft to published, with a no-op retry
+  for an authorized manager. A draft is visible only to managers. After
+  publishing, Open means verified members with operation-read access;
+  Squadron includes the active owning squadron plus any selected active
+  audience squadrons; Private admits only the creator in addition to
+  managers. Management access does not bypass signup audience rules.
+- `signup_for_operation` enrolls the caller only while published and
+  before both start and any RSVP deadline. No signup or capacity is
+  consumed by a matching retry, and a different payload does not alter
+  an active signup. A role must belong to the operation; an omitted role
+  is allowed, and signed-off rows do not fill slots. Null capacity is
+  unlimited, zero is closed. Required-role metadata does not gate signup.
+- `visible_operations` lists accessible drafts, published operations, and
+  operations in progress. It publishes role counts, not other members'
+  signups or notes. The caller sees their own signup and managers can
+  see the configured audience links. The audience flag is not a clock:
+  clients must also consider status and deadlines, and the reducer always
+  rechecks them against server time.
+
+## Horizon 2 Draft Editing and Signup Changes
+
+- `edit_operation_draft` takes a patch and the `updated_at` value from the
+  manager-only `operation_draft_versions` view. Stale edits are rejected.
+  Omitted fields are unchanged; nullable fields support explicit clearing.
+  Ownership is fixed. When supplied, the audience and ordered roles are
+  replacement lists. Retained role IDs keep their identity; foreign or
+  duplicate IDs are rejected. Roles linked to existing signups cannot be
+  removed, and capacity cannot be set below active occupancy.
+- `leave_operation` affects only the caller's signup. Before the RSVP cutoff
+  (or with no cutoff) it removes the signup. From cutoff until start it
+  retains the signup with a sign-off timestamp and frees the slot. It can
+  release an existing signup after audience access is revoked. The join
+  timestamp prevents an old request from removing a later signup.
+- `change_operation_signup_role` moves or clears the caller's active
+  assignment, keeping their notes and signup time. It checks the current
+  audience, signup instance, previous role, and destination capacity.
+  Members can switch until start, including after RSVP cutoff. Horizon One
+  also allowed changes during the operation; that stays out of this
+  pre-start slice.
+
+No published-operation editing, manager reassignment of other people,
+subsequent lifecycle transitions, Discord side effects, or UI are added here.
 
 ## Later: Operation Statistics
 

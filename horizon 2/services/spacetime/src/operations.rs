@@ -1,11 +1,15 @@
 mod after_action;
+mod edits;
+mod participation;
+mod reads;
 mod runtime;
 mod settlement;
 mod templates;
+mod workflow;
 
 use spacetimedb::{SpacetimeType, Timestamp, table};
 
-#[derive(SpacetimeType)]
+#[derive(SpacetimeType, Clone, Copy, PartialEq, Eq)]
 pub enum OperationStatus {
     Draft,
     Published,
@@ -14,7 +18,7 @@ pub enum OperationStatus {
     Canceled,
 }
 
-#[derive(SpacetimeType)]
+#[derive(SpacetimeType, Clone, Copy, PartialEq, Eq)]
 pub enum OperationVisibility {
     Open,
     Squadron,
@@ -122,8 +126,6 @@ pub struct OperationParticipant {
 }
 
 impl OperationParticipant {
-    // The signup reducer will use this constructor; the schema has no writers yet.
-    #[allow(dead_code)]
     pub fn new(
         operation_id: u64,
         user_id: u64,
