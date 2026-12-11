@@ -9,6 +9,7 @@ pub struct GrandAdmiralCommand {
     pub slug: String,
     pub name: String,
     pub grand_admiral_user_id: Option<u64>,
+    #[index(btree)]
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -23,6 +24,7 @@ pub struct AdmiralCommand {
     pub name: String,
     pub grand_admiral_command_id: Option<u64>,
     pub admiral_user_id: Option<u64>,
+    #[index(btree)]
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
@@ -37,6 +39,7 @@ pub struct CommandWing {
     pub name: String,
     pub admiral_command_id: Option<u64>,
     pub wing_commander_user_id: Option<u64>,
+    #[index(btree)]
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }

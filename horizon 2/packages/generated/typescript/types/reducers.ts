@@ -6,7 +6,17 @@
 import { type Infer as __Infer } from "spacetimedb";
 
 // Import all reducer arg schemas
+import CreateCommandReducer from "../create_command_reducer";
+import SetAccessRoleReducer from "../set_access_role_reducer";
+import SetCommandAssigneeReducer from "../set_command_assignee_reducer";
+import SetCommandParentReducer from "../set_command_parent_reducer";
+import SetSquadronLieutenantReducer from "../set_squadron_lieutenant_reducer";
 import SyncCitizenIdentityReducer from "../sync_citizen_identity_reducer";
 
+export type CreateCommandParams = __Infer<typeof CreateCommandReducer>;
+export type SetAccessRoleParams = __Infer<typeof SetAccessRoleReducer>;
+export type SetCommandAssigneeParams = __Infer<typeof SetCommandAssigneeReducer>;
+export type SetCommandParentParams = __Infer<typeof SetCommandParentReducer>;
+export type SetSquadronLieutenantParams = __Infer<typeof SetSquadronLieutenantReducer>;
 export type SyncCitizenIdentityParams = __Infer<typeof SyncCitizenIdentityReducer>;
 

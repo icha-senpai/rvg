@@ -1,8 +1,8 @@
+mod commands;
+mod policy;
+
 use spacetimedb::{Timestamp, table};
 
-// This catalog defines role identity and scope for future access reducers.
-// A definition is not a grant and does not confer access by itself.
-#[allow(dead_code)]
 pub mod builtins {
     #[derive(Clone, Copy, Debug, Eq, PartialEq)]
     pub enum AuthorityScope {

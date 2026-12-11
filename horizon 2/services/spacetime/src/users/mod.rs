@@ -6,6 +6,12 @@ use spacetimedb::{
     Identity, ReducerContext, SpacetimeType, Table, Timestamp, ViewContext, reducer, table, view,
 };
 
+#[spacetimedb::env]
+#[expect(dead_code, reason = "publish environment schema, not a runtime value")]
+pub struct Env {
+    pub HORIZON_DB_OPERATOR_IDENTITY: Option<String>,
+}
+
 #[derive(SpacetimeType, Clone, Copy, Debug, PartialEq, Eq)]
 pub enum HorizonUserStatus {
     Pending,
@@ -100,6 +106,16 @@ fn current_user(ctx: &ViewContext) -> Option<CurrentUser> {
 
 #[reducer(client_connected)]
 fn client_connected(ctx: &ReducerContext) -> Result<(), String> {
+    // A deployment operator can reach owner-only reducers without becoming a
+    // Horizon user. The host independently enforces database ownership.
+    if ctx
+        .env
+        .HORIZON_DB_OPERATOR_IDENTITY()
+        .and_then(|identity| identity.parse::<Identity>().ok())
+        == Some(ctx.sender())
+    {
+        return Ok(());
+    }
     sync_citizen_identity_for_sender(ctx)
 }
 
