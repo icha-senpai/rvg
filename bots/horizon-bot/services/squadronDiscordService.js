@@ -11,6 +11,43 @@ const log = (...args) => {
   }
 };
 
+// Defaults mirror backend/config/services.php.
+const DEFAULT_SQUADRON_SHARED_ROLE_ID = '1509259792072442016';
+const DEFAULT_SQUADRON_LIEUTENANT_ROLE_ID = '1454412904676724777';
+
+function resolveConfiguredRoleId(envName, defaultRoleId, payloadRoleId, field) {
+  const configuredRoleId = String(process.env[envName] ?? defaultRoleId).trim();
+  const requestedRoleId = String(payloadRoleId ?? '').trim();
+
+  if (!configuredRoleId) {
+    throw new Error(`${envName} is not configured`);
+  }
+
+  if (requestedRoleId && requestedRoleId !== configuredRoleId) {
+    throw new Error(`${field} does not match the configured ${envName}`);
+  }
+
+  return configuredRoleId;
+}
+
+function resolveSharedRoleId(payload) {
+  return resolveConfiguredRoleId(
+    'DISCORD_SQUADRON_SHARED_ROLE_ID',
+    DEFAULT_SQUADRON_SHARED_ROLE_ID,
+    payload?.shared_role_id,
+    'shared_role_id'
+  );
+}
+
+function resolveLieutenantRoleId(payload) {
+  return resolveConfiguredRoleId(
+    'DISCORD_SQUADRON_LIEUTENANT_ROLE_ID',
+    DEFAULT_SQUADRON_LIEUTENANT_ROLE_ID,
+    payload?.lieutenant_role_id,
+    'lieutenant_role_id'
+  );
+}
+
 function normalizeDiscordIds(values) {
   if (!Array.isArray(values)) {
     return [];
@@ -74,7 +111,7 @@ async function fetchAllGuildMembers(guild) {
 async function createSquadronChannel(client, payload) {
   const guild = await fetchGuild(client);
   const categoryId = String(payload?.category_id ?? '').trim();
-  const sharedRoleId = String(payload?.shared_role_id ?? '').trim();
+  const sharedRoleId = resolveSharedRoleId(payload);
   const channelName = buildChannelName(payload?.channel_name || payload?.squadron_name);
 
   if (!categoryId) {
@@ -129,7 +166,7 @@ async function deleteSquadronChannel(client, payload) {
 async function promoteSquadronLieutenant(client, payload) {
   const guild = await fetchGuild(client);
   const memberDiscordId = String(payload?.member_discord_id ?? '').trim();
-  const lieutenantRoleId = String(payload?.lieutenant_role_id ?? '').trim();
+  const lieutenantRoleId = resolveLieutenantRoleId(payload);
   const channelId = String(payload?.discord_channel_id ?? '').trim();
   const announcementMessage = String(payload?.announcement_message ?? '').trim();
 
@@ -167,7 +204,7 @@ async function promoteSquadronLieutenant(client, payload) {
 async function demoteSquadronLieutenant(client, payload) {
   const guild = await fetchGuild(client);
   const memberDiscordId = String(payload?.member_discord_id ?? '').trim();
-  const lieutenantRoleId = String(payload?.lieutenant_role_id ?? '').trim();
+  const lieutenantRoleId = resolveLieutenantRoleId(payload);
 
   if (!memberDiscordId) {
     throw new Error('member_discord_id is required');
@@ -194,7 +231,7 @@ async function demoteSquadronLieutenant(client, payload) {
 async function syncSquadronChannelAccess(client, payload) {
   const guild = await fetchGuild(client);
   const channelId = String(payload?.discord_channel_id ?? '').trim();
-  const sharedRoleId = String(payload?.shared_role_id ?? '').trim();
+  const sharedRoleId = resolveSharedRoleId(payload);
   const activeMemberIds = new Set(normalizeDiscordIds(payload?.active_member_discord_ids));
 
   if (!channelId) {
@@ -286,7 +323,7 @@ async function syncSquadronChannelAccess(client, payload) {
 
 async function syncSharedSquadronRoleMembers(client, payload) {
   const guild = await fetchGuild(client);
-  const sharedRoleId = String(payload?.shared_role_id ?? '').trim();
+  const sharedRoleId = resolveSharedRoleId(payload);
   const activeSquadronMemberIds = new Set(normalizeDiscordIds(payload?.active_squadron_member_discord_ids));
   const touchedMemberIds = normalizeDiscordIds(payload?.member_discord_ids);
 
@@ -302,7 +339,7 @@ async function syncSharedSquadronRoleMembers(client, payload) {
 
 async function repairSharedSquadronRole(client, payload) {
   const guild = await fetchGuild(client);
-  const sharedRoleId = String(payload?.shared_role_id ?? '').trim();
+  const sharedRoleId = resolveSharedRoleId(payload);
   const activeSquadronMemberIds = new Set(normalizeDiscordIds(payload?.active_squadron_member_discord_ids));
 
   if (!sharedRoleId) {

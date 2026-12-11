@@ -1,4 +1,5 @@
 const express = require('express');
+const { isAuthorizedBotRequest } = require('../utils/botAuth');
 const router = express.Router();
 const operationService = require('./operationService');
 
@@ -13,9 +14,8 @@ log("🔥 webhookOperations.js LOADED");
 
 router.post('/op-published', async (req, res) => {
     const received = req.headers['x-bot-secret'];
-    const expected = process.env.DISCORD_BOT_SECRET;
 
-    if (received !== expected) {
+    if (!isAuthorizedBotRequest(req)) {
         log('[OpWebhook] Forbidden', {
             path: req.originalUrl ?? req.url,
             receivedPresent: Boolean(received),
@@ -53,9 +53,8 @@ router.post('/op-published', async (req, res) => {
 
 router.post('/op-updated', async (req, res) => {
     const received = req.headers['x-bot-secret'];
-    const expected = process.env.DISCORD_BOT_SECRET;
 
-    if (received !== expected) {
+    if (!isAuthorizedBotRequest(req)) {
         log('[OpWebhook] Forbidden', {
             path: req.originalUrl ?? req.url,
             receivedPresent: Boolean(received),
@@ -93,9 +92,8 @@ router.post('/op-updated', async (req, res) => {
 
 router.post('/op-delete', async (req, res) => {
     const received = req.headers['x-bot-secret'];
-    const expected = process.env.DISCORD_BOT_SECRET;
 
-    if (received !== expected) {
+    if (!isAuthorizedBotRequest(req)) {
         log('[OpWebhook] Forbidden', {
             path: req.originalUrl ?? req.url,
             receivedPresent: Boolean(received),

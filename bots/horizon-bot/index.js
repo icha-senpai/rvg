@@ -44,7 +44,14 @@ const webhookOperationRuntimeRoutes = require('./services/webhookOperationRuntim
 
 log("Loaded webhookOpRoutes:", webhookOpRoutes);
 
+const { configuredBotSecret, requireBotSecret } = require('./utils/botAuth');
+
+if (!configuredBotSecret()) {
+    console.error('[Webhook] DISCORD_BOT_SECRET is not set; all /bot requests will be rejected.');
+}
+
 // Mount all /bot routes AFTER app is created
+app.use('/bot', requireBotSecret);
 app.use('/bot', webhookRoutes);
 app.use('/bot', webhookOpRoutes);
 app.use('/bot', webhookPromotionRoutes);
