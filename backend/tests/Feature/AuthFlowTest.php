@@ -7,10 +7,16 @@ use App\Models\User;
 use App\Services\DiscordGuildMembershipService;
 use App\Services\DiscordOAuthService;
 use App\Services\DiscordUserSyncService;
+use GuzzleHttp\Client as GuzzleClient;
+use GuzzleHttp\Handler\MockHandler;
+use GuzzleHttp\HandlerStack;
+use GuzzleHttp\Psr7\Response as GuzzleResponse;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Support\Facades\Http;
 use Inertia\Testing\AssertableInertia as Assert;
+use Laravel\Socialite\Facades\Socialite;
 use Mockery\MockInterface;
+use SocialiteProviders\Discord\Provider as DiscordProvider;
 use Tests\TestCase;
 
 class AuthFlowTest extends TestCase
@@ -260,7 +266,7 @@ class AuthFlowTest extends TestCase
         $this->mock(DiscordOAuthService::class, function (MockInterface $mock) use ($discordUser): void {
             $mock->shouldReceive('getUser')
                 ->once()
-                ->with(true)
+                ->withNoArgs()
                 ->andReturn($discordUser);
         });
 
@@ -301,7 +307,7 @@ class AuthFlowTest extends TestCase
         $this->mock(DiscordOAuthService::class, function (MockInterface $mock) use ($discordUser): void {
             $mock->shouldReceive('getUser')
                 ->once()
-                ->with(true)
+                ->withNoArgs()
                 ->andReturn($discordUser);
         });
 
@@ -347,7 +353,7 @@ class AuthFlowTest extends TestCase
         $this->mock(DiscordOAuthService::class, function (MockInterface $mock) use ($discordUser): void {
             $mock->shouldReceive('getUser')
                 ->once()
-                ->with(true)
+                ->withNoArgs()
                 ->andReturn($discordUser);
         });
 
@@ -441,7 +447,7 @@ class AuthFlowTest extends TestCase
         $this->mock(DiscordOAuthService::class, function (MockInterface $mock) use ($discordUser): void {
             $mock->shouldReceive('getUser')
                 ->once()
-                ->with(true)
+                ->withNoArgs()
                 ->andReturn($discordUser);
         });
 
@@ -468,7 +474,7 @@ class AuthFlowTest extends TestCase
         $this->mock(DiscordOAuthService::class, function (MockInterface $mock) use ($discordUser): void {
             $mock->shouldReceive('getUser')
                 ->once()
-                ->with(true)
+                ->withNoArgs()
                 ->andReturn($discordUser);
         });
 
@@ -486,6 +492,104 @@ class AuthFlowTest extends TestCase
         $response = $this->get('/auth/discord/callback');
 
         $response->assertRedirect('/verify?error=discord_check_unavailable');
+    }
+
+    public function test_discord_callback_rejects_code_without_session_state(): void
+    {
+        $discordHttp = $this->fakeDiscordOAuthProvider();
+
+        $response = $this->get('/auth/discord/callback?code=attacker-code');
+
+        $response->assertRedirect(route('verify', ['error' => 'oauth']));
+        $this->assertGuest();
+        $this->assertSame(2, $discordHttp->count(), 'The OAuth code must not be exchanged without a valid state.');
+    }
+
+    public function test_discord_callback_rejects_code_with_mismatched_state(): void
+    {
+        $discordHttp = $this->fakeDiscordOAuthProvider();
+
+        $response = $this
+            ->withSession(['state' => 'victim-session-state'])
+            ->get('/auth/discord/callback?code=attacker-code&state=attacker-state');
+
+        $response->assertRedirect(route('verify', ['error' => 'oauth']));
+        $this->assertGuest();
+        $this->assertSame(2, $discordHttp->count(), 'The OAuth code must not be exchanged with a mismatched state.');
+    }
+
+    public function test_discord_callback_logs_in_when_state_matches_session(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create([
+            'global_status' => User::STATUS_ACTIVE,
+            'discord_id' => 'discord-user-state',
+        ]);
+
+        $discordHttp = $this->fakeDiscordOAuthProvider('discord-user-state');
+
+        $this->mock(DiscordGuildMembershipService::class, function (MockInterface $mock): void {
+            $mock->shouldReceive('checkMembership')
+                ->once()
+                ->with('discord-user-state')
+                ->andReturn(true);
+        });
+
+        $response = $this
+            ->withSession(['state' => 'browser-session-state'])
+            ->get('/auth/discord/callback?code=valid-code&state=browser-session-state');
+
+        $response->assertRedirect(route('verify'));
+        $this->assertAuthenticatedAs($user);
+        $this->assertSame(0, $discordHttp->count());
+    }
+
+    public function test_discord_redirect_stores_state_in_session(): void
+    {
+        $this->fakeDiscordOAuthProvider();
+
+        $response = $this->get('/auth/discord');
+
+        $state = session('state');
+        $this->assertIsString($state);
+        $this->assertNotSame('', $state);
+        $this->assertStringContainsString('state='.$state, $response->headers->get('Location'));
+    }
+
+    /**
+     * Swap the Discord Socialite driver for the real provider backed by a
+     * queued Guzzle handler holding the token and user responses.
+     */
+    private function fakeDiscordOAuthProvider(string $discordId = 'discord-attacker'): MockHandler
+    {
+        config([
+            'services.discord.client_id' => 'test-client-id',
+            'services.discord.client_secret' => 'test-client-secret',
+            'services.discord.redirect' => 'http://localhost/auth/discord/callback',
+        ]);
+
+        $handler = new MockHandler([
+            new GuzzleResponse(200, [], json_encode([
+                'access_token' => 'discord-access-token',
+                'token_type' => 'Bearer',
+                'scope' => 'identify guilds',
+            ])),
+            new GuzzleResponse(200, [], json_encode([
+                'id' => $discordId,
+                'username' => 'discord-user',
+                'discriminator' => '0',
+                'global_name' => 'Discord User',
+                'avatar' => null,
+            ])),
+        ]);
+
+        Socialite::extend('discord', function ($app) use ($handler) {
+            return Socialite::buildProvider(DiscordProvider::class, $app['config']['services.discord'])
+                ->setHttpClient(new GuzzleClient(['handler' => HandlerStack::create($handler)]));
+        });
+        Socialite::forgetDrivers();
+
+        return $handler;
     }
 
     private function fakeDiscordUser(string $id, string $name, ?string $nickname = null): object
