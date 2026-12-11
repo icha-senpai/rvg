@@ -29,6 +29,7 @@ class RsiHandleRequestIndexTest extends TestCase
 
         Sanctum::actingAs(User::factory()->create([
             'global_status' => User::STATUS_ACTIVE,
+            'rsi_verified_at' => now(),
         ]), ['access']);
 
         $this->getJson('/api/v1/rsi-requests')
@@ -78,6 +79,7 @@ class RsiHandleRequestIndexTest extends TestCase
             'global_status' => User::STATUS_ACTIVE,
             'rank' => 'admiral',
             'rank_level' => 5,
+            'rsi_verified_at' => now(),
         ]);
 
         $user->roles()->attach($role->id);

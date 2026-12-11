@@ -144,6 +144,7 @@ class UserControllerTest extends TestCase
             'global_status' => User::STATUS_ACTIVE,
             'rank' => 'admiral',
             'rank_level' => 5,
+            'rsi_verified_at' => now(),
         ], $attributes));
 
         $user->roles()->attach($directorRole->id);
