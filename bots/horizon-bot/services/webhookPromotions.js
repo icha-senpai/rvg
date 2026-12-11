@@ -1,14 +1,12 @@
 const express = require('express');
+const { isAuthorizedBotRequest } = require('../utils/botAuth');
 const promotionService = require('./promotionService');
 
 const router = express.Router();
 
-function isAuthorized(req) {
-    return req.headers['x-bot-secret'] === process.env.DISCORD_BOT_SECRET;
-}
 
 router.post('/promotion-offers/create', async (req, res) => {
-    if (!isAuthorized(req)) {
+    if (!isAuthorizedBotRequest(req)) {
         return res.status(403).json({ message: 'Forbidden' });
     }
 
@@ -34,7 +32,7 @@ router.post('/promotion-offers/create', async (req, res) => {
 });
 
 router.post('/promotion-offers/cancel', async (req, res) => {
-    if (!isAuthorized(req)) {
+    if (!isAuthorizedBotRequest(req)) {
         return res.status(403).json({ message: 'Forbidden' });
     }
 
@@ -50,7 +48,7 @@ router.post('/promotion-offers/cancel', async (req, res) => {
 });
 
 router.post('/promotion-offers/expire', async (req, res) => {
-    if (!isAuthorized(req)) {
+    if (!isAuthorizedBotRequest(req)) {
         return res.status(403).json({ message: 'Forbidden' });
     }
 

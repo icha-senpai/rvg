@@ -1,11 +1,12 @@
 const express = require('express');
+const { isAuthorizedBotRequest } = require('../utils/botAuth');
 const nicknameService = require('./nicknameService');
 
 
 const router = express.Router();
 
 router.post('/sync-nickname', async (req, res) => {
-    if (req.headers['x-bot-secret'] !== process.env.DISCORD_BOT_SECRET) {
+    if (!isAuthorizedBotRequest(req)) {
         return res.status(403).json({ message: 'Forbidden' });
     }
 
@@ -27,7 +28,7 @@ router.post('/sync-nickname', async (req, res) => {
 });
 
 router.post('/verified', async (req, res) => {
-    if (req.headers['x-bot-secret'] !== process.env.DISCORD_BOT_SECRET) {
+    if (!isAuthorizedBotRequest(req)) {
         return res.status(403).json({ message: 'Forbidden' });
     }
 
