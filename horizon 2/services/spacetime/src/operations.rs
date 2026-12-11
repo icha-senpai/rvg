@@ -6,7 +6,9 @@ mod reads;
 mod roster;
 mod runtime;
 mod settlement;
+mod stats;
 mod templates;
+mod voice;
 mod workflow;
 
 use spacetimedb::{SpacetimeType, Timestamp, table};

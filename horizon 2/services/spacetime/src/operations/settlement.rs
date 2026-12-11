@@ -1,4 +1,6 @@
-use spacetimedb::{SpacetimeType, Timestamp, table};
+use spacetimedb::{LocalReadOnly, SpacetimeType, Timestamp, table};
+
+mod draft;
 
 use super::OperationParticipant;
 use crate::ledger::{LedgerOwnerScope, inventory::LedgerInventorySource};
@@ -55,6 +57,16 @@ pub struct OperationSettlement {
     pub state: OperationSettlementState,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+}
+
+pub(super) fn latest_settlement(
+    db: &LocalReadOnly,
+    operation_id: u64,
+) -> Option<OperationSettlement> {
+    db.operation_settlement()
+        .by_operation_revision()
+        .filter(operation_id)
+        .max_by_key(|row| row.id)
 }
 
 #[derive(SpacetimeType)]

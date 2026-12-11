@@ -2,7 +2,7 @@ use spacetimedb::{SpacetimeType, Timestamp, table};
 
 use super::LedgerOwnerScope;
 
-#[derive(SpacetimeType)]
+#[derive(SpacetimeType, PartialEq, Eq)]
 pub enum LedgerInventorySource {
     Item(u64),
     Component(u64),

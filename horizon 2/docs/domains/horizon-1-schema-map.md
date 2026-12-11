@@ -151,7 +151,7 @@ added here.
 
 | Horizon 1 storage | Horizon 2 disposition |
 | --- | --- |
-| `operation_discord_channels` | `operation_voice_channel` keeps the ordered internal layout separate from optional Discord channel IDs. |
+| `operation_discord_channels` | `operation_voice_channel` keeps the ordered internal layout separate from optional Discord channel IDs. `operation_voice_layout` stores the revision used to guard concurrent layout edits. |
 | Runtime fields on `operation_participants` | `operation_runtime_member` holds one live roster row per operation/user pair, including walk-ins without a signup. Channel assignment, live status, presence time, and notes do not overwrite the scheduled signup. |
 | `operation_sync_runs` | `operation_presence_sync` retains each Discord scan's time, actor, source channels, and typed member observations. A Discord walk-in observation also means present in that scan. Manual walk-ins do not rewrite scan history. |
 
@@ -367,9 +367,10 @@ reversal workflow is added here; Horizon 1 only supports reversals for funds.
 | `operation_settlements.money_rows` and `loot_rows` | `operation_settlement_allocation` stores ordered typed lines for members, squadrons, or the treasury. Funds are aUEC in integer hundredths; loot quantities are integer ten-thousandths of the recorded unit. Draft lines may be incomplete. Posted lines link the original ledger receipt or inventory item, which in turn references the settlement revision. |
 | `operation_participants.starting_auec` and `ending_auec` | `operation_balance_observation` keeps one pair of optional whole-aUEC readings per operation and user. Missing is not zero. These readings are evidence, not automatic payouts or eligibility decisions. |
 
-All four tables are private, additive, and unseeded. Future writers must
-permit at most one active revision per operation and validate the exact
-reviewed attendance revision and recipient eligibility before finalizing.
+All four tables are private and unseeded. The draft workflow pins an explicit
+wipe cycle and the latest reviewed attendance report. The latest settlement
+revision is active; older drafts remain as history. Finalization must
+revalidate the exact reviewed attendance revision and recipient eligibility.
 Posting allocations and locking the revision must be atomic and safe to
 retry. Reopening must preserve original postings, check downstream transfers,
 and resolve their ledger effects before a replacement draft can be posted.
@@ -378,8 +379,8 @@ This slice does not decide the compensation workflow.
 A future import must link already-posted receipts and inventory items without
 paying them out again. Horizon 1 can delete receipts on reopen and overwrite
 earlier settlement details; flag missing evidence rather than rebuilding
-history from current data. No settlement reducers, imports, or ledger writes
-are added here.
+history from current data. Draft saving does not import or post allocations;
+see the [settlement draft contract](operations-behavior-map.md#horizon-2-settlement-drafts).
 
 ## Ledger Ship Assets
 

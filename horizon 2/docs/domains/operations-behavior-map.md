@@ -361,7 +361,25 @@ by the lifecycle transitions.
   it does not fill the last-confirmed-presence field. Neither signup
   nor a roster status decides reviewed attendance.
 
-Voice layouts and Discord observation ingestion remain separate workflows.
+## Horizon 2 Voice Layout and Assignments
+
+- `operation_voice_layouts` is scoped to managers with participant-management
+  permission. The layout is available in Draft, Published, and In Progress
+  so managers can prepare channels before starting the operation.
+- `save_operation_voice_layout` replaces the ordered list using the
+  layout revision. Retained channel IDs and their Discord links survive
+  rename and reorder. Omit an unprovisioned channel to remove it and clear
+  any assigned roster rows in the same transaction. Discord-linked
+  channels cannot be omitted until a later deprovisioning workflow handles
+  the external channel. A stale replacement cannot undo a newer layout.
+- `assign_operation_voice_channel` sets or clears a live roster member's
+  desired internal channel. Channel and member must belong to the same
+  operation. The caller uses the roster revision to avoid overwriting
+  another change. Assignment does not create a signup, alter presence, or
+  move a member in Discord.
+
+Discord provisioning, member moves, and observation ingestion remain
+separate workflows.
 
 ## Horizon 2 After-Action Review
 
@@ -385,23 +403,44 @@ Voice layouts and Discord observation ingestion remain separate workflows.
   do not update the report pinned by the settlement. No settlement
   writes, attendance counters, or auto-generated verdicts are added.
 
-## Later: Operation Statistics
+## Horizon 2 Operation Statistics
 
-Build this after operation completion and after-action review workflows can
-write the authoritative records. Do not import Horizon 1 counters,
-participant `attendance_status`, or `stats` blobs.
+- `operation_result_stats` counts only the terminal operations returned by
+  the caller's `operation_results` policy. Completed operations are split
+  into success, failure, and unrecorded outcome. An unpublished cancellation
+  is not included in an audience member's totals. No result is attributed
+  to its creator as personal performance.
+- `my_operation_participation_stats` counts each retained signup on an
+  audience-visible, published operation once, including a retained sign-off.
+  An early withdrawal with no retained signup does not count. Walk-ins do
+  not count as signups.
+- Attendance totals come from the caller's own latest verdicts on completed
+  operations. A completed operation with signup or runtime evidence but no
+  current verdict is unreviewed. A walk-in can have reviewed attendance
+  without a signup. Presence is never a verdict.
+- Both views derive totals on read. A leave/rejoin plus a correction from
+  no-show to attended is one signup, one attended operation, and zero
+  no-shows. No stored counters, legacy imports, or performance score are
+  introduced. Gameplay contribution metrics remain deferred.
 
-- Derive completed and canceled operation counts from operations. Break down
-  completed outcomes as success, failure, or unrecorded. Do not credit the
-  operation's outcome to its creator as personal performance.
-- Keep signups separate from reviewed attendance. Count a member at most once
-  per operation; use only the latest reviewed report for attendance. Missing
-  outcomes are unreviewed, not no-shows. Discord presence is evidence only.
-- Start with derived totals, not mutable counters. Acceptance case: after
-  leave/rejoin and a correction from no-show to attended, the member has one
-  signup, one attended operation, and zero no-shows for that operation.
-- Defer gameplay contribution metrics until their definitions, recording
-  authority, and verification are agreed. No free-form stats field.
+## Horizon 2 Settlement Drafts
+
+- Scoped participant managers can save an ordered payout and loot plan for a
+  completed operation with a reviewed attendance report and an explicit
+  existing wipe cycle. Historical wipe cycles are allowed. Each meaningful
+  save appends a revision; stale edits fail and identical retries do not
+  duplicate rows. Finalized settlements are locked.
+- Incomplete lines can stay in the draft. Provided amounts and quantities
+  must be positive. Personal recipients must be marked `Attended` in the
+  pinned report; squadron recipients must own the operation or be in its
+  audience. Treasury allocations are allowed. Item and component references
+  use the UEX item namespace; commodity references use the commodity namespace.
+- The manager view shows both the latest report ID and the report pinned by
+  the current revision. If a review correction changes that ID, the draft
+  stays pinned. Saving against the newer report requires revalidating every
+  recipient; nothing is silently reassigned. Wipe choices are also manager-only.
+- Saving a draft neither posts to the ledger nor locks after-action review.
+  Funds prep, finalization, and reopening workflows remain separate.
 
 ## Deferred Maps
 

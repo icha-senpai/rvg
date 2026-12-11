@@ -30,11 +30,12 @@ pub struct LedgerWipeCycle {
     pub ended_at: Option<Timestamp>,
     pub is_current: bool,
     pub notes: Option<String>,
+    #[index(btree)]
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
 }
 
-#[derive(SpacetimeType)]
+#[derive(SpacetimeType, PartialEq, Eq)]
 pub enum LedgerOwnerScope {
     Personal(u64),
     Squadron(u64),

@@ -1293,6 +1293,15 @@ export const OperationResult = __t.enum("OperationResult", {
 });
 export type OperationResult = __Infer<typeof OperationResult>;
 
+export const OperationResultStats = __t.object("OperationResultStats", {
+  completed: __t.u64(),
+  canceled: __t.u64(),
+  successful: __t.u64(),
+  failed: __t.u64(),
+  unrecordedOutcome: __t.u64(),
+});
+export type OperationResultStats = __Infer<typeof OperationResultStats>;
+
 export const OperationReviewCandidate = __t.object("OperationReviewCandidate", {
   userId: __t.u64(),
   get signup() {
@@ -1558,6 +1567,22 @@ export const OperationVoiceChannel = __t.object("OperationVoiceChannel", {
 });
 export type OperationVoiceChannel = __Infer<typeof OperationVoiceChannel>;
 
+export const OperationVoiceLayout = __t.object("OperationVoiceLayout", {
+  operationId: __t.u64(),
+  revision: __t.u64(),
+});
+export type OperationVoiceLayout = __Infer<typeof OperationVoiceLayout>;
+
+export const OwnOperationParticipationStats = __t.object("OwnOperationParticipationStats", {
+  signups: __t.u64(),
+  attended: __t.u64(),
+  signedOffEarly: __t.u64(),
+  noShows: __t.u64(),
+  excused: __t.u64(),
+  unreviewed: __t.u64(),
+});
+export type OwnOperationParticipationStats = __Infer<typeof OwnOperationParticipationStats>;
+
 export const OwnOperationSignup = __t.object("OwnOperationSignup", {
   roleId: __t.option(__t.u64()),
   notes: __t.option(__t.string()),
@@ -1631,6 +1656,42 @@ export const ScopedPermission = __t.object("ScopedPermission", {
   },
 });
 export type ScopedPermission = __Infer<typeof ScopedPermission>;
+
+export const SettlementDraftLine = __t.object("SettlementDraftLine", {
+  get recipient() {
+    return __t.option(LedgerOwnerScope);
+  },
+  get kind() {
+    return SettlementDraftLineKind;
+  },
+  notes: __t.option(__t.string()),
+});
+export type SettlementDraftLine = __Infer<typeof SettlementDraftLine>;
+
+// The tagged union or sum type for the algebraic type `SettlementDraftLineKind`.
+export const SettlementDraftLineKind = __t.enum("SettlementDraftLineKind", {
+  Funds: __t.option(__t.i64()),
+  get Loot() {
+    return SettlementDraftLoot;
+  },
+});
+export type SettlementDraftLineKind = __Infer<typeof SettlementDraftLineKind>;
+
+export const SettlementDraftLoot = __t.object("SettlementDraftLoot", {
+  get source() {
+    return __t.option(LedgerInventorySource);
+  },
+  quantity1E4: __t.option(__t.u64()),
+  unitLabel: __t.option(__t.string()),
+});
+export type SettlementDraftLoot = __Infer<typeof SettlementDraftLoot>;
+
+export const SettlementWipeCycleOption = __t.object("SettlementWipeCycleOption", {
+  id: __t.u64(),
+  name: __t.string(),
+  isCurrent: __t.bool(),
+});
+export type SettlementWipeCycleOption = __Infer<typeof SettlementWipeCycleOption>;
 
 export const Squadron = __t.object("Squadron", {
   id: __t.u64(),
@@ -2158,4 +2219,50 @@ export const VisibleOperationRole = __t.object("VisibleOperationRole", {
   filled: __t.u64(),
 });
 export type VisibleOperationRole = __Infer<typeof VisibleOperationRole>;
+
+export const VisibleOperationSettlementDraft = __t.object("VisibleOperationSettlementDraft", {
+  operationId: __t.u64(),
+  latestAttendanceReportId: __t.option(__t.u64()),
+  eligibleUserIds: __t.array(__t.u64()),
+  eligibleSquadronIds: __t.array(__t.u64()),
+  get current() {
+    return __t.option(VisibleSettlementRevision);
+  },
+});
+export type VisibleOperationSettlementDraft = __Infer<typeof VisibleOperationSettlementDraft>;
+
+export const VisibleOperationVoiceLayout = __t.object("VisibleOperationVoiceLayout", {
+  operationId: __t.u64(),
+  revision: __t.u64(),
+  get channels() {
+    return __t.array(VisibleVoiceChannel);
+  },
+});
+export type VisibleOperationVoiceLayout = __Infer<typeof VisibleOperationVoiceLayout>;
+
+export const VisibleSettlementRevision = __t.object("VisibleSettlementRevision", {
+  id: __t.u64(),
+  attendanceReportId: __t.option(__t.u64()),
+  wipeCycleId: __t.option(__t.u64()),
+  get state() {
+    return OperationSettlementState;
+  },
+  get lines() {
+    return __t.array(SettlementDraftLine);
+  },
+});
+export type VisibleSettlementRevision = __Infer<typeof VisibleSettlementRevision>;
+
+export const VisibleVoiceChannel = __t.object("VisibleVoiceChannel", {
+  id: __t.u64(),
+  name: __t.string(),
+  provisioned: __t.bool(),
+});
+export type VisibleVoiceChannel = __Infer<typeof VisibleVoiceChannel>;
+
+export const VoiceChannelInput = __t.object("VoiceChannelInput", {
+  id: __t.option(__t.u64()),
+  name: __t.string(),
+});
+export type VoiceChannelInput = __Infer<typeof VoiceChannelInput>;
 

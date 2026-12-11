@@ -35,6 +35,7 @@ import {
 
 // Import all reducer arg schemas
 import AddOperationWalkInReducer from "./add_operation_walk_in_reducer";
+import AssignOperationVoiceChannelReducer from "./assign_operation_voice_channel_reducer";
 import CancelOperationReducer from "./cancel_operation_reducer";
 import ChangeOperationSignupRoleReducer from "./change_operation_signup_role_reducer";
 import CompleteOperationReducer from "./complete_operation_reducer";
@@ -44,6 +45,8 @@ import EditOperationDraftReducer from "./edit_operation_draft_reducer";
 import LeaveOperationReducer from "./leave_operation_reducer";
 import PublishOperationReducer from "./publish_operation_reducer";
 import SaveOperationAfterActionReviewReducer from "./save_operation_after_action_review_reducer";
+import SaveOperationSettlementDraftReducer from "./save_operation_settlement_draft_reducer";
+import SaveOperationVoiceLayoutReducer from "./save_operation_voice_layout_reducer";
 import SetAccessRoleReducer from "./set_access_role_reducer";
 import SetCommandAssigneeReducer from "./set_command_assignee_reducer";
 import SetCommandParentReducer from "./set_command_parent_reducer";
@@ -60,10 +63,15 @@ import AccessCommandDirectoryRow from "./access_command_directory_table";
 import CurrentUserRow from "./current_user_table";
 import MyAccessRow from "./my_access_table";
 import MyOperationAttendanceRow from "./my_operation_attendance_table";
+import MyOperationParticipationStatsRow from "./my_operation_participation_stats_table";
 import OperationAfterActionReviewsRow from "./operation_after_action_reviews_table";
 import OperationDraftVersionsRow from "./operation_draft_versions_table";
 import OperationLiveRostersRow from "./operation_live_rosters_table";
+import OperationResultStatsRow from "./operation_result_stats_table";
 import OperationResultsRow from "./operation_results_table";
+import OperationSettlementDraftsRow from "./operation_settlement_drafts_table";
+import OperationVoiceLayoutsRow from "./operation_voice_layouts_table";
+import SettlementWipeCycleOptionsRow from "./settlement_wipe_cycle_options_table";
 import VisibleOperationsRow from "./visible_operations_table";
 
 /** Type-only namespace exports for generated type groups. */
@@ -98,6 +106,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyOperationAttendanceRow),
+  myOperationParticipationStats: __table({
+    name: 'my_operation_participation_stats',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyOperationParticipationStatsRow),
   operationAfterActionReviews: __table({
     name: 'operation_after_action_reviews',
     indexes: [
@@ -119,6 +134,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, OperationLiveRostersRow),
+  operationResultStats: __table({
+    name: 'operation_result_stats',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, OperationResultStatsRow),
   operationResults: __table({
     name: 'operation_results',
     indexes: [
@@ -126,6 +148,27 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, OperationResultsRow),
+  operationSettlementDrafts: __table({
+    name: 'operation_settlement_drafts',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, OperationSettlementDraftsRow),
+  operationVoiceLayouts: __table({
+    name: 'operation_voice_layouts',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, OperationVoiceLayoutsRow),
+  settlementWipeCycleOptions: __table({
+    name: 'settlement_wipe_cycle_options',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, SettlementWipeCycleOptionsRow),
   visibleOperations: __table({
     name: 'visible_operations',
     indexes: [
@@ -138,6 +181,7 @@ const tablesSchema = __schema({
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
 const reducersSchema = __reducers(
   __reducerSchema("add_operation_walk_in", AddOperationWalkInReducer),
+  __reducerSchema("assign_operation_voice_channel", AssignOperationVoiceChannelReducer),
   __reducerSchema("cancel_operation", CancelOperationReducer),
   __reducerSchema("change_operation_signup_role", ChangeOperationSignupRoleReducer),
   __reducerSchema("complete_operation", CompleteOperationReducer),
@@ -147,6 +191,8 @@ const reducersSchema = __reducers(
   __reducerSchema("leave_operation", LeaveOperationReducer),
   __reducerSchema("publish_operation", PublishOperationReducer),
   __reducerSchema("save_operation_after_action_review", SaveOperationAfterActionReviewReducer),
+  __reducerSchema("save_operation_settlement_draft", SaveOperationSettlementDraftReducer),
+  __reducerSchema("save_operation_voice_layout", SaveOperationVoiceLayoutReducer),
   __reducerSchema("set_access_role", SetAccessRoleReducer),
   __reducerSchema("set_command_assignee", SetCommandAssigneeReducer),
   __reducerSchema("set_command_parent", SetCommandParentReducer),
@@ -171,14 +217,24 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "my_access": Omit<typeof tablesSchema.schemaType.tables["myAccess"], "accessorName"> & { readonly accessorName: "my_access" };
     /** @deprecated Use `myOperationAttendance` instead. This alias will be removed in the next major version. */
     readonly "my_operation_attendance": Omit<typeof tablesSchema.schemaType.tables["myOperationAttendance"], "accessorName"> & { readonly accessorName: "my_operation_attendance" };
+    /** @deprecated Use `myOperationParticipationStats` instead. This alias will be removed in the next major version. */
+    readonly "my_operation_participation_stats": Omit<typeof tablesSchema.schemaType.tables["myOperationParticipationStats"], "accessorName"> & { readonly accessorName: "my_operation_participation_stats" };
     /** @deprecated Use `operationAfterActionReviews` instead. This alias will be removed in the next major version. */
     readonly "operation_after_action_reviews": Omit<typeof tablesSchema.schemaType.tables["operationAfterActionReviews"], "accessorName"> & { readonly accessorName: "operation_after_action_reviews" };
     /** @deprecated Use `operationDraftVersions` instead. This alias will be removed in the next major version. */
     readonly "operation_draft_versions": Omit<typeof tablesSchema.schemaType.tables["operationDraftVersions"], "accessorName"> & { readonly accessorName: "operation_draft_versions" };
     /** @deprecated Use `operationLiveRosters` instead. This alias will be removed in the next major version. */
     readonly "operation_live_rosters": Omit<typeof tablesSchema.schemaType.tables["operationLiveRosters"], "accessorName"> & { readonly accessorName: "operation_live_rosters" };
+    /** @deprecated Use `operationResultStats` instead. This alias will be removed in the next major version. */
+    readonly "operation_result_stats": Omit<typeof tablesSchema.schemaType.tables["operationResultStats"], "accessorName"> & { readonly accessorName: "operation_result_stats" };
     /** @deprecated Use `operationResults` instead. This alias will be removed in the next major version. */
     readonly "operation_results": Omit<typeof tablesSchema.schemaType.tables["operationResults"], "accessorName"> & { readonly accessorName: "operation_results" };
+    /** @deprecated Use `operationSettlementDrafts` instead. This alias will be removed in the next major version. */
+    readonly "operation_settlement_drafts": Omit<typeof tablesSchema.schemaType.tables["operationSettlementDrafts"], "accessorName"> & { readonly accessorName: "operation_settlement_drafts" };
+    /** @deprecated Use `operationVoiceLayouts` instead. This alias will be removed in the next major version. */
+    readonly "operation_voice_layouts": Omit<typeof tablesSchema.schemaType.tables["operationVoiceLayouts"], "accessorName"> & { readonly accessorName: "operation_voice_layouts" };
+    /** @deprecated Use `settlementWipeCycleOptions` instead. This alias will be removed in the next major version. */
+    readonly "settlement_wipe_cycle_options": Omit<typeof tablesSchema.schemaType.tables["settlementWipeCycleOptions"], "accessorName"> & { readonly accessorName: "settlement_wipe_cycle_options" };
     /** @deprecated Use `visibleOperations` instead. This alias will be removed in the next major version. */
     readonly "visible_operations": Omit<typeof tablesSchema.schemaType.tables["visibleOperations"], "accessorName"> & { readonly accessorName: "visible_operations" };
   };
@@ -203,10 +259,15 @@ const tableAccessorAliases = {
   "current_user": "currentUser",
   "my_access": "myAccess",
   "my_operation_attendance": "myOperationAttendance",
+  "my_operation_participation_stats": "myOperationParticipationStats",
   "operation_after_action_reviews": "operationAfterActionReviews",
   "operation_draft_versions": "operationDraftVersions",
   "operation_live_rosters": "operationLiveRosters",
+  "operation_result_stats": "operationResultStats",
   "operation_results": "operationResults",
+  "operation_settlement_drafts": "operationSettlementDrafts",
+  "operation_voice_layouts": "operationVoiceLayouts",
+  "settlement_wipe_cycle_options": "settlementWipeCycleOptions",
   "visible_operations": "visibleOperations",
 } as const;
 
@@ -238,14 +299,24 @@ export type Tables = __TablesBase & {
   readonly "my_access": __TablesBase["myAccess"];
   /** @deprecated Use `myOperationAttendance` instead. This alias will be removed in the next major version. */
   readonly "my_operation_attendance": __TablesBase["myOperationAttendance"];
+  /** @deprecated Use `myOperationParticipationStats` instead. This alias will be removed in the next major version. */
+  readonly "my_operation_participation_stats": __TablesBase["myOperationParticipationStats"];
   /** @deprecated Use `operationAfterActionReviews` instead. This alias will be removed in the next major version. */
   readonly "operation_after_action_reviews": __TablesBase["operationAfterActionReviews"];
   /** @deprecated Use `operationDraftVersions` instead. This alias will be removed in the next major version. */
   readonly "operation_draft_versions": __TablesBase["operationDraftVersions"];
   /** @deprecated Use `operationLiveRosters` instead. This alias will be removed in the next major version. */
   readonly "operation_live_rosters": __TablesBase["operationLiveRosters"];
+  /** @deprecated Use `operationResultStats` instead. This alias will be removed in the next major version. */
+  readonly "operation_result_stats": __TablesBase["operationResultStats"];
   /** @deprecated Use `operationResults` instead. This alias will be removed in the next major version. */
   readonly "operation_results": __TablesBase["operationResults"];
+  /** @deprecated Use `operationSettlementDrafts` instead. This alias will be removed in the next major version. */
+  readonly "operation_settlement_drafts": __TablesBase["operationSettlementDrafts"];
+  /** @deprecated Use `operationVoiceLayouts` instead. This alias will be removed in the next major version. */
+  readonly "operation_voice_layouts": __TablesBase["operationVoiceLayouts"];
+  /** @deprecated Use `settlementWipeCycleOptions` instead. This alias will be removed in the next major version. */
+  readonly "settlement_wipe_cycle_options": __TablesBase["settlementWipeCycleOptions"];
   /** @deprecated Use `visibleOperations` instead. This alias will be removed in the next major version. */
   readonly "visible_operations": __TablesBase["visibleOperations"];
 };
