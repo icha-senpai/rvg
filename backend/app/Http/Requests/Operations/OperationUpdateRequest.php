@@ -99,10 +99,7 @@ class OperationUpdateRequest extends FormRequest
             $this->validateOperationSquadronNames(
                 $validator,
                 $primarySquadron ? [(int) $primarySquadron->id] : [],
-                array_filter([
-                    (string) ($operation->getOriginal('squadron_name') ?? ''),
-                    $primarySquadron?->name,
-                ])
+                array_filter([(string) ($operation->getOriginal('squadron_name') ?? '')])
             );
         });
     }
