@@ -822,6 +822,30 @@ export const LedgerWipeKind = __t.enum("LedgerWipeKind", {
 });
 export type LedgerWipeKind = __Infer<typeof LedgerWipeKind>;
 
+export const LiveRosterMember = __t.object("LiveRosterMember", {
+  userId: __t.u64(),
+  get source() {
+    return OperationRuntimeSource;
+  },
+  get status() {
+    return OperationRuntimeStatus;
+  },
+  get signup() {
+    return __t.option(LiveRosterSignup);
+  },
+  voiceChannelId: __t.option(__t.u64()),
+  lastConfirmedPresentAt: __t.option(__t.timestamp()),
+  notes: __t.option(__t.string()),
+  updatedAt: __t.option(__t.timestamp()),
+});
+export type LiveRosterMember = __Infer<typeof LiveRosterMember>;
+
+export const LiveRosterSignup = __t.object("LiveRosterSignup", {
+  roleId: __t.option(__t.u64()),
+  signedOffAt: __t.option(__t.timestamp()),
+});
+export type LiveRosterSignup = __Infer<typeof LiveRosterSignup>;
+
 export const MediaAsset = __t.object("MediaAsset", {
   id: __t.u64(),
   ownerUserId: __t.u64(),
@@ -1163,6 +1187,25 @@ export const OperationKind = __t.enum("OperationKind", {
 });
 export type OperationKind = __Infer<typeof OperationKind>;
 
+export const OperationLifecycle = __t.object("OperationLifecycle", {
+  operationId: __t.u64(),
+  get start() {
+    return __t.option(OperationTransition);
+  },
+  get resolution() {
+    return __t.option(OperationTransition);
+  },
+});
+export type OperationLifecycle = __Infer<typeof OperationLifecycle>;
+
+export const OperationLiveRoster = __t.object("OperationLiveRoster", {
+  operationId: __t.u64(),
+  get members() {
+    return __t.array(LiveRosterMember);
+  },
+});
+export type OperationLiveRoster = __Infer<typeof OperationLiveRoster>;
+
 // The tagged union or sum type for the algebraic type `OperationOutcome`.
 export const OperationOutcome = __t.enum("OperationOutcome", {
   Success: __t.unit(),
@@ -1219,6 +1262,15 @@ export const OperationReportAttendance = __t.object("OperationReportAttendance",
   },
 });
 export type OperationReportAttendance = __Infer<typeof OperationReportAttendance>;
+
+// The tagged union or sum type for the algebraic type `OperationResult`.
+export const OperationResult = __t.enum("OperationResult", {
+  get Completed() {
+    return __t.option(OperationOutcome);
+  },
+  Canceled: __t.option(__t.string()),
+});
+export type OperationResult = __Infer<typeof OperationResult>;
 
 export const OperationRole = __t.object("OperationRole", {
   id: __t.u64(),
@@ -1425,6 +1477,15 @@ export const OperationTemplateScope = __t.enum("OperationTemplateScope", {
   Organization: __t.unit(),
 });
 export type OperationTemplateScope = __Infer<typeof OperationTemplateScope>;
+
+export const OperationTransition = __t.object("OperationTransition", {
+  get from() {
+    return OperationStatus;
+  },
+  actorUserId: __t.u64(),
+  at: __t.timestamp(),
+});
+export type OperationTransition = __Infer<typeof OperationTransition>;
 
 // The tagged union or sum type for the algebraic type `OperationVisibility`.
 export const OperationVisibility = __t.enum("OperationVisibility", {
@@ -2010,6 +2071,19 @@ export const VisibleOperation = __t.object("VisibleOperation", {
   },
 });
 export type VisibleOperation = __Infer<typeof VisibleOperation>;
+
+export const VisibleOperationResult = __t.object("VisibleOperationResult", {
+  operationId: __t.u64(),
+  title: __t.string(),
+  ownerSquadronId: __t.option(__t.u64()),
+  scheduledStart: __t.timestamp(),
+  startedAt: __t.option(__t.timestamp()),
+  resolvedAt: __t.option(__t.timestamp()),
+  get result() {
+    return OperationResult;
+  },
+});
+export type VisibleOperationResult = __Infer<typeof VisibleOperationResult>;
 
 export const VisibleOperationRole = __t.object("VisibleOperationRole", {
   id: __t.u64(),

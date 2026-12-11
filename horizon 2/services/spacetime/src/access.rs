@@ -2,7 +2,8 @@ mod commands;
 mod policy;
 
 pub(crate) use policy::{
-    AccessScope, MyAccess, OPERATION_CREATE, OPERATION_VIEW, access_for_sender,
+    AccessScope, MyAccess, OPERATION_CREATE, OPERATION_MEMBERS_MANAGE, OPERATION_VIEW,
+    access_for_sender, is_verified,
 };
 
 use spacetimedb::{Timestamp, table};

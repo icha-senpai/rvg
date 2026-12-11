@@ -19,14 +19,14 @@ pub struct OperationVoiceChannel {
     pub updated_at: Timestamp,
 }
 
-#[derive(SpacetimeType)]
+#[derive(SpacetimeType, Clone, Copy, PartialEq, Eq)]
 pub enum OperationRuntimeSource {
     Signup,
     DiscordWalkIn,
     ManualWalkIn,
 }
 
-#[derive(SpacetimeType)]
+#[derive(SpacetimeType, Clone, Copy, PartialEq, Eq)]
 pub enum OperationRuntimeStatus {
     Active,
     NotObserved,
@@ -42,7 +42,7 @@ pub enum OperationRuntimeStatus {
 )]
 pub struct OperationRuntimeMember {
     #[primary_key]
-    member_key: u128,
+    pub(in crate::operations) member_key: u128,
     pub operation_id: u64,
     #[index(btree)]
     pub user_id: u64,
@@ -56,8 +56,6 @@ pub struct OperationRuntimeMember {
 }
 
 impl OperationRuntimeMember {
-    // Runtime writers will use the same pair key even when no signup exists.
-    #[allow(dead_code)]
     pub fn new(
         operation_id: u64,
         user_id: u64,
@@ -69,7 +67,10 @@ impl OperationRuntimeMember {
             operation_id,
             user_id,
             source,
-            status: OperationRuntimeStatus::Active,
+            status: match source {
+                OperationRuntimeSource::Signup => OperationRuntimeStatus::NotObserved,
+                _ => OperationRuntimeStatus::Active,
+            },
             voice_channel_id: None,
             last_confirmed_present_at: None,
             notes: None,

@@ -21,7 +21,7 @@ use crate::users::{citizen_identity__view, horizon_user__view};
 pub(super) const LIEUTENANT_MANAGE: &str = "squadron.lieutenant.manage";
 pub(crate) const OPERATION_CREATE: &str = "operation.create";
 pub(crate) const OPERATION_VIEW: &str = "operation.view";
-const OPERATION_MEMBERS_MANAGE: &str = "operation.members.manage";
+pub(crate) const OPERATION_MEMBERS_MANAGE: &str = "operation.members.manage";
 const SQUADRON_MEMBERS_MANAGE: &str = "squadron.members.manage";
 pub(super) const EARLIEST: Timestamp = Timestamp::UNIX_EPOCH;
 
@@ -309,7 +309,7 @@ fn write_grant(ctx: &ReducerContext, user_id: u64, role_id: u64, granted: bool) 
     );
 }
 
-pub(super) fn is_verified(db: &LocalReadOnly, user_id: u64) -> bool {
+pub(crate) fn is_verified(db: &LocalReadOnly, user_id: u64) -> bool {
     db.horizon_user().id().find(user_id).is_some()
         && db
             .citizen_identity()

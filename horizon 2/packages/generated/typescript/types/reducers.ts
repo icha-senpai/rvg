@@ -6,7 +6,10 @@
 import { type Infer as __Infer } from "spacetimedb";
 
 // Import all reducer arg schemas
+import AddOperationWalkInReducer from "../add_operation_walk_in_reducer";
+import CancelOperationReducer from "../cancel_operation_reducer";
 import ChangeOperationSignupRoleReducer from "../change_operation_signup_role_reducer";
+import CompleteOperationReducer from "../complete_operation_reducer";
 import CreateCommandReducer from "../create_command_reducer";
 import CreateOperationDraftReducer from "../create_operation_draft_reducer";
 import EditOperationDraftReducer from "../edit_operation_draft_reducer";
@@ -17,9 +20,14 @@ import SetCommandAssigneeReducer from "../set_command_assignee_reducer";
 import SetCommandParentReducer from "../set_command_parent_reducer";
 import SetSquadronLieutenantReducer from "../set_squadron_lieutenant_reducer";
 import SignupForOperationReducer from "../signup_for_operation_reducer";
+import StartOperationReducer from "../start_operation_reducer";
 import SyncCitizenIdentityReducer from "../sync_citizen_identity_reducer";
+import UpdateOperationRosterMemberReducer from "../update_operation_roster_member_reducer";
 
+export type AddOperationWalkInParams = __Infer<typeof AddOperationWalkInReducer>;
+export type CancelOperationParams = __Infer<typeof CancelOperationReducer>;
 export type ChangeOperationSignupRoleParams = __Infer<typeof ChangeOperationSignupRoleReducer>;
+export type CompleteOperationParams = __Infer<typeof CompleteOperationReducer>;
 export type CreateCommandParams = __Infer<typeof CreateCommandReducer>;
 export type CreateOperationDraftParams = __Infer<typeof CreateOperationDraftReducer>;
 export type EditOperationDraftParams = __Infer<typeof EditOperationDraftReducer>;
@@ -30,5 +38,7 @@ export type SetCommandAssigneeParams = __Infer<typeof SetCommandAssigneeReducer>
 export type SetCommandParentParams = __Infer<typeof SetCommandParentReducer>;
 export type SetSquadronLieutenantParams = __Infer<typeof SetSquadronLieutenantReducer>;
 export type SignupForOperationParams = __Infer<typeof SignupForOperationReducer>;
+export type StartOperationParams = __Infer<typeof StartOperationReducer>;
 export type SyncCitizenIdentityParams = __Infer<typeof SyncCitizenIdentityReducer>;
+export type UpdateOperationRosterMemberParams = __Infer<typeof UpdateOperationRosterMemberReducer>;
 

@@ -34,7 +34,10 @@ import {
 } from "spacetimedb";
 
 // Import all reducer arg schemas
+import AddOperationWalkInReducer from "./add_operation_walk_in_reducer";
+import CancelOperationReducer from "./cancel_operation_reducer";
 import ChangeOperationSignupRoleReducer from "./change_operation_signup_role_reducer";
+import CompleteOperationReducer from "./complete_operation_reducer";
 import CreateCommandReducer from "./create_command_reducer";
 import CreateOperationDraftReducer from "./create_operation_draft_reducer";
 import EditOperationDraftReducer from "./edit_operation_draft_reducer";
@@ -45,7 +48,9 @@ import SetCommandAssigneeReducer from "./set_command_assignee_reducer";
 import SetCommandParentReducer from "./set_command_parent_reducer";
 import SetSquadronLieutenantReducer from "./set_squadron_lieutenant_reducer";
 import SignupForOperationReducer from "./signup_for_operation_reducer";
+import StartOperationReducer from "./start_operation_reducer";
 import SyncCitizenIdentityReducer from "./sync_citizen_identity_reducer";
+import UpdateOperationRosterMemberReducer from "./update_operation_roster_member_reducer";
 
 // Import all procedure arg schemas
 
@@ -54,6 +59,8 @@ import AccessCommandDirectoryRow from "./access_command_directory_table";
 import CurrentUserRow from "./current_user_table";
 import MyAccessRow from "./my_access_table";
 import OperationDraftVersionsRow from "./operation_draft_versions_table";
+import OperationLiveRostersRow from "./operation_live_rosters_table";
+import OperationResultsRow from "./operation_results_table";
 import VisibleOperationsRow from "./visible_operations_table";
 
 /** Type-only namespace exports for generated type groups. */
@@ -88,6 +95,20 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, OperationDraftVersionsRow),
+  operationLiveRosters: __table({
+    name: 'operation_live_rosters',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, OperationLiveRostersRow),
+  operationResults: __table({
+    name: 'operation_results',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, OperationResultsRow),
   visibleOperations: __table({
     name: 'visible_operations',
     indexes: [
@@ -99,7 +120,10 @@ const tablesSchema = __schema({
 
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
 const reducersSchema = __reducers(
+  __reducerSchema("add_operation_walk_in", AddOperationWalkInReducer),
+  __reducerSchema("cancel_operation", CancelOperationReducer),
   __reducerSchema("change_operation_signup_role", ChangeOperationSignupRoleReducer),
+  __reducerSchema("complete_operation", CompleteOperationReducer),
   __reducerSchema("create_command", CreateCommandReducer),
   __reducerSchema("create_operation_draft", CreateOperationDraftReducer),
   __reducerSchema("edit_operation_draft", EditOperationDraftReducer),
@@ -110,7 +134,9 @@ const reducersSchema = __reducers(
   __reducerSchema("set_command_parent", SetCommandParentReducer),
   __reducerSchema("set_squadron_lieutenant", SetSquadronLieutenantReducer),
   __reducerSchema("signup_for_operation", SignupForOperationReducer),
+  __reducerSchema("start_operation", StartOperationReducer),
   __reducerSchema("sync_citizen_identity", SyncCitizenIdentityReducer),
+  __reducerSchema("update_operation_roster_member", UpdateOperationRosterMemberReducer),
 );
 
 /** The schema information for all procedures in this module. This is defined the same way as the procedures would have been defined in the server. */
@@ -127,6 +153,10 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "my_access": Omit<typeof tablesSchema.schemaType.tables["myAccess"], "accessorName"> & { readonly accessorName: "my_access" };
     /** @deprecated Use `operationDraftVersions` instead. This alias will be removed in the next major version. */
     readonly "operation_draft_versions": Omit<typeof tablesSchema.schemaType.tables["operationDraftVersions"], "accessorName"> & { readonly accessorName: "operation_draft_versions" };
+    /** @deprecated Use `operationLiveRosters` instead. This alias will be removed in the next major version. */
+    readonly "operation_live_rosters": Omit<typeof tablesSchema.schemaType.tables["operationLiveRosters"], "accessorName"> & { readonly accessorName: "operation_live_rosters" };
+    /** @deprecated Use `operationResults` instead. This alias will be removed in the next major version. */
+    readonly "operation_results": Omit<typeof tablesSchema.schemaType.tables["operationResults"], "accessorName"> & { readonly accessorName: "operation_results" };
     /** @deprecated Use `visibleOperations` instead. This alias will be removed in the next major version. */
     readonly "visible_operations": Omit<typeof tablesSchema.schemaType.tables["visibleOperations"], "accessorName"> & { readonly accessorName: "visible_operations" };
   };
@@ -151,6 +181,8 @@ const tableAccessorAliases = {
   "current_user": "currentUser",
   "my_access": "myAccess",
   "operation_draft_versions": "operationDraftVersions",
+  "operation_live_rosters": "operationLiveRosters",
+  "operation_results": "operationResults",
   "visible_operations": "visibleOperations",
 } as const;
 
@@ -182,6 +214,10 @@ export type Tables = __TablesBase & {
   readonly "my_access": __TablesBase["myAccess"];
   /** @deprecated Use `operationDraftVersions` instead. This alias will be removed in the next major version. */
   readonly "operation_draft_versions": __TablesBase["operationDraftVersions"];
+  /** @deprecated Use `operationLiveRosters` instead. This alias will be removed in the next major version. */
+  readonly "operation_live_rosters": __TablesBase["operationLiveRosters"];
+  /** @deprecated Use `operationResults` instead. This alias will be removed in the next major version. */
+  readonly "operation_results": __TablesBase["operationResults"];
   /** @deprecated Use `visibleOperations` instead. This alias will be removed in the next major version. */
   readonly "visible_operations": __TablesBase["visibleOperations"];
 };

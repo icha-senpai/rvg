@@ -111,7 +111,7 @@ views expose profile data, and no identity or access reducers change.
 | --- | --- |
 | `operations` | `operation` stores scheduled metadata and typed lifecycle, scope, kind, and outcome. The creator and optional owning squadron are independent of additional `operation_audience_squadron` links. The links use IDs rather than CSV squadron names. |
 | `operation_roles` | `operation_role` stores stable role IDs, display metadata, capacity, minimums, required flags, and sort order. The effects of requirements on signup/start remain undecided; the legacy requirements JSON is not ported here. |
-| `operation_participants` | `operation_participant` stores pre-start signup, one optional role ID, notes, and an optional sign-off timestamp. A key derived from operation and user IDs preserves one signup per pair. `slot`, runtime status, and final attendance are not part of this signup row. |
+| `operation_participants` | `operation_participant` stores pre-start signup, one optional role ID, notes, and an optional sign-off timestamp. A key derived from operation and user IDs preserves one signup per pair. `slot`, runtime status, and final attendance are not part of this signup row; see the [live roster contract](operations-behavior-map.md#horizon-2-live-roster). |
 
 All four tables are private, additive, and unseeded. The first Operations
 workflow adds authorized draft creation, publication, and self-signup.
@@ -119,7 +119,9 @@ workflow adds authorized draft creation, publication, and self-signup.
 retries; existing operations need no backfill. `visible_operations`
 projects authorized operations, role counts, and the caller's own signup.
 User and squadron references use Horizon 2 IDs; an audience link is not a
-management grant. See the [implemented workflow](operations-behavior-map.md#horizon-2-first-backend-slice)
+management grant. `operation_lifecycle` privately records actual start and
+resolution times and actors; `operation_results` exposes terminal outcomes
+through audience and management checks. See the [implemented workflow](operations-behavior-map.md#horizon-2-first-backend-slice)
 for the exact scope and intentional differences from Horizon 1.
 
 ## Operation Templates

@@ -8,7 +8,10 @@ use super::{
     operation__view, operation_audience_squadron__view, operation_participant__view,
     operation_role__view,
 };
-use crate::access::{AccessScope, MyAccess, OPERATION_CREATE, OPERATION_VIEW, access_for_sender};
+use crate::access::{
+    AccessScope, MyAccess, OPERATION_CREATE, OPERATION_MEMBERS_MANAGE, OPERATION_VIEW,
+    access_for_sender,
+};
 use crate::command::{command_admiral__view, command_wing__view, squadron_wing__view};
 use crate::squadrons::{SquadronStatus, squadron__view};
 
@@ -26,11 +29,24 @@ impl OperationActor {
     }
 
     pub(super) fn can_manage(&self, db: &LocalReadOnly, owner_squadron_id: Option<u64>) -> bool {
-        let mut scopes = self
-            .0
-            .permissions
-            .iter()
-            .filter(|p| p.slug == OPERATION_CREATE);
+        self.permitted_in_command(db, owner_squadron_id, OPERATION_CREATE)
+    }
+
+    pub(super) fn can_manage_roster(
+        &self,
+        db: &LocalReadOnly,
+        owner_squadron_id: Option<u64>,
+    ) -> bool {
+        self.permitted_in_command(db, owner_squadron_id, OPERATION_MEMBERS_MANAGE)
+    }
+
+    fn permitted_in_command(
+        &self,
+        db: &LocalReadOnly,
+        owner_squadron_id: Option<u64>,
+        slug: &str,
+    ) -> bool {
+        let mut scopes = self.0.permissions.iter().filter(|p| p.slug == slug);
         if scopes.clone().any(|p| p.scope == AccessScope::Organization) {
             return true;
         }
