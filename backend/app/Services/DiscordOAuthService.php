@@ -30,21 +30,16 @@ class DiscordOAuthService
     /**
      * Get the Discord user from the callback.
      *
-     * @param  bool  $stateless
+     * Socialite verifies the callback's OAuth state against the value stored in
+     * the session by redirect(), binding the callback to the browser that
+     * started the login.
+     *
      * @return \Laravel\Socialite\Contracts\User
-     * @throws \Exception
+     * @throws \Laravel\Socialite\Two\InvalidStateException
      */
-    public function getUser(bool $stateless = false)
+    public function getUser()
     {
-        $driver = Socialite::driver('discord');
-
-        // Some callback flows intentionally skip session state verification,
-        // so this wrapper keeps the controller from needing provider details.
-        if ($stateless && $driver instanceof \Laravel\Socialite\Two\AbstractProvider) {
-            return $driver->stateless()->user();
-        }
-
-        return $driver->user();
+        return Socialite::driver('discord')->user();
     }
 
     /**
