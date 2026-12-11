@@ -7,6 +7,7 @@ use App\Models\ArchiveCategory;
 use App\Models\ArchiveEntry;
 use App\Models\ArchiveTag;
 use App\Models\AuthAuditLog;
+use App\Services\RichTextSanitizer;
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Http\RedirectResponse;
 use Illuminate\Http\Request;
@@ -19,6 +20,10 @@ use Inertia\Response;
 class AdminArchiveCategoryEntryController extends Controller
 {
     use AuthorizesRequests;
+
+    public function __construct(
+        protected RichTextSanitizer $richText,
+    ) {}
 
     public function index(Request $request, ArchiveCategory $category): Response
     {
@@ -164,7 +169,7 @@ class AdminArchiveCategoryEntryController extends Controller
 
     protected function validateEntry(Request $request, ArchiveCategory $category, ?ArchiveEntry $entry = null): array
     {
-        return $request->validate([
+        $data = $request->validate([
             'title' => ['required', 'string', 'max:255'],
             'slug' => [
                 'nullable',
@@ -190,6 +195,12 @@ class AdminArchiveCategoryEntryController extends Controller
             'tag_ids' => ['array'],
             'tag_ids.*' => ['integer', 'exists:archive_tags,id'],
         ]);
+
+        if (array_key_exists('body', $data)) {
+            $data['body'] = $this->richText->sanitize($data['body']);
+        }
+
+        return $data;
     }
 
     protected function assertEntryBelongsToCategory(ArchiveCategory $category, ArchiveEntry $entry): void

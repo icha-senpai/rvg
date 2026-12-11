@@ -7,6 +7,7 @@ use App\Models\ArchiveCategory;
 use App\Models\ArchiveEntry;
 use App\Models\ArchiveTag;
 use App\Models\ArchiveTopic;
+use App\Services\RichTextSanitizer;
 use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Http\Request;
 use Inertia\Inertia;
@@ -14,6 +15,10 @@ use Inertia\Response;
 
 class ArchiveController extends Controller
 {
+    public function __construct(
+        protected RichTextSanitizer $richText,
+    ) {}
+
     public function index(Request $request): Response
     {
         $user = $request->user()->loadMissing('roles:id,slug');
@@ -516,7 +521,7 @@ class ArchiveController extends Controller
     protected function presentEntry(ArchiveEntry $entry): array
     {
         return array_merge($this->presentEntryCard($entry), [
-            'body' => $entry->body,
+            'body' => $this->richText->sanitize($entry->body),
         ]);
     }
 }
