@@ -37,7 +37,7 @@ pub enum SquadronMembershipStatus {
     Banned,
 }
 
-#[derive(SpacetimeType)]
+#[derive(SpacetimeType, Clone, Copy, PartialEq, Eq)]
 pub enum SquadronRole {
     Member,
     Lieutenant,

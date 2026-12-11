@@ -52,6 +52,7 @@ impl __sdk::__query_builder::HasCols for GrandAdmiralCommand {
 ///
 /// Provides typed access to indexed columns for query building.
 pub struct GrandAdmiralCommandIxCols {
+    pub created_at: __sdk::__query_builder::IxCol<GrandAdmiralCommand, __sdk::Timestamp>,
     pub id: __sdk::__query_builder::IxCol<GrandAdmiralCommand, u64>,
     pub slug: __sdk::__query_builder::IxCol<GrandAdmiralCommand, String>,
 }
@@ -60,6 +61,7 @@ impl __sdk::__query_builder::HasIxCols for GrandAdmiralCommand {
     type IxCols = GrandAdmiralCommandIxCols;
     fn ix_cols(table_name: &'static str) -> Self::IxCols {
         GrandAdmiralCommandIxCols {
+            created_at: __sdk::__query_builder::IxCol::new(table_name, "created_at"),
             id: __sdk::__query_builder::IxCol::new(table_name, "id"),
             slug: __sdk::__query_builder::IxCol::new(table_name, "slug"),
         }

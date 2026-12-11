@@ -23,18 +23,40 @@ Implementations are ordered by the
 | `password_reset_tokens`, `sessions`, `personal_access_tokens`, `failed_attempts` | Retired as Horizon 1 authentication machinery. Do not import passwords, tokens, verification secrets, or session payloads. |
 | `cache`, `cache_locks`, `jobs`, `job_batches`, `failed_jobs` | Retired as Laravel infrastructure. Horizon 2 Discord jobs are domain records, not copies of Laravel's queue. |
 
-The access tables are additive. They have no public view, grant reducer, seed
-data, or effect on Citizen iD login. The link rows store only the two IDs, so
-SpaceTimeDB's identical-row deduplication gives one row per grant. Legacy pivot
-IDs and timestamps are not part of those sets. If grant history is retained, map
-it to a separately designed audit record.
+Publication does not seed or assign roles. The SpaceTimeDB database owner
+explicitly calls `bootstrap_access` with a verified Horizon user ID and
+either Director or Technical Director. This creates the initial catalog
+and grants the initial administrator in one transaction. Repeating the same
+request is safe; a different bootstrap target is rejected while a verified
+administrator exists. If no verified administrator remains, the database
+owner can recover access with another verified account.
+For operator access, set the optional publish environment value
+`HORIZON_DB_OPERATOR_IDENTITY` to the database owner's SpaceTimeDB identity
+(not a token or the database's identity). This allows that exact caller
+through the connection hook without creating a Horizon user. SpaceTimeDB
+still enforces owner-only access to `bootstrap_access`.
 
-SpaceTimeDB does not enforce Laravel foreign keys or cascades. Future grant
-reducers must check that both references exist, authorize the caller, and write
-grant/revoke history atomically. The same applies to cleanup when removing
-referenced records. Role slugs must be normalized by those reducers before
-lookup and insertion; unique strings alone do not reproduce SQL collation.
-Do not seed grants from Citizen iD or Discord role claims.
+For an already-published module, the operator can set that value in the
+CLI process environment and use `publish --env-only` against the explicit
+database and server. Then pass one JSON argument to `call ... bootstrap_access`:
+`[0, {"Time":{"__timestamp_micros_since_unix_epoch__":0}}, 42, {"technicalDirector":[]}]`.
+Replace `42` with the verified Horizon user ID; use `{"director":[]}` for
+Director. The first two values are transport fields; no request is scheduled.
+
+Both administrator roles can grant or revoke built-in roles. The reducers
+validate the references, normalize slugs, deny removal of the last verified
+administrator, and append changes to private `access_audit` in the same
+transaction. No-op retries do not duplicate grants or audit rows. Legacy
+pivot IDs and timestamps are not imported. Citizen iD verification is
+eligibility, not a grant; Member enrollment is explicit and Discord roles
+never convey Horizon authority. The sign-in contract is unchanged.
+
+`my_access` returns only the caller's grants, active squadron appointment,
+and effective scoped permissions. `access_command_directory` returns
+command IDs and assignments only to the two administrator roles. The
+permission catalog starts with access and the basic squadron/operation
+capabilities needed by the next slice; those Operations reducers and
+audience checks are not implemented here.
 
 ## Rank and Command Structure
 
@@ -53,11 +75,17 @@ can exist without an assignee, and admirals, wings, and squadrons need not be
 attached to a parent yet. Three direct reports is a planning target, not a
 schema constraint. No fixed fan-out limit is enforced.
 
-Future authorized writers must validate user, rank and parent references and
-check the caller's actual assignment, not just rank. An unassigned command
-rank does not grant authority over other commands. Add any later headcount
-limits to those writers, not as fixed schema slots. These private tables do
-not seed roles, grant access, change promotions, or assign members.
+Administrator reducers create, link, and fill command seats after validating
+their references. An unassigned rank has no command permissions. Only an
+administrator or the active C.I.T./Commander of that squadron can appoint
+or remove a lieutenant, and the existing Horizon 1 cap of two active
+lieutenants is preserved. This is separate from the uncapped upper command
+hierarchy. Revoking a rank disables its command permissions immediately;
+vacating the seat is a separate action. An explicit regrant can reactivate
+an appointment that has not been vacated. Future Operations authorization
+must check audience and follow the actual command assignment chain, not
+compare rank levels. Promotion offers and squadron enrollment are still
+separate workflows.
 
 ## Member Profiles and Preferences
 
@@ -183,7 +211,7 @@ here. Ping policy and edit-versus-repost behavior remain open in the
 
 Both tables are private, additive, and unseeded. The active leader membership
 is the command source; there is no duplicate `leader_id` on the squadron.
-Future reducers must check active status for command, enforce one active
+Command assignment reducers check active status for command, enforce one active
 leader and the lieutenant cap, and perform leadership transfers atomically.
 Leaving or removal ends the current membership; history belongs in a future
 audit record, not in rows that block new applications. A pending application
@@ -193,8 +221,8 @@ A future import must flag duplicate memberships and disagreements between
 `squadrons.leader_id` and membership roles for review. Do not infer leadership
 from Discord or global roles. Legacy Discord sync health must be rechecked,
 not carried forward as proof that a link works; emblem paths remain deferred
-to media. No memberships are imported, no access changes, and no Discord
-sync is triggered by this slice.
+to media. No memberships are imported and no Discord sync is triggered by
+these reducers.
 
 ## Promotion Offers
 

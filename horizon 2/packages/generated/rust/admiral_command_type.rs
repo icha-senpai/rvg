@@ -55,6 +55,7 @@ impl __sdk::__query_builder::HasCols for AdmiralCommand {
 ///
 /// Provides typed access to indexed columns for query building.
 pub struct AdmiralCommandIxCols {
+    pub created_at: __sdk::__query_builder::IxCol<AdmiralCommand, __sdk::Timestamp>,
     pub id: __sdk::__query_builder::IxCol<AdmiralCommand, u64>,
     pub slug: __sdk::__query_builder::IxCol<AdmiralCommand, String>,
 }
@@ -63,6 +64,7 @@ impl __sdk::__query_builder::HasIxCols for AdmiralCommand {
     type IxCols = AdmiralCommandIxCols;
     fn ix_cols(table_name: &'static str) -> Self::IxCols {
         AdmiralCommandIxCols {
+            created_at: __sdk::__query_builder::IxCol::new(table_name, "created_at"),
             id: __sdk::__query_builder::IxCol::new(table_name, "id"),
             slug: __sdk::__query_builder::IxCol::new(table_name, "slug"),
         }

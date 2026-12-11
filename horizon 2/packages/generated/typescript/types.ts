@@ -10,6 +10,71 @@ import {
   type Infer as __Infer,
 } from "spacetimedb";
 
+export const AccessAssignmentChange = __t.object("AccessAssignmentChange", {
+  get scope() {
+    return AccessScope;
+  },
+  previousUserId: __t.option(__t.u64()),
+  userId: __t.option(__t.u64()),
+});
+export type AccessAssignmentChange = __Infer<typeof AccessAssignmentChange>;
+
+export const AccessAudit = __t.object("AccessAudit", {
+  id: __t.u64(),
+  actor: __t.identity(),
+  get change() {
+    return AccessChange;
+  },
+  at: __t.timestamp(),
+});
+export type AccessAudit = __Infer<typeof AccessAudit>;
+
+export const AccessBootstrapRequest = __t.object("AccessBootstrapRequest", {
+  id: __t.u64(),
+  scheduledAt: __t.scheduleAt(),
+  userId: __t.u64(),
+  get role() {
+    return BootstrapAdminRole;
+  },
+});
+export type AccessBootstrapRequest = __Infer<typeof AccessBootstrapRequest>;
+
+// The tagged union or sum type for the algebraic type `AccessChange`.
+export const AccessChange = __t.enum("AccessChange", {
+  get RoleGrant() {
+    return AccessRoleChange;
+  },
+  get CommandCreated() {
+    return AccessScope;
+  },
+  get AssignmentChanged() {
+    return AccessAssignmentChange;
+  },
+  get ParentChanged() {
+    return AccessParentChange;
+  },
+  get LieutenantChanged() {
+    return AccessLieutenantChange;
+  },
+});
+export type AccessChange = __Infer<typeof AccessChange>;
+
+export const AccessLieutenantChange = __t.object("AccessLieutenantChange", {
+  squadronId: __t.u64(),
+  userId: __t.u64(),
+  appointed: __t.bool(),
+});
+export type AccessLieutenantChange = __Infer<typeof AccessLieutenantChange>;
+
+export const AccessParentChange = __t.object("AccessParentChange", {
+  get scope() {
+    return AccessScope;
+  },
+  previousParentId: __t.option(__t.u64()),
+  parentId: __t.option(__t.u64()),
+});
+export type AccessParentChange = __Infer<typeof AccessParentChange>;
+
 export const AccessPermission = __t.object("AccessPermission", {
   id: __t.u64(),
   slug: __t.string(),
@@ -31,11 +96,29 @@ export const AccessRole = __t.object("AccessRole", {
 });
 export type AccessRole = __Infer<typeof AccessRole>;
 
+export const AccessRoleChange = __t.object("AccessRoleChange", {
+  userId: __t.u64(),
+  roleId: __t.u64(),
+  granted: __t.bool(),
+});
+export type AccessRoleChange = __Infer<typeof AccessRoleChange>;
+
 export const AccessRolePermission = __t.object("AccessRolePermission", {
   roleId: __t.u64(),
   permissionId: __t.u64(),
 });
 export type AccessRolePermission = __Infer<typeof AccessRolePermission>;
+
+// The tagged union or sum type for the algebraic type `AccessScope`.
+export const AccessScope = __t.enum("AccessScope", {
+  Member: __t.unit(),
+  Squadron: __t.u64(),
+  Wing: __t.u64(),
+  Admiral: __t.u64(),
+  GrandAdmiral: __t.u64(),
+  Organization: __t.unit(),
+});
+export type AccessScope = __Infer<typeof AccessScope>;
 
 export const AccessUserRole = __t.object("AccessUserRole", {
   userId: __t.u64(),
@@ -160,6 +243,13 @@ export const ArchiveTopic = __t.object("ArchiveTopic", {
 });
 export type ArchiveTopic = __Infer<typeof ArchiveTopic>;
 
+// The tagged union or sum type for the algebraic type `BootstrapAdminRole`.
+export const BootstrapAdminRole = __t.enum("BootstrapAdminRole", {
+  Director: __t.unit(),
+  TechnicalDirector: __t.unit(),
+});
+export type BootstrapAdminRole = __Infer<typeof BootstrapAdminRole>;
+
 export const CitizenIdentity = __t.object("CitizenIdentity", {
   authIdentity: __t.identity(),
   horizonUserId: __t.u64(),
@@ -177,6 +267,25 @@ export const CitizenIdentity = __t.object("CitizenIdentity", {
   rsiPublicOrgs: __t.option(__t.array(__t.string())),
 });
 export type CitizenIdentity = __Infer<typeof CitizenIdentity>;
+
+export const CommandDirectoryEntry = __t.object("CommandDirectoryEntry", {
+  get scope() {
+    return AccessScope;
+  },
+  slug: __t.string(),
+  name: __t.string(),
+  parentId: __t.option(__t.u64()),
+  assigneeUserId: __t.option(__t.u64()),
+});
+export type CommandDirectoryEntry = __Infer<typeof CommandDirectoryEntry>;
+
+// The tagged union or sum type for the algebraic type `CommandLevel`.
+export const CommandLevel = __t.enum("CommandLevel", {
+  Wing: __t.unit(),
+  Admiral: __t.unit(),
+  GrandAdmiral: __t.unit(),
+});
+export type CommandLevel = __Infer<typeof CommandLevel>;
 
 export const CommandWing = __t.object("CommandWing", {
   id: __t.u64(),
@@ -844,6 +953,20 @@ export const MemberRegion = __t.enum("MemberRegion", {
 });
 export type MemberRegion = __Infer<typeof MemberRegion>;
 
+export const MyAccess = __t.object("MyAccess", {
+  userId: __t.u64(),
+  verified: __t.bool(),
+  roles: __t.array(__t.string()),
+  squadronId: __t.option(__t.u64()),
+  get squadronAppointment() {
+    return __t.option(SquadronRole);
+  },
+  get permissions() {
+    return __t.array(ScopedPermission);
+  },
+});
+export type MyAccess = __Infer<typeof MyAccess>;
+
 export const Operation = __t.object("Operation", {
   id: __t.u64(),
   creatorUserId: __t.u64(),
@@ -1252,6 +1375,14 @@ export const PromotionPendingOffer = __t.object("PromotionPendingOffer", {
   offerId: __t.u64(),
 });
 export type PromotionPendingOffer = __Infer<typeof PromotionPendingOffer>;
+
+export const ScopedPermission = __t.object("ScopedPermission", {
+  slug: __t.string(),
+  get scope() {
+    return AccessScope;
+  },
+});
+export type ScopedPermission = __Infer<typeof ScopedPermission>;
 
 export const Squadron = __t.object("Squadron", {
   id: __t.u64(),

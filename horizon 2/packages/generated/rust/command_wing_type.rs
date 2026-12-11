@@ -55,6 +55,7 @@ impl __sdk::__query_builder::HasCols for CommandWing {
 ///
 /// Provides typed access to indexed columns for query building.
 pub struct CommandWingIxCols {
+    pub created_at: __sdk::__query_builder::IxCol<CommandWing, __sdk::Timestamp>,
     pub id: __sdk::__query_builder::IxCol<CommandWing, u64>,
     pub slug: __sdk::__query_builder::IxCol<CommandWing, String>,
 }
@@ -63,6 +64,7 @@ impl __sdk::__query_builder::HasIxCols for CommandWing {
     type IxCols = CommandWingIxCols;
     fn ix_cols(table_name: &'static str) -> Self::IxCols {
         CommandWingIxCols {
+            created_at: __sdk::__query_builder::IxCol::new(table_name, "created_at"),
             id: __sdk::__query_builder::IxCol::new(table_name, "id"),
             slug: __sdk::__query_builder::IxCol::new(table_name, "slug"),
         }

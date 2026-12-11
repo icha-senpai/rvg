@@ -6,9 +6,18 @@
 #![allow(unused, clippy::all)]
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
+pub mod access_assignment_change_type;
+pub mod access_audit_type;
+pub mod access_bootstrap_request_type;
+pub mod access_change_type;
+pub mod access_command_directory_table;
+pub mod access_lieutenant_change_type;
+pub mod access_parent_change_type;
 pub mod access_permission_type;
+pub mod access_role_change_type;
 pub mod access_role_permission_type;
 pub mod access_role_type;
+pub mod access_scope_type;
 pub mod access_user_role_type;
 pub mod admiral_command_type;
 pub mod archive_category_type;
@@ -20,8 +29,12 @@ pub mod archive_publication_type;
 pub mod archive_structured_body_type;
 pub mod archive_tag_type;
 pub mod archive_topic_type;
+pub mod bootstrap_admin_role_type;
 pub mod citizen_identity_type;
+pub mod command_directory_entry_type;
+pub mod command_level_type;
 pub mod command_wing_type;
+pub mod create_command_reducer;
 pub mod current_user_table;
 pub mod current_user_type;
 pub mod discord_announcement_delivery_type;
@@ -76,6 +89,8 @@ pub mod member_participation_status_type;
 pub mod member_preference_type;
 pub mod member_profile_type;
 pub mod member_region_type;
+pub mod my_access_table;
+pub mod my_access_type;
 pub mod operation_after_action_report_type;
 pub mod operation_attendance_outcome_type;
 pub mod operation_audience_squadron_type;
@@ -113,6 +128,11 @@ pub mod promotion_cancellation_type;
 pub mod promotion_offer_state_type;
 pub mod promotion_offer_type;
 pub mod promotion_pending_offer_type;
+pub mod scoped_permission_type;
+pub mod set_access_role_reducer;
+pub mod set_command_assignee_reducer;
+pub mod set_command_parent_reducer;
+pub mod set_squadron_lieutenant_reducer;
 pub mod squadron_membership_status_type;
 pub mod squadron_membership_type;
 pub mod squadron_role_type;
@@ -147,9 +167,18 @@ pub mod uex_vehicle_loaner_type;
 pub mod uex_vehicle_purchase_price_type;
 pub mod uex_vehicle_rental_price_type;
 
+pub use access_assignment_change_type::AccessAssignmentChange;
+pub use access_audit_type::AccessAudit;
+pub use access_bootstrap_request_type::AccessBootstrapRequest;
+pub use access_change_type::AccessChange;
+pub use access_command_directory_table::*;
+pub use access_lieutenant_change_type::AccessLieutenantChange;
+pub use access_parent_change_type::AccessParentChange;
 pub use access_permission_type::AccessPermission;
+pub use access_role_change_type::AccessRoleChange;
 pub use access_role_permission_type::AccessRolePermission;
 pub use access_role_type::AccessRole;
+pub use access_scope_type::AccessScope;
 pub use access_user_role_type::AccessUserRole;
 pub use admiral_command_type::AdmiralCommand;
 pub use archive_category_type::ArchiveCategory;
@@ -161,8 +190,12 @@ pub use archive_publication_type::ArchivePublication;
 pub use archive_structured_body_type::ArchiveStructuredBody;
 pub use archive_tag_type::ArchiveTag;
 pub use archive_topic_type::ArchiveTopic;
+pub use bootstrap_admin_role_type::BootstrapAdminRole;
 pub use citizen_identity_type::CitizenIdentity;
+pub use command_directory_entry_type::CommandDirectoryEntry;
+pub use command_level_type::CommandLevel;
 pub use command_wing_type::CommandWing;
+pub use create_command_reducer::create_command;
 pub use current_user_table::*;
 pub use current_user_type::CurrentUser;
 pub use discord_announcement_delivery_type::DiscordAnnouncementDelivery;
@@ -217,6 +250,8 @@ pub use member_participation_status_type::MemberParticipationStatus;
 pub use member_preference_type::MemberPreference;
 pub use member_profile_type::MemberProfile;
 pub use member_region_type::MemberRegion;
+pub use my_access_table::*;
+pub use my_access_type::MyAccess;
 pub use operation_after_action_report_type::OperationAfterActionReport;
 pub use operation_attendance_outcome_type::OperationAttendanceOutcome;
 pub use operation_audience_squadron_type::OperationAudienceSquadron;
@@ -254,6 +289,11 @@ pub use promotion_cancellation_type::PromotionCancellation;
 pub use promotion_offer_state_type::PromotionOfferState;
 pub use promotion_offer_type::PromotionOffer;
 pub use promotion_pending_offer_type::PromotionPendingOffer;
+pub use scoped_permission_type::ScopedPermission;
+pub use set_access_role_reducer::set_access_role;
+pub use set_command_assignee_reducer::set_command_assignee;
+pub use set_command_parent_reducer::set_command_parent;
+pub use set_squadron_lieutenant_reducer::set_squadron_lieutenant;
 pub use squadron_membership_status_type::SquadronMembershipStatus;
 pub use squadron_membership_type::SquadronMembership;
 pub use squadron_role_type::SquadronRole;
@@ -296,6 +336,29 @@ pub use uex_vehicle_rental_price_type::UexVehicleRentalPrice;
 /// to indicate which reducer caused the event.
 
 pub enum Reducer {
+    CreateCommand {
+        level: CommandLevel,
+        slug: String,
+        name: String,
+    },
+    SetAccessRole {
+        user_id: u64,
+        role_slug: String,
+        granted: bool,
+    },
+    SetCommandAssignee {
+        scope: AccessScope,
+        user_id: Option<u64>,
+    },
+    SetCommandParent {
+        scope: AccessScope,
+        parent_id: Option<u64>,
+    },
+    SetSquadronLieutenant {
+        squadron_id: u64,
+        user_id: u64,
+        appointed: bool,
+    },
     SyncCitizenIdentity,
 }
 
@@ -306,6 +369,11 @@ impl __sdk::InModule for Reducer {
 impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
+            Reducer::CreateCommand { .. } => "create_command",
+            Reducer::SetAccessRole { .. } => "set_access_role",
+            Reducer::SetCommandAssignee { .. } => "set_command_assignee",
+            Reducer::SetCommandParent { .. } => "set_command_parent",
+            Reducer::SetSquadronLieutenant { .. } => "set_squadron_lieutenant",
             Reducer::SyncCitizenIdentity => "sync_citizen_identity",
             _ => unreachable!(),
         }
@@ -313,6 +381,45 @@ impl __sdk::Reducer for Reducer {
     #[allow(clippy::clone_on_copy)]
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
+            Reducer::CreateCommand { level, slug, name } => {
+                __sats::bsatn::to_vec(&create_command_reducer::CreateCommandArgs {
+                    level: level.clone(),
+                    slug: slug.clone(),
+                    name: name.clone(),
+                })
+            }
+            Reducer::SetAccessRole {
+                user_id,
+                role_slug,
+                granted,
+            } => __sats::bsatn::to_vec(&set_access_role_reducer::SetAccessRoleArgs {
+                user_id: user_id.clone(),
+                role_slug: role_slug.clone(),
+                granted: granted.clone(),
+            }),
+            Reducer::SetCommandAssignee { scope, user_id } => {
+                __sats::bsatn::to_vec(&set_command_assignee_reducer::SetCommandAssigneeArgs {
+                    scope: scope.clone(),
+                    user_id: user_id.clone(),
+                })
+            }
+            Reducer::SetCommandParent { scope, parent_id } => {
+                __sats::bsatn::to_vec(&set_command_parent_reducer::SetCommandParentArgs {
+                    scope: scope.clone(),
+                    parent_id: parent_id.clone(),
+                })
+            }
+            Reducer::SetSquadronLieutenant {
+                squadron_id,
+                user_id,
+                appointed,
+            } => __sats::bsatn::to_vec(
+                &set_squadron_lieutenant_reducer::SetSquadronLieutenantArgs {
+                    squadron_id: squadron_id.clone(),
+                    user_id: user_id.clone(),
+                    appointed: appointed.clone(),
+                },
+            ),
             Reducer::SyncCitizenIdentity => {
                 __sats::bsatn::to_vec(&sync_citizen_identity_reducer::SyncCitizenIdentityArgs {})
             }
@@ -325,7 +432,9 @@ impl __sdk::Reducer for Reducer {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct DbUpdate {
+    access_command_directory: __sdk::TableUpdate<CommandDirectoryEntry>,
     current_user: __sdk::TableUpdate<CurrentUser>,
+    my_access: __sdk::TableUpdate<MyAccess>,
 }
 
 impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
@@ -334,9 +443,15 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_update in __sdk::transaction_update_iter_table_updates(raw) {
             match &table_update.table_name[..] {
+                "access_command_directory" => db_update.access_command_directory.append(
+                    access_command_directory_table::parse_table_update(table_update)?,
+                ),
                 "current_user" => db_update
                     .current_user
                     .append(current_user_table::parse_table_update(table_update)?),
+                "my_access" => db_update
+                    .my_access
+                    .append(my_access_table::parse_table_update(table_update)?),
 
                 unknown => {
                     return Err(__sdk::InternalError::unknown_name(
@@ -363,8 +478,13 @@ impl __sdk::DbUpdate for DbUpdate {
     ) -> AppliedDiff<'_> {
         let mut diff = AppliedDiff::default();
 
+        diff.access_command_directory = cache.apply_diff_to_table::<CommandDirectoryEntry>(
+            "access_command_directory",
+            &self.access_command_directory,
+        );
         diff.current_user =
             cache.apply_diff_to_table::<CurrentUser>("current_user", &self.current_user);
+        diff.my_access = cache.apply_diff_to_table::<MyAccess>("my_access", &self.my_access);
 
         diff
     }
@@ -372,8 +492,14 @@ impl __sdk::DbUpdate for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_rows in raw.tables {
             match &table_rows.table[..] {
+                "access_command_directory" => db_update
+                    .access_command_directory
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "current_user" => db_update
                     .current_user
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "my_access" => db_update
+                    .my_access
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -388,8 +514,14 @@ impl __sdk::DbUpdate for DbUpdate {
         let mut db_update = DbUpdate::default();
         for table_rows in raw.tables {
             match &table_rows.table[..] {
+                "access_command_directory" => db_update
+                    .access_command_directory
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "current_user" => db_update
                     .current_user
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "my_access" => db_update
+                    .my_access
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -406,7 +538,9 @@ impl __sdk::DbUpdate for DbUpdate {
 #[allow(non_snake_case)]
 #[doc(hidden)]
 pub struct AppliedDiff<'r> {
+    access_command_directory: __sdk::TableAppliedDiff<'r, CommandDirectoryEntry>,
     current_user: __sdk::TableAppliedDiff<'r, CurrentUser>,
+    my_access: __sdk::TableAppliedDiff<'r, MyAccess>,
     __unused: std::marker::PhantomData<&'r ()>,
 }
 
@@ -420,11 +554,17 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         event: &EventContext,
         callbacks: &mut __sdk::DbCallbacks<RemoteModule>,
     ) {
+        callbacks.invoke_table_row_callbacks::<CommandDirectoryEntry>(
+            "access_command_directory",
+            &self.access_command_directory,
+            event,
+        );
         callbacks.invoke_table_row_callbacks::<CurrentUser>(
             "current_user",
             &self.current_user,
             event,
         );
+        callbacks.invoke_table_row_callbacks::<MyAccess>("my_access", &self.my_access, event);
     }
 }
 
@@ -1085,7 +1225,10 @@ impl __sdk::SpacetimeModule for RemoteModule {
     type QueryBuilder = __sdk::QueryBuilder;
 
     fn register_tables(client_cache: &mut __sdk::ClientCache<Self>) {
+        access_command_directory_table::register_table(client_cache);
         current_user_table::register_table(client_cache);
+        my_access_table::register_table(client_cache);
     }
-    const ALL_TABLE_NAMES: &'static [&'static str] = &["current_user"];
+    const ALL_TABLE_NAMES: &'static [&'static str] =
+        &["access_command_directory", "current_user", "my_access"];
 }
