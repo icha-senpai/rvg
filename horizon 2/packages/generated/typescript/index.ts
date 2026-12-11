@@ -43,6 +43,7 @@ import CreateOperationDraftReducer from "./create_operation_draft_reducer";
 import EditOperationDraftReducer from "./edit_operation_draft_reducer";
 import LeaveOperationReducer from "./leave_operation_reducer";
 import PublishOperationReducer from "./publish_operation_reducer";
+import SaveOperationAfterActionReviewReducer from "./save_operation_after_action_review_reducer";
 import SetAccessRoleReducer from "./set_access_role_reducer";
 import SetCommandAssigneeReducer from "./set_command_assignee_reducer";
 import SetCommandParentReducer from "./set_command_parent_reducer";
@@ -58,6 +59,8 @@ import UpdateOperationRosterMemberReducer from "./update_operation_roster_member
 import AccessCommandDirectoryRow from "./access_command_directory_table";
 import CurrentUserRow from "./current_user_table";
 import MyAccessRow from "./my_access_table";
+import MyOperationAttendanceRow from "./my_operation_attendance_table";
+import OperationAfterActionReviewsRow from "./operation_after_action_reviews_table";
 import OperationDraftVersionsRow from "./operation_draft_versions_table";
 import OperationLiveRostersRow from "./operation_live_rosters_table";
 import OperationResultsRow from "./operation_results_table";
@@ -88,6 +91,20 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyAccessRow),
+  myOperationAttendance: __table({
+    name: 'my_operation_attendance',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MyOperationAttendanceRow),
+  operationAfterActionReviews: __table({
+    name: 'operation_after_action_reviews',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, OperationAfterActionReviewsRow),
   operationDraftVersions: __table({
     name: 'operation_draft_versions',
     indexes: [
@@ -129,6 +146,7 @@ const reducersSchema = __reducers(
   __reducerSchema("edit_operation_draft", EditOperationDraftReducer),
   __reducerSchema("leave_operation", LeaveOperationReducer),
   __reducerSchema("publish_operation", PublishOperationReducer),
+  __reducerSchema("save_operation_after_action_review", SaveOperationAfterActionReviewReducer),
   __reducerSchema("set_access_role", SetAccessRoleReducer),
   __reducerSchema("set_command_assignee", SetCommandAssigneeReducer),
   __reducerSchema("set_command_parent", SetCommandParentReducer),
@@ -151,6 +169,10 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "current_user": Omit<typeof tablesSchema.schemaType.tables["currentUser"], "accessorName"> & { readonly accessorName: "current_user" };
     /** @deprecated Use `myAccess` instead. This alias will be removed in the next major version. */
     readonly "my_access": Omit<typeof tablesSchema.schemaType.tables["myAccess"], "accessorName"> & { readonly accessorName: "my_access" };
+    /** @deprecated Use `myOperationAttendance` instead. This alias will be removed in the next major version. */
+    readonly "my_operation_attendance": Omit<typeof tablesSchema.schemaType.tables["myOperationAttendance"], "accessorName"> & { readonly accessorName: "my_operation_attendance" };
+    /** @deprecated Use `operationAfterActionReviews` instead. This alias will be removed in the next major version. */
+    readonly "operation_after_action_reviews": Omit<typeof tablesSchema.schemaType.tables["operationAfterActionReviews"], "accessorName"> & { readonly accessorName: "operation_after_action_reviews" };
     /** @deprecated Use `operationDraftVersions` instead. This alias will be removed in the next major version. */
     readonly "operation_draft_versions": Omit<typeof tablesSchema.schemaType.tables["operationDraftVersions"], "accessorName"> & { readonly accessorName: "operation_draft_versions" };
     /** @deprecated Use `operationLiveRosters` instead. This alias will be removed in the next major version. */
@@ -180,6 +202,8 @@ const tableAccessorAliases = {
   "access_command_directory": "accessCommandDirectory",
   "current_user": "currentUser",
   "my_access": "myAccess",
+  "my_operation_attendance": "myOperationAttendance",
+  "operation_after_action_reviews": "operationAfterActionReviews",
   "operation_draft_versions": "operationDraftVersions",
   "operation_live_rosters": "operationLiveRosters",
   "operation_results": "operationResults",
@@ -212,6 +236,10 @@ export type Tables = __TablesBase & {
   readonly "current_user": __TablesBase["currentUser"];
   /** @deprecated Use `myAccess` instead. This alias will be removed in the next major version. */
   readonly "my_access": __TablesBase["myAccess"];
+  /** @deprecated Use `myOperationAttendance` instead. This alias will be removed in the next major version. */
+  readonly "my_operation_attendance": __TablesBase["myOperationAttendance"];
+  /** @deprecated Use `operationAfterActionReviews` instead. This alias will be removed in the next major version. */
+  readonly "operation_after_action_reviews": __TablesBase["operationAfterActionReviews"];
   /** @deprecated Use `operationDraftVersions` instead. This alias will be removed in the next major version. */
   readonly "operation_draft_versions": __TablesBase["operationDraftVersions"];
   /** @deprecated Use `operationLiveRosters` instead. This alias will be removed in the next major version. */

@@ -171,17 +171,13 @@ added here.
 | `operations.after_action_*_user_ids` | `operation_report_attendance` holds one outcome per report revision and Horizon user: attended, no-show, signed off early, or excused. Absence of an outcome is unclassified, not a no-show. |
 | Attendance counters on `users` | Derive from each operation's latest reviewed revision when needed; do not import the counters or count superseded outcomes. |
 
-These tables are private, additive, and unseeded. A revision is a complete
-snapshot: future reducers must write the report and all its attendance rows
-atomically on a completed operation. The highest report ID for that operation
-is current; prior revisions are retained. No revision means no recorded report,
-while a revision with no attendance rows records an empty roster. Signup and
-Discord presence remain evidence, not automatic final outcomes.
-
-No report writers, public views, or imports are added here. Future writers
-must enforce manager access and reject attendance changes after settlement
-finalization unless reopened. Report text corrections must not silently change
-the roster or a settlement's attendance basis.
+These tables are private and unseeded. The review reducer writes each complete
+revision and its verdicts atomically on a completed operation. The highest
+report ID for that operation is current; prior revisions are retained. A
+missing report or verdict means unreviewed, not absent. The latest finalized
+settlement locks verdict changes; text-only corrections never move its pinned
+report. See the [review workflow](operations-behavior-map.md#horizon-2-after-action-review).
+No imports are performed.
 
 ## Discord Orchestration
 
