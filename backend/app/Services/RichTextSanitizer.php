@@ -451,7 +451,7 @@ class RichTextSanitizer
             return true;
         }
 
-        return false;
+        return $this->isSchemelessRelativeUrl($href);
     }
 
     /**
@@ -567,6 +567,19 @@ class RichTextSanitizer
             return true;
         }
 
-        return false;
+        return $this->isSchemelessRelativeUrl($src);
+    }
+
+    /**
+     * Allow path-relative URLs such as `./checklist` or `images/map.png`: no
+     * scheme may appear before the first path, query or fragment delimiter.
+     */
+    protected function isSchemelessRelativeUrl(string $url): bool
+    {
+        if (preg_match('/[\x00-\x20\x7f\\\\]/', $url) === 1) {
+            return false;
+        }
+
+        return preg_match('~^[^/?#]*:~', $url) !== 1;
     }
 }
