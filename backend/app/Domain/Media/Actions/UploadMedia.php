@@ -20,6 +20,13 @@ class UploadMedia
     protected const THUMBNAIL_WIDTH = 200;
     protected const MEDIUM_WIDTH    = 800;
 
+    protected const MIME_EXTENSIONS = [
+        'image/jpeg' => 'jpg',
+        'image/png'  => 'png',
+        'image/webp' => 'webp',
+        'image/gif'  => 'gif',
+    ];
+
     public function execute(
         UploadedFile $file,
         User $uploader,
@@ -30,7 +37,7 @@ class UploadMedia
 
         $disk = 'public';
         $basePath = $this->buildBasePath($collection, $uploader->id);
-        $uniqueName = $this->generateFilename($file);
+        $uniqueName = $this->generateFilename($mime);
 
         $originalPath = $file->storeAs($basePath, $uniqueName, $disk);
 
@@ -117,31 +124,9 @@ class UploadMedia
         $serverMime = $file->getMimeType();
         $serverMime = $serverMime ? ($mimeAliases[$serverMime] ?? $serverMime) : null;
 
-        $clientMime = $file->getClientMimeType();
-        $clientMime = $clientMime ? ($mimeAliases[$clientMime] ?? $clientMime) : null;
-
-        $extension = strtolower(
-            $file->getClientOriginalExtension()
-            ?: ($file->guessExtension() ?: '')
-        );
-
-        $extensionToMime = [
-            'jpg' => 'image/jpeg',
-            'jpeg' => 'image/jpeg',
-            'png' => 'image/png',
-            'webp' => 'image/webp',
-            'gif' => 'image/gif',
-        ];
-
-        $mime = null;
-
-        if ($serverMime && in_array($serverMime, Media::ALLOWED_MIMES, true)) {
-            $mime = $serverMime;
-        } elseif ($clientMime && in_array($clientMime, Media::ALLOWED_MIMES, true)) {
-            $mime = $clientMime;
-        } elseif ($extension && isset($extensionToMime[$extension])) {
-            $mime = $extensionToMime[$extension];
-        }
+        $mime = $serverMime && in_array($serverMime, Media::ALLOWED_MIMES, true)
+            ? $serverMime
+            : null;
 
         if (! $mime) {
             throw ValidationException::withMessages([
@@ -184,13 +169,13 @@ class UploadMedia
         return "media/{$collectionFolder}";
     }
 
-    protected function generateFilename(UploadedFile $file): string
+    protected function generateFilename(string $mime): string
     {
-        $extension = $file->getClientOriginalExtension() ?: $file->guessExtension();
+        $extension = self::MIME_EXTENSIONS[$mime] ?? null;
 
         if (! $extension) {
             throw ValidationException::withMessages([
-                'file' => 'Uploaded file is missing a valid extension.',
+                'file' => 'File type not allowed. Allowed: JPEG, PNG, WebP, GIF.',
             ]);
         }
 

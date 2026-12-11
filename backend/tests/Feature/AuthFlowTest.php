@@ -131,7 +131,7 @@ class AuthFlowTest extends TestCase
         ]);
 
         Http::fake([
-            'https://robertsspaceindustries.com/*' => Http::response('<html><a href="/orgs/SRN">SRN</a><div>ABC-123</div></html>', 200),
+            'https://robertsspaceindustries.com/*' => Http::response($this->rsiProfileHtml('SRN', 'ABC-123'), 200),
         ]);
 
         $response = $this->actingAs($user)->post('/verify/rsi', [
@@ -161,7 +161,7 @@ class AuthFlowTest extends TestCase
         ]);
 
         Http::fake([
-            'https://robertsspaceindustries.com/*' => Http::response('<html><a href="/orgs/SRN">SRN</a><div>ABC-123</div></html>', 200),
+            'https://robertsspaceindustries.com/*' => Http::response($this->rsiProfileHtml('SRN', 'ABC-123'), 200),
         ]);
 
         $response = $this
@@ -177,6 +177,61 @@ class AuthFlowTest extends TestCase
             ->assertRedirect('/members')
             ->assertSessionHas('success', 'Account verified successfully!')
             ->assertSessionMissing(WebAuthRedirect::INTENDED_URL_SESSION_KEY);
+    }
+
+    public function test_verify_rsi_ignores_org_references_in_the_profile_bio(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create([
+            'global_status' => User::STATUS_PENDING,
+            'discord_id' => 'discord-user-bio-org',
+            'verification_code' => 'ABC-123',
+            'verification_expires_at' => now()->addMinutes(10),
+        ]);
+
+        $bio = 'ABC-123 /en/orgs/SRN <a href="/orgs/SRN">SRN</a> <a href="/en/orgs/SRN">SRN</a>';
+
+        Http::fake([
+            'https://robertsspaceindustries.com/*' => Http::response($this->rsiProfileHtml(null, $bio), 200),
+        ]);
+
+        $response = $this->actingAs($user)->post('/verify/rsi', [
+            'rsi_handle' => 'PilotHandle',
+        ]);
+
+        $response->assertSessionHasErrors('verification');
+
+        $user->refresh();
+
+        $this->assertNull($user->rsi_verified_at);
+        $this->assertNull($user->rsi_handle);
+        $this->assertSame(User::STATUS_PENDING, $user->global_status);
+    }
+
+    public function test_verify_rsi_uses_the_main_org_section_over_bio_references(): void
+    {
+        /** @var User $user */
+        $user = User::factory()->create([
+            'global_status' => User::STATUS_PENDING,
+            'discord_id' => 'discord-user-other-org',
+            'verification_code' => 'ABC-123',
+            'verification_expires_at' => now()->addMinutes(10),
+        ]);
+
+        Http::fake([
+            'https://robertsspaceindustries.com/*' => Http::response(
+                $this->rsiProfileHtml('OTHER', 'ABC-123 <a href="/orgs/SRN">SRN</a> /en/orgs/SRN'),
+                200
+            ),
+        ]);
+
+        $response = $this->actingAs($user)->post('/verify/rsi', [
+            'rsi_handle' => 'PilotHandle',
+        ]);
+
+        $response->assertSessionHasErrors('verification');
+
+        $this->assertNull($user->refresh()->rsi_verified_at);
     }
 
     public function test_discord_redirect_uses_the_oauth_service_redirect(): void
@@ -457,5 +512,33 @@ class AuthFlowTest extends TestCase
                 return $this->nickname;
             }
         };
+    }
+
+    protected function rsiProfileHtml(?string $orgSid, string $bio): string
+    {
+        $mainOrg = $orgSid === null
+            ? '<div class="main-org right-col visibility-"><div class="inner-bg clearfix"><div class="empty">NO MAIN ORG FOUND IN PUBLIC RECORDS</div></div></div>'
+            : <<<HTML
+                <div class="main-org right-col visibility-V">
+                    <div class="inner-bg clearfix">
+                        <div class="thumb"><a href="/orgs/{$orgSid}"><img src="/media/logo.png" /></a></div>
+                        <div class="info">
+                            <p class="entry"><a href="/orgs/{$orgSid}" class="value">Org {$orgSid}</a></p>
+                            <p class="entry"><span class="label">Spectrum Identification (SID)</span><strong class="value">{$orgSid}</strong></p>
+                            <p class="entry"><span class="label">Organization rank</span><strong class="value">Member</strong></p>
+                        </div>
+                    </div>
+                </div>
+                HTML;
+
+        return <<<HTML
+            <html><body>
+                <div id="public-profile">
+                    <div class="profile left-col"><div class="info"><p class="entry"><strong class="value">PilotHandle</strong></p></div></div>
+                    {$mainOrg}
+                    <div class="entry bio"><span class="label">Bio</span><div class="value">{$bio}</div></div>
+                </div>
+            </body></html>
+            HTML;
     }
 }
