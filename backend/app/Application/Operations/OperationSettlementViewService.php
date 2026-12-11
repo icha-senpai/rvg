@@ -67,7 +67,7 @@ class OperationSettlementViewService
             'finalizedBy:id,rsi_handle,discord_name,name',
             'reopenedBy:id,rsi_handle,discord_name,name',
         ]);
-        $eligibleRecipients = $this->eligibleRecipients($operation);
+        $eligibleRecipients = $this->eligibleRecipients($operation, $viewer);
         $recipientLabels = collect($eligibleRecipients)
             ->mapWithKeys(fn (array $recipient) => [$recipient['key'] => $recipient['label']])
             ->all();
@@ -167,12 +167,12 @@ class OperationSettlementViewService
         ];
     }
 
-    protected function eligibleRecipients(Operation $operation): array
+    protected function eligibleRecipients(Operation $operation, ?User $viewer = null): array
     {
         $attendance = $this->members->payloadsForIds($operation->after_action_attendance_user_ids ?? []);
         $recipients = collect();
 
-        foreach ($this->eligibleSquadrons($operation) as $squadron) {
+        foreach ($this->eligibleSquadrons($operation, $viewer) as $squadron) {
             $recipients->push([
                 'key' => "squadron:{$squadron->id}",
                 'recipient_type' => 'squadron',
@@ -323,7 +323,11 @@ class OperationSettlementViewService
         };
     }
 
-    protected function eligibleSquadrons(Operation $operation)
+    /**
+     * With a viewer, listed squadrons other than the operation's own are limited to those the viewer commands,
+     * matching what OperationSettlementService accepts on finalize.
+     */
+    protected function eligibleSquadrons(Operation $operation, ?User $viewer = null)
     {
         $nameSet = collect(explode(',', (string) ($operation->squadron_name ?? '')))
             ->map(fn (string $name) => trim($name))
@@ -344,6 +348,9 @@ class OperationSettlementViewService
                 Squadron::query()
                     ->whereIn('name', $nameSet->all())
                     ->get()
+                    ->filter(fn (Squadron $squadron) => ! $viewer
+                        || (int) $squadron->id === (int) $primarySquadron?->id
+                        || $this->access->canAssignOperationSquadron($viewer, $squadron))
             );
         }
 

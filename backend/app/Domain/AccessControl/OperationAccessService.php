@@ -64,6 +64,18 @@ class OperationAccessService
         return false;
     }
 
+    /**
+     * Whether the user may tag the squadron on an operation or settle into its ledger.
+     */
+    public function canAssignOperationSquadron(User $user, Squadron $squadron): bool
+    {
+        if ($this->shared->isDirectorLike($user)) {
+            return true;
+        }
+
+        return $this->isOwningSquadronCommand($user, $squadron);
+    }
+
     public function canUpdateOperation(User $user, Operation $operation): bool
     {
         return $this->canFullyManageOperation($user, $operation);

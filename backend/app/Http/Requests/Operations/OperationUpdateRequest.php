@@ -3,10 +3,16 @@
 namespace App\Http\Requests\Operations;
 
 use App\Domain\Operations\Enums\OperationStatus;
+use App\Http\Requests\Operations\Concerns\ValidatesOperationSquadronNames;
+use App\Models\Operation;
+use App\Models\Squadron;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class OperationUpdateRequest extends FormRequest
 {
+    use ValidatesOperationSquadronNames;
+
     public function authorize(): bool
     {
         return true;
@@ -75,5 +81,26 @@ class OperationUpdateRequest extends FormRequest
 
             'media_id'             => 'nullable|integer|exists:media,id',
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $operation = $this->route('operation');
+
+            if (! $operation instanceof Operation) {
+                $this->validateOperationSquadronNames($validator);
+
+                return;
+            }
+
+            $primarySquadron = $operation->squadron_id ? Squadron::find($operation->squadron_id) : null;
+
+            $this->validateOperationSquadronNames(
+                $validator,
+                $primarySquadron ? [(int) $primarySquadron->id] : [],
+                array_filter([(string) ($operation->getOriginal('squadron_name') ?? '')])
+            );
+        });
     }
 }
