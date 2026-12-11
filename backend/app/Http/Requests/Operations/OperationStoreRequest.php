@@ -3,10 +3,15 @@
 namespace App\Http\Requests\Operations;
 
 use App\Domain\Operations\Enums\OperationStatus;
+use App\Http\Requests\Operations\Concerns\ValidatesOperationSquadronNames;
+use App\Models\Squadron;
 use Illuminate\Foundation\Http\FormRequest;
+use Illuminate\Validation\Validator;
 
 class OperationStoreRequest extends FormRequest
 {
+    use ValidatesOperationSquadronNames;
+
     public function authorize(): bool
     {
         return true; // Controller/policy handles actual permission
@@ -75,5 +80,19 @@ class OperationStoreRequest extends FormRequest
             'roles.*.sort_order'   => 'nullable|integer|min:0',
             'roles.*.is_required'  => 'nullable|boolean',
         ];
+    }
+
+    public function withValidator(Validator $validator): void
+    {
+        $validator->after(function (Validator $validator) {
+            $squadron = $this->route('squadron');
+            $squadronId = $squadron instanceof Squadron ? (int) $squadron->id : null;
+
+            $this->validateOperationSquadronNames(
+                $validator,
+                $squadronId ? [$squadronId] : [],
+                $squadron instanceof Squadron ? [(string) $squadron->name] : []
+            );
+        });
     }
 }
