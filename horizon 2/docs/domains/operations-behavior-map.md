@@ -310,8 +310,59 @@ Future reducer/adapter acceptance checklist, after D01-D13 are resolved:
   also allowed changes during the operation; that stays out of this
   pre-start slice.
 
-No published-operation editing, manager reassignment of other people,
-subsequent lifecycle transitions, Discord side effects, or UI are added here.
+Published-operation editing and manager reassignment of other people are
+still deferred.
+
+## Horizon 2 Operation Lifecycle
+
+- `start_operation` moves Published to In Progress. Start is a manager
+  action, not a timer: it may occur before the scheduled start and does
+  not require filling role minimums. Starting closes signup and pre-start
+  participation changes without rewriting the schedule.
+- `complete_operation` moves In Progress to Completed and requires a typed
+  success or failure outcome. `cancel_operation` accepts a trimmed,
+  nonblank reason up to 500 characters and can cancel a Draft, Published,
+  or In Progress operation. Terminal states cannot be reopened or changed.
+  Repeating an authorized action with the same result is a no-op while
+  already in its target state; conflicting terminal payloads are rejected.
+- Private `operation_lifecycle` rows record the actor, former state, and
+  actual time for start and resolution. They are written transactionally
+  with the operation. No existing records are backfilled.
+- `operation_results` exposes completed operations and cancellations of
+  published operations to their authorized audience. Managers can also
+  see unpublished cancellations and cancellation reasons. A preexisting
+  cancellation without publication evidence is manager-only. Missing
+  historical outcomes and actual times remain unknown.
+
+Start now initializes the live roster described below. No attendance
+defaults, settlement creation, Discord side effects, or UI are triggered
+by the lifecycle transitions.
+
+## Horizon 2 Live Roster
+
+- Start copies active signups into the private runtime roster as
+  `NotObserved`. Signed-off signups do not seed the roster. Start is
+  atomic and never overwrites existing runtime entries or signup data.
+  For older in-progress operations, the view projects any missing active
+  signup as `NotObserved` without a backfill; the first meaningful
+  manager update stores its runtime row.
+- Users with scoped `operation.members.manage` can subscribe to
+  `operation_live_rosters` and change runtime status and notes.
+  Unlike Horizon One's run tool, this slice opens only after Start.
+  The view shows the signup role and sign-off, where applicable, but
+  does not expose signup notes. Writes use the roster row's revision;
+  the same result can be retried, but stale edits cannot overwrite a
+  newer status or note. Completion and cancellation close the runtime
+  view and writes without removing the evidence.
+- Managers may admit a verified Horizon user as a manual walk-in,
+  including someone who signed off before start. A walk-in does not
+  create or reactivate a signup, consume a signup role, or change the
+  operation's audience. Manual `Active` status is not Discord presence;
+  it does not fill the last-confirmed-presence field. Neither signup
+  nor a roster status decides reviewed attendance.
+
+Voice layouts, Discord observation ingestion, and after-action review
+remain separate workflows.
 
 ## Later: Operation Statistics
 

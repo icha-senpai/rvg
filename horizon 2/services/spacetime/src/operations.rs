@@ -1,7 +1,9 @@
 mod after_action;
 mod edits;
+mod lifecycle;
 mod participation;
 mod reads;
+mod roster;
 mod runtime;
 mod settlement;
 mod templates;
@@ -35,7 +37,7 @@ pub enum OperationKind {
     Event,
 }
 
-#[derive(SpacetimeType)]
+#[derive(SpacetimeType, Clone, Copy, PartialEq, Eq)]
 pub enum OperationOutcome {
     Success,
     Failed,

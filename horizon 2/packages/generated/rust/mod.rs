@@ -19,6 +19,7 @@ pub mod access_role_permission_type;
 pub mod access_role_type;
 pub mod access_scope_type;
 pub mod access_user_role_type;
+pub mod add_operation_walk_in_reducer;
 pub mod admiral_command_type;
 pub mod archive_category_type;
 pub mod archive_entry_body_type;
@@ -30,11 +31,13 @@ pub mod archive_structured_body_type;
 pub mod archive_tag_type;
 pub mod archive_topic_type;
 pub mod bootstrap_admin_role_type;
+pub mod cancel_operation_reducer;
 pub mod change_operation_signup_role_reducer;
 pub mod citizen_identity_type;
 pub mod command_directory_entry_type;
 pub mod command_level_type;
 pub mod command_wing_type;
+pub mod complete_operation_reducer;
 pub mod create_command_reducer;
 pub mod create_operation_draft_reducer;
 pub mod current_user_table;
@@ -83,6 +86,8 @@ pub mod ledger_transfer_state_type;
 pub mod ledger_uex_reference_type;
 pub mod ledger_wipe_cycle_type;
 pub mod ledger_wipe_kind_type;
+pub mod live_roster_member_type;
+pub mod live_roster_signup_type;
 pub mod media_asset_type;
 pub mod media_attachment_kind_type;
 pub mod media_attachment_type;
@@ -109,12 +114,17 @@ pub mod operation_draft_role_type;
 pub mod operation_draft_version_type;
 pub mod operation_draft_versions_table;
 pub mod operation_kind_type;
+pub mod operation_lifecycle_type;
+pub mod operation_live_roster_type;
+pub mod operation_live_rosters_table;
 pub mod operation_outcome_type;
 pub mod operation_participant_type;
 pub mod operation_presence_kind_type;
 pub mod operation_presence_observation_type;
 pub mod operation_presence_sync_type;
 pub mod operation_report_attendance_type;
+pub mod operation_result_type;
+pub mod operation_results_table;
 pub mod operation_role_type;
 pub mod operation_runtime_member_type;
 pub mod operation_runtime_source_type;
@@ -133,6 +143,7 @@ pub mod operation_status_type;
 pub mod operation_template_role_type;
 pub mod operation_template_scope_type;
 pub mod operation_template_type;
+pub mod operation_transition_type;
 pub mod operation_type;
 pub mod operation_visibility_type;
 pub mod operation_voice_channel_type;
@@ -155,6 +166,7 @@ pub mod squadron_role_type;
 pub mod squadron_status_type;
 pub mod squadron_type;
 pub mod squadron_wing_type;
+pub mod start_operation_reducer;
 pub mod sync_citizen_identity_reducer;
 pub mod uex_attribute_kind_type;
 pub mod uex_attribute_labels_type;
@@ -182,6 +194,8 @@ pub mod uex_sync_status_type;
 pub mod uex_vehicle_loaner_type;
 pub mod uex_vehicle_purchase_price_type;
 pub mod uex_vehicle_rental_price_type;
+pub mod update_operation_roster_member_reducer;
+pub mod visible_operation_result_type;
 pub mod visible_operation_role_type;
 pub mod visible_operation_type;
 pub mod visible_operations_table;
@@ -199,6 +213,7 @@ pub use access_role_permission_type::AccessRolePermission;
 pub use access_role_type::AccessRole;
 pub use access_scope_type::AccessScope;
 pub use access_user_role_type::AccessUserRole;
+pub use add_operation_walk_in_reducer::add_operation_walk_in;
 pub use admiral_command_type::AdmiralCommand;
 pub use archive_category_type::ArchiveCategory;
 pub use archive_entry_body_type::ArchiveEntryBody;
@@ -210,11 +225,13 @@ pub use archive_structured_body_type::ArchiveStructuredBody;
 pub use archive_tag_type::ArchiveTag;
 pub use archive_topic_type::ArchiveTopic;
 pub use bootstrap_admin_role_type::BootstrapAdminRole;
+pub use cancel_operation_reducer::cancel_operation;
 pub use change_operation_signup_role_reducer::change_operation_signup_role;
 pub use citizen_identity_type::CitizenIdentity;
 pub use command_directory_entry_type::CommandDirectoryEntry;
 pub use command_level_type::CommandLevel;
 pub use command_wing_type::CommandWing;
+pub use complete_operation_reducer::complete_operation;
 pub use create_command_reducer::create_command;
 pub use create_operation_draft_reducer::create_operation_draft;
 pub use current_user_table::*;
@@ -263,6 +280,8 @@ pub use ledger_transfer_state_type::LedgerTransferState;
 pub use ledger_uex_reference_type::LedgerUexReference;
 pub use ledger_wipe_cycle_type::LedgerWipeCycle;
 pub use ledger_wipe_kind_type::LedgerWipeKind;
+pub use live_roster_member_type::LiveRosterMember;
+pub use live_roster_signup_type::LiveRosterSignup;
 pub use media_asset_type::MediaAsset;
 pub use media_attachment_kind_type::MediaAttachmentKind;
 pub use media_attachment_type::MediaAttachment;
@@ -289,12 +308,17 @@ pub use operation_draft_role_type::OperationDraftRole;
 pub use operation_draft_version_type::OperationDraftVersion;
 pub use operation_draft_versions_table::*;
 pub use operation_kind_type::OperationKind;
+pub use operation_lifecycle_type::OperationLifecycle;
+pub use operation_live_roster_type::OperationLiveRoster;
+pub use operation_live_rosters_table::*;
 pub use operation_outcome_type::OperationOutcome;
 pub use operation_participant_type::OperationParticipant;
 pub use operation_presence_kind_type::OperationPresenceKind;
 pub use operation_presence_observation_type::OperationPresenceObservation;
 pub use operation_presence_sync_type::OperationPresenceSync;
 pub use operation_report_attendance_type::OperationReportAttendance;
+pub use operation_result_type::OperationResult;
+pub use operation_results_table::*;
 pub use operation_role_type::OperationRole;
 pub use operation_runtime_member_type::OperationRuntimeMember;
 pub use operation_runtime_source_type::OperationRuntimeSource;
@@ -313,6 +337,7 @@ pub use operation_status_type::OperationStatus;
 pub use operation_template_role_type::OperationTemplateRole;
 pub use operation_template_scope_type::OperationTemplateScope;
 pub use operation_template_type::OperationTemplate;
+pub use operation_transition_type::OperationTransition;
 pub use operation_type::Operation;
 pub use operation_visibility_type::OperationVisibility;
 pub use operation_voice_channel_type::OperationVoiceChannel;
@@ -335,6 +360,7 @@ pub use squadron_role_type::SquadronRole;
 pub use squadron_status_type::SquadronStatus;
 pub use squadron_type::Squadron;
 pub use squadron_wing_type::SquadronWing;
+pub use start_operation_reducer::start_operation;
 pub use sync_citizen_identity_reducer::sync_citizen_identity;
 pub use uex_attribute_kind_type::UexAttributeKind;
 pub use uex_attribute_labels_type::UexAttributeLabels;
@@ -362,6 +388,8 @@ pub use uex_sync_status_type::UexSyncStatus;
 pub use uex_vehicle_loaner_type::UexVehicleLoaner;
 pub use uex_vehicle_purchase_price_type::UexVehiclePurchasePrice;
 pub use uex_vehicle_rental_price_type::UexVehicleRentalPrice;
+pub use update_operation_roster_member_reducer::update_operation_roster_member;
+pub use visible_operation_result_type::VisibleOperationResult;
 pub use visible_operation_role_type::VisibleOperationRole;
 pub use visible_operation_type::VisibleOperation;
 pub use visible_operations_table::*;
@@ -374,11 +402,23 @@ pub use visible_operations_table::*;
 /// to indicate which reducer caused the event.
 
 pub enum Reducer {
+    AddOperationWalkIn {
+        operation_id: u64,
+        user_id: u64,
+    },
+    CancelOperation {
+        operation_id: u64,
+        reason: String,
+    },
     ChangeOperationSignupRole {
         operation_id: u64,
         joined_at: __sdk::Timestamp,
         expected_role_id: Option<u64>,
         role_id: Option<u64>,
+    },
+    CompleteOperation {
+        operation_id: u64,
+        outcome: OperationOutcome,
     },
     CreateCommand {
         level: CommandLevel,
@@ -424,7 +464,17 @@ pub enum Reducer {
         role_id: Option<u64>,
         notes: Option<String>,
     },
+    StartOperation {
+        operation_id: u64,
+    },
     SyncCitizenIdentity,
+    UpdateOperationRosterMember {
+        operation_id: u64,
+        user_id: u64,
+        expected_updated_at: Option<__sdk::Timestamp>,
+        status: OperationRuntimeStatus,
+        notes: Option<String>,
+    },
 }
 
 impl __sdk::InModule for Reducer {
@@ -434,7 +484,10 @@ impl __sdk::InModule for Reducer {
 impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
+            Reducer::AddOperationWalkIn { .. } => "add_operation_walk_in",
+            Reducer::CancelOperation { .. } => "cancel_operation",
             Reducer::ChangeOperationSignupRole { .. } => "change_operation_signup_role",
+            Reducer::CompleteOperation { .. } => "complete_operation",
             Reducer::CreateCommand { .. } => "create_command",
             Reducer::CreateOperationDraft { .. } => "create_operation_draft",
             Reducer::EditOperationDraft { .. } => "edit_operation_draft",
@@ -445,13 +498,29 @@ impl __sdk::Reducer for Reducer {
             Reducer::SetCommandParent { .. } => "set_command_parent",
             Reducer::SetSquadronLieutenant { .. } => "set_squadron_lieutenant",
             Reducer::SignupForOperation { .. } => "signup_for_operation",
+            Reducer::StartOperation { .. } => "start_operation",
             Reducer::SyncCitizenIdentity => "sync_citizen_identity",
+            Reducer::UpdateOperationRosterMember { .. } => "update_operation_roster_member",
             _ => unreachable!(),
         }
     }
     #[allow(clippy::clone_on_copy)]
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
+            Reducer::AddOperationWalkIn {
+                operation_id,
+                user_id,
+            } => __sats::bsatn::to_vec(&add_operation_walk_in_reducer::AddOperationWalkInArgs {
+                operation_id: operation_id.clone(),
+                user_id: user_id.clone(),
+            }),
+            Reducer::CancelOperation {
+                operation_id,
+                reason,
+            } => __sats::bsatn::to_vec(&cancel_operation_reducer::CancelOperationArgs {
+                operation_id: operation_id.clone(),
+                reason: reason.clone(),
+            }),
             Reducer::ChangeOperationSignupRole {
                 operation_id,
                 joined_at,
@@ -465,6 +534,13 @@ impl __sdk::Reducer for Reducer {
                     role_id: role_id.clone(),
                 },
             ),
+            Reducer::CompleteOperation {
+                operation_id,
+                outcome,
+            } => __sats::bsatn::to_vec(&complete_operation_reducer::CompleteOperationArgs {
+                operation_id: operation_id.clone(),
+                outcome: outcome.clone(),
+            }),
             Reducer::CreateCommand { level, slug, name } => {
                 __sats::bsatn::to_vec(&create_command_reducer::CreateCommandArgs {
                     level: level.clone(),
@@ -540,9 +616,29 @@ impl __sdk::Reducer for Reducer {
                 role_id: role_id.clone(),
                 notes: notes.clone(),
             }),
+            Reducer::StartOperation { operation_id } => {
+                __sats::bsatn::to_vec(&start_operation_reducer::StartOperationArgs {
+                    operation_id: operation_id.clone(),
+                })
+            }
             Reducer::SyncCitizenIdentity => {
                 __sats::bsatn::to_vec(&sync_citizen_identity_reducer::SyncCitizenIdentityArgs {})
             }
+            Reducer::UpdateOperationRosterMember {
+                operation_id,
+                user_id,
+                expected_updated_at,
+                status,
+                notes,
+            } => __sats::bsatn::to_vec(
+                &update_operation_roster_member_reducer::UpdateOperationRosterMemberArgs {
+                    operation_id: operation_id.clone(),
+                    user_id: user_id.clone(),
+                    expected_updated_at: expected_updated_at.clone(),
+                    status: status.clone(),
+                    notes: notes.clone(),
+                },
+            ),
             _ => unreachable!(),
         }
     }
@@ -556,6 +652,8 @@ pub struct DbUpdate {
     current_user: __sdk::TableUpdate<CurrentUser>,
     my_access: __sdk::TableUpdate<MyAccess>,
     operation_draft_versions: __sdk::TableUpdate<OperationDraftVersion>,
+    operation_live_rosters: __sdk::TableUpdate<OperationLiveRoster>,
+    operation_results: __sdk::TableUpdate<VisibleOperationResult>,
     visible_operations: __sdk::TableUpdate<VisibleOperation>,
 }
 
@@ -577,6 +675,12 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "operation_draft_versions" => db_update.operation_draft_versions.append(
                     operation_draft_versions_table::parse_table_update(table_update)?,
                 ),
+                "operation_live_rosters" => db_update.operation_live_rosters.append(
+                    operation_live_rosters_table::parse_table_update(table_update)?,
+                ),
+                "operation_results" => db_update
+                    .operation_results
+                    .append(operation_results_table::parse_table_update(table_update)?),
                 "visible_operations" => db_update
                     .visible_operations
                     .append(visible_operations_table::parse_table_update(table_update)?),
@@ -617,6 +721,14 @@ impl __sdk::DbUpdate for DbUpdate {
             "operation_draft_versions",
             &self.operation_draft_versions,
         );
+        diff.operation_live_rosters = cache.apply_diff_to_table::<OperationLiveRoster>(
+            "operation_live_rosters",
+            &self.operation_live_rosters,
+        );
+        diff.operation_results = cache.apply_diff_to_table::<VisibleOperationResult>(
+            "operation_results",
+            &self.operation_results,
+        );
         diff.visible_operations = cache.apply_diff_to_table::<VisibleOperation>(
             "visible_operations",
             &self.visible_operations,
@@ -639,6 +751,12 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "operation_draft_versions" => db_update
                     .operation_draft_versions
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "operation_live_rosters" => db_update
+                    .operation_live_rosters
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "operation_results" => db_update
+                    .operation_results
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "visible_operations" => db_update
                     .visible_operations
@@ -668,6 +786,12 @@ impl __sdk::DbUpdate for DbUpdate {
                 "operation_draft_versions" => db_update
                     .operation_draft_versions
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "operation_live_rosters" => db_update
+                    .operation_live_rosters
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "operation_results" => db_update
+                    .operation_results
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "visible_operations" => db_update
                     .visible_operations
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
@@ -690,6 +814,8 @@ pub struct AppliedDiff<'r> {
     current_user: __sdk::TableAppliedDiff<'r, CurrentUser>,
     my_access: __sdk::TableAppliedDiff<'r, MyAccess>,
     operation_draft_versions: __sdk::TableAppliedDiff<'r, OperationDraftVersion>,
+    operation_live_rosters: __sdk::TableAppliedDiff<'r, OperationLiveRoster>,
+    operation_results: __sdk::TableAppliedDiff<'r, VisibleOperationResult>,
     visible_operations: __sdk::TableAppliedDiff<'r, VisibleOperation>,
     __unused: std::marker::PhantomData<&'r ()>,
 }
@@ -718,6 +844,16 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         callbacks.invoke_table_row_callbacks::<OperationDraftVersion>(
             "operation_draft_versions",
             &self.operation_draft_versions,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<OperationLiveRoster>(
+            "operation_live_rosters",
+            &self.operation_live_rosters,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<VisibleOperationResult>(
+            "operation_results",
+            &self.operation_results,
             event,
         );
         callbacks.invoke_table_row_callbacks::<VisibleOperation>(
@@ -1389,6 +1525,8 @@ impl __sdk::SpacetimeModule for RemoteModule {
         current_user_table::register_table(client_cache);
         my_access_table::register_table(client_cache);
         operation_draft_versions_table::register_table(client_cache);
+        operation_live_rosters_table::register_table(client_cache);
+        operation_results_table::register_table(client_cache);
         visible_operations_table::register_table(client_cache);
     }
     const ALL_TABLE_NAMES: &'static [&'static str] = &[
@@ -1396,6 +1534,8 @@ impl __sdk::SpacetimeModule for RemoteModule {
         "current_user",
         "my_access",
         "operation_draft_versions",
+        "operation_live_rosters",
+        "operation_results",
         "visible_operations",
     ];
 }
