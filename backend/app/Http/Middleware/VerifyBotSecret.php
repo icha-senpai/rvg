@@ -9,9 +9,12 @@ class VerifyBotSecret
 {
     public function handle(Request $request, Closure $next)
     {
-        $secret = $request->header('X-Bot-Secret');
-        
-        if ($secret !== config('services.discord.bot_secret')) {
+        $configured = config('services.discord.bot_secret');
+        $provided = $request->header('X-Bot-Secret');
+
+        if (! is_string($configured) || $configured === ''
+            || ! is_string($provided)
+            || ! hash_equals($configured, $provided)) {
             return response()->json([
                 'error' => 'Invalid bot secret'
             ], 401);
