@@ -986,7 +986,7 @@ class LedgerTransferFeatureTest extends TestCase
             ->assertRedirect();
 
         $this->actingAs($actor)
-            ->post(route('ledger.transactions.transfer.reverse', $request->id), [
+            ->post(route('organization.ledger.transactions.transfer.reverse', $request->id), [
                 'reversal_notes' => 'Sent in error',
             ])
             ->assertRedirect();
@@ -1030,13 +1030,13 @@ class LedgerTransferFeatureTest extends TestCase
             ->assertRedirect();
 
         $this->actingAs($actor)
-            ->post(route('ledger.transactions.transfer.reverse', $request->id), [
+            ->post(route('organization.ledger.transactions.transfer.reverse', $request->id), [
                 'reversal_notes' => 'Sent in error',
             ])
             ->assertRedirect();
 
         $this->actingAs($actor)
-            ->post(route('ledger.transactions.transfer.reverse', $request->id), [
+            ->post(route('organization.ledger.transactions.transfer.reverse', $request->id), [
                 'reversal_notes' => 'Trying it again',
             ])
             ->assertSessionHasErrors('transfer');
@@ -1073,7 +1073,7 @@ class LedgerTransferFeatureTest extends TestCase
         ])->save();
 
         $this->actingAs($actor)
-            ->post(route('ledger.transactions.transfer.reverse', $request->id), [
+            ->post(route('organization.ledger.transactions.transfer.reverse', $request->id), [
                 'reversal_notes' => 'Too late to reverse',
             ])
             ->assertSessionHasErrors('wipe_cycle_id');
@@ -1082,6 +1082,93 @@ class LedgerTransferFeatureTest extends TestCase
 
         $this->assertSame('completed', $request->status);
         $this->assertNull($request->reversed_at);
+    }
+
+    public function test_sender_cannot_reverse_completed_personal_transfer_approved_by_recipient(): void
+    {
+        config()->set('services.ledger.enabled', true);
+
+        $sender = $this->verifiedUser('SenderHandle', 'sender-discord');
+        $recipient = $this->verifiedUser('ReceiverHandle', 'receiver-discord');
+        $wipe = $this->currentWipe();
+
+        $this->actingAs($sender)->post(route('ledger.transactions.transfer'), [
+            'wipe_cycle_id' => $wipe->id,
+            'destination_type' => 'personal',
+            'destination_user_id' => $recipient->id,
+            'amount' => 500000,
+            'description' => 'Ship payment',
+            'transaction_date' => now()->toDateTimeString(),
+        ])->assertRedirect();
+
+        $request = LedgerTransferRequest::query()->where('transfer_kind', 'funds')->firstOrFail();
+
+        $this->actingAs($recipient)
+            ->post(route('ledger.transactions.transfer.approve', $request->id))
+            ->assertRedirect();
+
+        $this->actingAs($sender)
+            ->post(route('ledger.transactions.transfer.reverse', $request->id), [
+                'reversal_notes' => 'Taking it back',
+            ])
+            ->assertSessionHasErrors('transfer');
+
+        $request->refresh();
+
+        $this->assertSame('completed', $request->status);
+        $this->assertNull($request->reversed_at);
+        $this->assertNull($request->reversal_outgoing_transaction_id);
+        $this->assertNull($request->reversal_incoming_transaction_id);
+        $this->assertDatabaseMissing('ledger_transactions', [
+            'transfer_request_id' => $request->id,
+            'source_type' => 'transfer_reversal',
+        ]);
+    }
+
+    public function test_recipient_can_reverse_completed_personal_transfer(): void
+    {
+        config()->set('services.ledger.enabled', true);
+
+        $sender = $this->verifiedUser('SenderHandle', 'sender-discord');
+        $recipient = $this->verifiedUser('ReceiverHandle', 'receiver-discord');
+        $wipe = $this->currentWipe();
+
+        $this->actingAs($sender)->post(route('ledger.transactions.transfer'), [
+            'wipe_cycle_id' => $wipe->id,
+            'destination_type' => 'personal',
+            'destination_user_id' => $recipient->id,
+            'amount' => 6400,
+            'description' => 'Reimbursement',
+            'transaction_date' => now()->toDateTimeString(),
+        ])->assertRedirect();
+
+        $request = LedgerTransferRequest::query()->where('transfer_kind', 'funds')->firstOrFail();
+
+        $this->actingAs($recipient)
+            ->post(route('ledger.transactions.transfer.approve', $request->id))
+            ->assertRedirect();
+
+        $this->actingAs($recipient)
+            ->post(route('ledger.transactions.transfer.reverse', $request->id), [
+                'reversal_notes' => 'Returning the payment',
+            ])
+            ->assertRedirect();
+
+        $request->refresh();
+
+        $this->assertSame('reversed', $request->status);
+        $this->assertDatabaseHas('ledger_transactions', [
+            'id' => $request->reversal_outgoing_transaction_id,
+            'user_id' => $sender->id,
+            'type' => 'income',
+            'source_type' => 'transfer_reversal',
+        ]);
+        $this->assertDatabaseHas('ledger_transactions', [
+            'id' => $request->reversal_incoming_transaction_id,
+            'user_id' => $recipient->id,
+            'type' => 'expense',
+            'source_type' => 'transfer_reversal',
+        ]);
     }
 
     public function test_completed_external_fund_transfer_can_be_reversed_without_destination_reversal(): void
