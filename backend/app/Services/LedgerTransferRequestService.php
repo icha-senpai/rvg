@@ -99,7 +99,7 @@ class LedgerTransferRequestService
             $completeFundTransfer,
             $completeInventoryTransfer
         ) {
-            $transferRequest = $transferRequest->fresh([
+            $transferRequest = $this->lockTransferRequest($transferRequest, [
                 'wipeCycle',
                 'requestedBy',
                 'sourceUser',
@@ -117,6 +117,15 @@ class LedgerTransferRequestService
         });
     }
 
+    protected function lockTransferRequest(LedgerTransferRequest $transferRequest, array $with): LedgerTransferRequest
+    {
+        return LedgerTransferRequest::query()
+            ->whereKey($transferRequest->getKey())
+            ->lockForUpdate()
+            ->with($with)
+            ->firstOrFail();
+    }
+
     public function rejectTransferRequestForContext(
         User $actor,
         LedgerTransferRequest $transferRequest,
@@ -125,7 +134,7 @@ class LedgerTransferRequestService
         array $data = []
     ): LedgerTransferRequest {
         return DB::transaction(function () use ($actor, $transferRequest, $context, $transferKind, $data) {
-            $transferRequest = $transferRequest->fresh([
+            $transferRequest = $this->lockTransferRequest($transferRequest, [
                 'wipeCycle',
                 'sourceUser',
                 'destinationUser',
@@ -188,7 +197,7 @@ class LedgerTransferRequestService
         array $data = []
     ): array {
         return DB::transaction(function () use ($actor, $transferRequest, $context, $data) {
-            $transferRequest = $transferRequest->fresh([
+            $transferRequest = $this->lockTransferRequest($transferRequest, [
                 'wipeCycle',
                 'requestedBy',
                 'sourceUser',
