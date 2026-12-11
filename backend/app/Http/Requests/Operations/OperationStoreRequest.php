@@ -88,11 +88,7 @@ class OperationStoreRequest extends FormRequest
             $squadron = $this->route('squadron');
             $squadronId = $squadron instanceof Squadron ? (int) $squadron->id : null;
 
-            $this->validateOperationSquadronNames(
-                $validator,
-                $squadronId ? [$squadronId] : [],
-                $squadron instanceof Squadron ? [(string) $squadron->name] : []
-            );
+            $this->validateOperationSquadronNames($validator, $squadronId ? [$squadronId] : []);
         });
     }
 }
