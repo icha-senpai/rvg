@@ -5,7 +5,6 @@ namespace App\Http\Controllers\Api\v1;
 use App\Helpers\ApiResponse;
 use App\Http\Controllers\Controller;
 use App\Models\User;
-use Illuminate\Http\Request;
 
 /**
  * Bot-facing endpoint for looking up the application's identity data for a
@@ -14,17 +13,11 @@ use Illuminate\Http\Request;
 class DiscordIdentityController extends Controller
 {
     /**
-     * Return the stored Discord/RSI identity payload for a Discord id when the
-     * shared bot token is valid.
+     * Return the stored Discord/RSI identity payload for a Discord id. The
+     * route is guarded by the VerifyBotSecret middleware.
      */
-    public function show(Request $request, string $discordId)
+    public function show(string $discordId)
     {
-        // This endpoint is consumed by trusted bot automation, so it uses the
-        // shared bot token rather than a browser-authenticated session.
-        if ($request->header('X-BOT-TOKEN') !== config('services.discord.bot_token')) {
-            return ApiResponse::error('Forbidden', null, 403);
-        }
-
         $user = User::where('discord_id', $discordId)->first();
 
         if (! $user) {

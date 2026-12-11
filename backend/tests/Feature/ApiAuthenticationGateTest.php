@@ -15,12 +15,14 @@ class ApiAuthenticationGateTest extends TestCase
 
     public function test_every_protected_api_v1_route_requires_sanctum_auth_and_rsi_verification(): void
     {
-        $public = ['api/v1/ping', 'api/v1/discord/identity/{discordId}'];
+        $public = ['api/v1/ping'];
+        $botSecret = ['api/v1/discord/identity/{discordId}'];
 
         $routes = collect(Route::getRoutes()->getRoutes())
             ->filter(fn ($route) => str_starts_with($route->uri(), 'api/v1/'))
             ->reject(fn ($route) => str_starts_with($route->uri(), 'api/v1/bot/'))
-            ->reject(fn ($route) => in_array($route->uri(), $public, true));
+            ->reject(fn ($route) => in_array($route->uri(), $public, true))
+            ->reject(fn ($route) => in_array($route->uri(), $botSecret, true));
 
         $this->assertNotEmpty($routes);
 
@@ -29,6 +31,18 @@ class ApiAuthenticationGateTest extends TestCase
 
             $this->assertContains('auth:sanctum', $middleware, $route->uri());
             $this->assertContains('rsi.verified', $middleware, $route->uri());
+        }
+    }
+
+    public function test_bot_facing_api_v1_routes_require_bot_secret(): void
+    {
+        $routes = collect(Route::getRoutes()->getRoutes())
+            ->filter(fn ($route) => $route->uri() === 'api/v1/discord/identity/{discordId}');
+
+        $this->assertCount(1, $routes);
+
+        foreach ($routes as $route) {
+            $this->assertContains('verify.bot.secret', $route->gatherMiddleware(), $route->uri());
         }
     }
 
