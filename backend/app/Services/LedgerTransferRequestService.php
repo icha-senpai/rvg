@@ -483,7 +483,7 @@ class LedgerTransferRequestService
 
     protected function canReverseTransferRequestForContext(User $viewer, LedgerTransferRequest $request, array $context): bool
     {
-        if (! $this->transferRequestTouchesContext($request, $context)) {
+        if (! $this->transferRequestContextMatches($request, $context, $this->transferReversalPartyPrefix($request))) {
             return false;
         }
 
@@ -494,6 +494,11 @@ class LedgerTransferRequestService
             'organization' => $this->contexts->canManageOrganizationLedger($viewer),
             default => false,
         };
+    }
+
+    protected function transferReversalPartyPrefix(LedgerTransferRequest $request): string
+    {
+        return $request->destination_is_external ? 'source' : 'destination';
     }
 
     protected function assertPendingTransferRequestForContext(
@@ -528,6 +533,12 @@ class LedgerTransferRequestService
         if (! $this->transferRequestTouchesContext($transferRequest, $context)) {
             throw ValidationException::withMessages([
                 'transfer' => 'That transfer does not belong to this ledger.',
+            ]);
+        }
+
+        if (! $this->transferRequestContextMatches($transferRequest, $context, $this->transferReversalPartyPrefix($transferRequest))) {
+            throw ValidationException::withMessages([
+                'transfer' => 'Only the receiving ledger can reverse a completed transfer.',
             ]);
         }
 
