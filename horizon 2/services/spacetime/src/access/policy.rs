@@ -19,7 +19,8 @@ use crate::squadrons::{
 use crate::users::{citizen_identity__view, horizon_user__view};
 
 pub(super) const LIEUTENANT_MANAGE: &str = "squadron.lieutenant.manage";
-const OPERATION_CREATE: &str = "operation.create";
+pub(crate) const OPERATION_CREATE: &str = "operation.create";
+pub(crate) const OPERATION_VIEW: &str = "operation.view";
 const OPERATION_MEMBERS_MANAGE: &str = "operation.members.manage";
 const SQUADRON_MEMBERS_MANAGE: &str = "squadron.members.manage";
 pub(super) const EARLIEST: Timestamp = Timestamp::UNIX_EPOCH;
@@ -30,7 +31,7 @@ const PERMISSIONS: [(&str, &str); 7] = [
         "Manage role grants and command assignments",
     ),
     (
-        "operation.view",
+        OPERATION_VIEW,
         "Read operations within the authorized audience",
     ),
     (
@@ -214,7 +215,7 @@ fn seed_catalog(ctx: &ReducerContext) -> Result<(), String> {
         for (slug, _) in PERMISSIONS {
             let include = match builtin.scope {
                 AuthorityScope::Organization => true,
-                AuthorityScope::Member => matches!(slug, "operation.view" | "squadron.view"),
+                AuthorityScope::Member => matches!(slug, OPERATION_VIEW | "squadron.view"),
                 AuthorityScope::Squadron => matches!(
                     slug,
                     OPERATION_CREATE
@@ -501,10 +502,10 @@ pub(super) fn can_appoint_lieutenant(db: &LocalReadOnly, user_id: u64, squadron_
 
 #[view(accessor = my_access, public)]
 fn my_access(ctx: &ViewContext) -> Option<MyAccess> {
-    let user_id = user_for_sender(&ctx.db, ctx.sender())?;
-    Some(resolve_access(
-        &ctx.db,
-        user_id,
-        is_verified(&ctx.db, user_id),
-    ))
+    access_for_sender(&ctx.db, ctx.sender())
+}
+
+pub(crate) fn access_for_sender(db: &LocalReadOnly, sender: Identity) -> Option<MyAccess> {
+    let user_id = user_for_sender(db, sender)?;
+    Some(resolve_access(db, user_id, is_verified(db, user_id)))
 }

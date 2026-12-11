@@ -34,11 +34,17 @@ import {
 } from "spacetimedb";
 
 // Import all reducer arg schemas
+import ChangeOperationSignupRoleReducer from "./change_operation_signup_role_reducer";
 import CreateCommandReducer from "./create_command_reducer";
+import CreateOperationDraftReducer from "./create_operation_draft_reducer";
+import EditOperationDraftReducer from "./edit_operation_draft_reducer";
+import LeaveOperationReducer from "./leave_operation_reducer";
+import PublishOperationReducer from "./publish_operation_reducer";
 import SetAccessRoleReducer from "./set_access_role_reducer";
 import SetCommandAssigneeReducer from "./set_command_assignee_reducer";
 import SetCommandParentReducer from "./set_command_parent_reducer";
 import SetSquadronLieutenantReducer from "./set_squadron_lieutenant_reducer";
+import SignupForOperationReducer from "./signup_for_operation_reducer";
 import SyncCitizenIdentityReducer from "./sync_citizen_identity_reducer";
 
 // Import all procedure arg schemas
@@ -47,6 +53,8 @@ import SyncCitizenIdentityReducer from "./sync_citizen_identity_reducer";
 import AccessCommandDirectoryRow from "./access_command_directory_table";
 import CurrentUserRow from "./current_user_table";
 import MyAccessRow from "./my_access_table";
+import OperationDraftVersionsRow from "./operation_draft_versions_table";
+import VisibleOperationsRow from "./visible_operations_table";
 
 /** Type-only namespace exports for generated type groups. */
 
@@ -73,15 +81,35 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyAccessRow),
+  operationDraftVersions: __table({
+    name: 'operation_draft_versions',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, OperationDraftVersionsRow),
+  visibleOperations: __table({
+    name: 'visible_operations',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleOperationsRow),
 });
 
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
 const reducersSchema = __reducers(
+  __reducerSchema("change_operation_signup_role", ChangeOperationSignupRoleReducer),
   __reducerSchema("create_command", CreateCommandReducer),
+  __reducerSchema("create_operation_draft", CreateOperationDraftReducer),
+  __reducerSchema("edit_operation_draft", EditOperationDraftReducer),
+  __reducerSchema("leave_operation", LeaveOperationReducer),
+  __reducerSchema("publish_operation", PublishOperationReducer),
   __reducerSchema("set_access_role", SetAccessRoleReducer),
   __reducerSchema("set_command_assignee", SetCommandAssigneeReducer),
   __reducerSchema("set_command_parent", SetCommandParentReducer),
   __reducerSchema("set_squadron_lieutenant", SetSquadronLieutenantReducer),
+  __reducerSchema("signup_for_operation", SignupForOperationReducer),
   __reducerSchema("sync_citizen_identity", SyncCitizenIdentityReducer),
 );
 
@@ -97,6 +125,10 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "current_user": Omit<typeof tablesSchema.schemaType.tables["currentUser"], "accessorName"> & { readonly accessorName: "current_user" };
     /** @deprecated Use `myAccess` instead. This alias will be removed in the next major version. */
     readonly "my_access": Omit<typeof tablesSchema.schemaType.tables["myAccess"], "accessorName"> & { readonly accessorName: "my_access" };
+    /** @deprecated Use `operationDraftVersions` instead. This alias will be removed in the next major version. */
+    readonly "operation_draft_versions": Omit<typeof tablesSchema.schemaType.tables["operationDraftVersions"], "accessorName"> & { readonly accessorName: "operation_draft_versions" };
+    /** @deprecated Use `visibleOperations` instead. This alias will be removed in the next major version. */
+    readonly "visible_operations": Omit<typeof tablesSchema.schemaType.tables["visibleOperations"], "accessorName"> & { readonly accessorName: "visible_operations" };
   };
 };
 
@@ -118,6 +150,8 @@ const tableAccessorAliases = {
   "access_command_directory": "accessCommandDirectory",
   "current_user": "currentUser",
   "my_access": "myAccess",
+  "operation_draft_versions": "operationDraftVersions",
+  "visible_operations": "visibleOperations",
 } as const;
 
 function __withTableAccessorAliases<T extends object>(target: T, freeze = false): T {
@@ -146,6 +180,10 @@ export type Tables = __TablesBase & {
   readonly "current_user": __TablesBase["currentUser"];
   /** @deprecated Use `myAccess` instead. This alias will be removed in the next major version. */
   readonly "my_access": __TablesBase["myAccess"];
+  /** @deprecated Use `operationDraftVersions` instead. This alias will be removed in the next major version. */
+  readonly "operation_draft_versions": __TablesBase["operationDraftVersions"];
+  /** @deprecated Use `visibleOperations` instead. This alias will be removed in the next major version. */
+  readonly "visible_operations": __TablesBase["visibleOperations"];
 };
 
 /** The tables available in this remote SpacetimeDB module. Each table reference doubles as a query builder. */

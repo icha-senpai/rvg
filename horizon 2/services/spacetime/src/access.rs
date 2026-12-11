@@ -1,6 +1,10 @@
 mod commands;
 mod policy;
 
+pub(crate) use policy::{
+    AccessScope, MyAccess, OPERATION_CREATE, OPERATION_VIEW, access_for_sender,
+};
+
 use spacetimedb::{Timestamp, table};
 
 pub mod builtins {

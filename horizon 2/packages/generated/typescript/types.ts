@@ -376,6 +376,28 @@ export const DiscordVoiceChannelProvision = __t.object("DiscordVoiceChannelProvi
 });
 export type DiscordVoiceChannelProvision = __Infer<typeof DiscordVoiceChannelProvision>;
 
+export const DraftRoleEdit = __t.object("DraftRoleEdit", {
+  id: __t.option(__t.u64()),
+  get role() {
+    return OperationDraftRole;
+  },
+});
+export type DraftRoleEdit = __Infer<typeof DraftRoleEdit>;
+
+// The tagged union or sum type for the algebraic type `DraftTextEdit`.
+export const DraftTextEdit = __t.enum("DraftTextEdit", {
+  Set: __t.string(),
+  Clear: __t.unit(),
+});
+export type DraftTextEdit = __Infer<typeof DraftTextEdit>;
+
+// The tagged union or sum type for the algebraic type `DraftTimeEdit`.
+export const DraftTimeEdit = __t.enum("DraftTimeEdit", {
+  Set: __t.timestamp(),
+  Clear: __t.unit(),
+});
+export type DraftTimeEdit = __Infer<typeof DraftTimeEdit>;
+
 export const GrandAdmiralCommand = __t.object("GrandAdmiralCommand", {
   id: __t.u64(),
   slug: __t.string(),
@@ -1034,6 +1056,102 @@ export const OperationBalanceObservation = __t.object("OperationBalanceObservati
 });
 export type OperationBalanceObservation = __Infer<typeof OperationBalanceObservation>;
 
+export const OperationDraftInput = __t.object("OperationDraftInput", {
+  ownerSquadronId: __t.option(__t.u64()),
+  get visibility() {
+    return OperationVisibility;
+  },
+  audienceSquadronIds: __t.array(__t.u64()),
+  get kind() {
+    return OperationKind;
+  },
+  title: __t.string(),
+  description: __t.option(__t.string()),
+  extendedDescription: __t.option(__t.string()),
+  branch: __t.option(__t.string()),
+  gameplayType: __t.option(__t.string()),
+  startLocation: __t.option(__t.string()),
+  operationLocation: __t.option(__t.string()),
+  difficulty: __t.option(__t.string()),
+  strictness: __t.option(__t.string()),
+  startsAt: __t.timestamp(),
+  endsAt: __t.option(__t.timestamp()),
+  rsvpDeadline: __t.option(__t.timestamp()),
+  get roles() {
+    return __t.array(OperationDraftRole);
+  },
+});
+export type OperationDraftInput = __Infer<typeof OperationDraftInput>;
+
+export const OperationDraftPatch = __t.object("OperationDraftPatch", {
+  title: __t.option(__t.string()),
+  get description() {
+    return __t.option(DraftTextEdit);
+  },
+  get extendedDescription() {
+    return __t.option(DraftTextEdit);
+  },
+  get branch() {
+    return __t.option(DraftTextEdit);
+  },
+  get gameplayType() {
+    return __t.option(DraftTextEdit);
+  },
+  get startLocation() {
+    return __t.option(DraftTextEdit);
+  },
+  get operationLocation() {
+    return __t.option(DraftTextEdit);
+  },
+  get difficulty() {
+    return __t.option(DraftTextEdit);
+  },
+  get strictness() {
+    return __t.option(DraftTextEdit);
+  },
+  get kind() {
+    return __t.option(OperationKind);
+  },
+  startsAt: __t.option(__t.timestamp()),
+  get endsAt() {
+    return __t.option(DraftTimeEdit);
+  },
+  get rsvpDeadline() {
+    return __t.option(DraftTimeEdit);
+  },
+  get visibility() {
+    return __t.option(OperationVisibility);
+  },
+  audienceSquadronIds: __t.option(__t.array(__t.u64())),
+  get roles() {
+    return __t.option(__t.array(DraftRoleEdit));
+  },
+});
+export type OperationDraftPatch = __Infer<typeof OperationDraftPatch>;
+
+export const OperationDraftRequest = __t.object("OperationDraftRequest", {
+  requestKey: __t.u128(),
+  requestId: __t.u64(),
+  operationId: __t.u64(),
+});
+export type OperationDraftRequest = __Infer<typeof OperationDraftRequest>;
+
+export const OperationDraftRole = __t.object("OperationDraftRole", {
+  name: __t.string(),
+  displayName: __t.option(__t.string()),
+  capacity: __t.option(__t.u32()),
+  minRequired: __t.u32(),
+  isRequired: __t.bool(),
+  description: __t.option(__t.string()),
+});
+export type OperationDraftRole = __Infer<typeof OperationDraftRole>;
+
+export const OperationDraftVersion = __t.object("OperationDraftVersion", {
+  operationId: __t.u64(),
+  updatedAt: __t.timestamp(),
+});
+export type OperationDraftVersion = __Infer<typeof OperationDraftVersion>;
+
 // The tagged union or sum type for the algebraic type `OperationKind`.
 export const OperationKind = __t.enum("OperationKind", {
   Operation: __t.unit(),
@@ -1326,6 +1444,14 @@ export const OperationVoiceChannel = __t.object("OperationVoiceChannel", {
   updatedAt: __t.timestamp(),
 });
 export type OperationVoiceChannel = __Infer<typeof OperationVoiceChannel>;
+
+export const OwnOperationSignup = __t.object("OwnOperationSignup", {
+  roleId: __t.option(__t.u64()),
+  notes: __t.option(__t.string()),
+  joinedAt: __t.timestamp(),
+  signedOffAt: __t.option(__t.timestamp()),
+});
+export type OwnOperationSignup = __Infer<typeof OwnOperationSignup>;
 
 // The tagged union or sum type for the algebraic type `PromotionBranch`.
 export const PromotionBranch = __t.enum("PromotionBranch", {
@@ -1845,4 +1971,56 @@ export const UexVehicleRentalPrice = __t.object("UexVehicleRentalPrice", {
   },
 });
 export type UexVehicleRentalPrice = __Infer<typeof UexVehicleRentalPrice>;
+
+export const VisibleOperation = __t.object("VisibleOperation", {
+  id: __t.u64(),
+  draftRequestId: __t.option(__t.u64()),
+  creatorUserId: __t.u64(),
+  ownerSquadronId: __t.option(__t.u64()),
+  get visibility() {
+    return OperationVisibility;
+  },
+  get status() {
+    return OperationStatus;
+  },
+  get kind() {
+    return OperationKind;
+  },
+  title: __t.string(),
+  description: __t.option(__t.string()),
+  extendedDescription: __t.option(__t.string()),
+  branch: __t.option(__t.string()),
+  gameplayType: __t.option(__t.string()),
+  startLocation: __t.option(__t.string()),
+  operationLocation: __t.option(__t.string()),
+  difficulty: __t.option(__t.string()),
+  strictness: __t.option(__t.string()),
+  startsAt: __t.timestamp(),
+  endsAt: __t.option(__t.timestamp()),
+  rsvpDeadline: __t.option(__t.timestamp()),
+  canManage: __t.bool(),
+  inSignupAudience: __t.bool(),
+  audienceSquadronIds: __t.option(__t.array(__t.u64())),
+  get roles() {
+    return __t.array(VisibleOperationRole);
+  },
+  activeSignupCount: __t.u64(),
+  get mySignup() {
+    return __t.option(OwnOperationSignup);
+  },
+});
+export type VisibleOperation = __Infer<typeof VisibleOperation>;
+
+export const VisibleOperationRole = __t.object("VisibleOperationRole", {
+  id: __t.u64(),
+  name: __t.string(),
+  displayName: __t.option(__t.string()),
+  description: __t.option(__t.string()),
+  capacity: __t.option(__t.u32()),
+  minRequired: __t.u32(),
+  isRequired: __t.bool(),
+  sortOrder: __t.u32(),
+  filled: __t.u64(),
+});
+export type VisibleOperationRole = __Infer<typeof VisibleOperationRole>;
 
