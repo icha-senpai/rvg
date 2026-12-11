@@ -76,7 +76,7 @@ trait ValidatesOperationSquadronNames
         return collect(explode(',', $value))
             ->map(fn (string $name) => trim($name))
             ->filter()
-            ->unique()
+            ->uniqueStrict()
             ->values();
     }
 }
