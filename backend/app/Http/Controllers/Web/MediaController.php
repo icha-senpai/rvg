@@ -108,7 +108,7 @@ class MediaController extends Controller
     public function upload(Request $request)
     {
         $data = $request->validate([
-            'file'       => ['required', 'file', 'max:51200'],
+            'file'       => ['required', 'file', 'mimes:jpg,jpeg,png,webp,gif', 'extensions:jpg,jpeg,jpe,jfif,png,webp,gif', 'max:51200'],
             'collection' => ['required', 'string', 'in:' . implode(',', Media::COLLECTIONS)],
             'alt_text'   => ['nullable', 'string', 'max:255'],
             'squadron_id' => ['nullable', 'integer', 'exists:squadrons,id'],
