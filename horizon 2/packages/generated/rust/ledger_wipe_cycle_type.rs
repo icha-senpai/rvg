@@ -63,6 +63,7 @@ impl __sdk::__query_builder::HasCols for LedgerWipeCycle {
 ///
 /// Provides typed access to indexed columns for query building.
 pub struct LedgerWipeCycleIxCols {
+    pub created_at: __sdk::__query_builder::IxCol<LedgerWipeCycle, __sdk::Timestamp>,
     pub id: __sdk::__query_builder::IxCol<LedgerWipeCycle, u64>,
 }
 
@@ -70,6 +71,7 @@ impl __sdk::__query_builder::HasIxCols for LedgerWipeCycle {
     type IxCols = LedgerWipeCycleIxCols;
     fn ix_cols(table_name: &'static str) -> Self::IxCols {
         LedgerWipeCycleIxCols {
+            created_at: __sdk::__query_builder::IxCol::new(table_name, "created_at"),
             id: __sdk::__query_builder::IxCol::new(table_name, "id"),
         }
     }

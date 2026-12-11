@@ -9,7 +9,7 @@ use super::reads::OperationActor;
 use super::runtime::{
     OperationRuntimeSource, OperationRuntimeStatus, operation_runtime_member__view,
 };
-use super::settlement::{OperationSettlementState, operation_settlement__view};
+use super::settlement::{OperationSettlementState, latest_settlement};
 use super::workflow::{NOT_ACCESSIBLE, optional};
 use super::{
     OperationParticipant, OperationStatus, operation, operation__view, operation_participant__view,
@@ -135,14 +135,17 @@ fn save_operation_after_action_review(
     Ok(())
 }
 
-fn latest_report(db: &LocalReadOnly, operation_id: u64) -> Option<OperationAfterActionReport> {
+pub(super) fn latest_report(
+    db: &LocalReadOnly,
+    operation_id: u64,
+) -> Option<OperationAfterActionReport> {
     db.operation_after_action_report()
         .by_operation_revision()
         .filter(operation_id)
         .max_by_key(|row| row.id)
 }
 
-fn report_verdicts(
+pub(super) fn report_verdicts(
     db: &LocalReadOnly,
     report_id: Option<u64>,
 ) -> BTreeMap<u64, OperationAttendanceOutcome> {
@@ -154,22 +157,27 @@ fn report_verdicts(
 }
 
 fn attendance_locked(db: &LocalReadOnly, operation_id: u64) -> bool {
-    db.operation_settlement()
-        .by_operation_revision()
-        .filter(operation_id)
-        .max_by_key(|row| row.id)
+    latest_settlement(db, operation_id)
         .is_some_and(|row| matches!(row.state, OperationSettlementState::Finalized(_)))
 }
 
 fn has_participation_evidence(db: &LocalReadOnly, operation_id: u64, user_id: u64) -> bool {
-    let key = OperationParticipant::key(operation_id, user_id);
-    db.operation_participant().signup_key().find(key).is_some()
-        || db
-            .operation_runtime_member()
-            .by_operation_user()
-            .filter((operation_id, user_id))
-            .next()
-            .is_some()
+    has_signup(db, operation_id, user_id) || has_runtime_entry(db, operation_id, user_id)
+}
+
+pub(super) fn has_signup(db: &LocalReadOnly, operation_id: u64, user_id: u64) -> bool {
+    db.operation_participant()
+        .signup_key()
+        .find(OperationParticipant::key(operation_id, user_id))
+        .is_some()
+}
+
+fn has_runtime_entry(db: &LocalReadOnly, operation_id: u64, user_id: u64) -> bool {
+    db.operation_runtime_member()
+        .by_operation_user()
+        .filter((operation_id, user_id))
+        .next()
+        .is_some()
 }
 
 #[derive(SpacetimeType)]
@@ -284,6 +292,31 @@ pub struct OwnReviewedOperationAttendance {
     pub outcome: Option<OperationAttendanceOutcome>,
 }
 
+// Callers check completion and audience access before reading the verdict.
+pub(super) fn own_attendance(
+    db: &LocalReadOnly,
+    operation_id: u64,
+    user_id: u64,
+    signed_up: bool,
+) -> Option<OwnReviewedOperationAttendance> {
+    let report_id = latest_report(db, operation_id).map(|report| report.id);
+    let outcome = report_id
+        .and_then(|id| {
+            db.operation_report_attendance()
+                .by_report_user()
+                .filter((id, user_id))
+                .next()
+        })
+        .map(|att| att.outcome);
+    (outcome.is_some() || signed_up || has_runtime_entry(db, operation_id, user_id)).then_some(
+        OwnReviewedOperationAttendance {
+            operation_id,
+            report_id,
+            outcome,
+        },
+    )
+}
+
 #[view(accessor = my_operation_attendance, public)]
 fn my_operation_attendance(ctx: &ViewContext) -> Vec<OwnReviewedOperationAttendance> {
     let db = &ctx.db;
@@ -295,22 +328,6 @@ fn my_operation_attendance(ctx: &ViewContext) -> Vec<OwnReviewedOperationAttenda
         .starts_at()
         .filter(Timestamp::UNIX_EPOCH..)
         .filter(|row| row.status == OperationStatus::Completed && actor.in_audience(db, row))
-        .filter_map(|row| {
-            let report_id = latest_report(db, row.id).map(|report| report.id);
-            let outcome = report_id
-                .and_then(|id| {
-                    db.operation_report_attendance()
-                        .by_report_user()
-                        .filter((id, user_id))
-                        .next()
-                })
-                .map(|att| att.outcome);
-            let own_evidence = outcome.is_some() || has_participation_evidence(db, row.id, user_id);
-            own_evidence.then_some(OwnReviewedOperationAttendance {
-                operation_id: row.id,
-                report_id,
-                outcome,
-            })
-        })
+        .filter_map(|row| own_attendance(db, row.id, user_id, has_signup(db, row.id, user_id)))
         .collect()
 }

@@ -7,6 +7,7 @@ import { type Infer as __Infer } from "spacetimedb";
 
 // Import all reducer arg schemas
 import AddOperationWalkInReducer from "../add_operation_walk_in_reducer";
+import AssignOperationVoiceChannelReducer from "../assign_operation_voice_channel_reducer";
 import CancelOperationReducer from "../cancel_operation_reducer";
 import ChangeOperationSignupRoleReducer from "../change_operation_signup_role_reducer";
 import CompleteOperationReducer from "../complete_operation_reducer";
@@ -16,6 +17,8 @@ import EditOperationDraftReducer from "../edit_operation_draft_reducer";
 import LeaveOperationReducer from "../leave_operation_reducer";
 import PublishOperationReducer from "../publish_operation_reducer";
 import SaveOperationAfterActionReviewReducer from "../save_operation_after_action_review_reducer";
+import SaveOperationSettlementDraftReducer from "../save_operation_settlement_draft_reducer";
+import SaveOperationVoiceLayoutReducer from "../save_operation_voice_layout_reducer";
 import SetAccessRoleReducer from "../set_access_role_reducer";
 import SetCommandAssigneeReducer from "../set_command_assignee_reducer";
 import SetCommandParentReducer from "../set_command_parent_reducer";
@@ -26,6 +29,7 @@ import SyncCitizenIdentityReducer from "../sync_citizen_identity_reducer";
 import UpdateOperationRosterMemberReducer from "../update_operation_roster_member_reducer";
 
 export type AddOperationWalkInParams = __Infer<typeof AddOperationWalkInReducer>;
+export type AssignOperationVoiceChannelParams = __Infer<typeof AssignOperationVoiceChannelReducer>;
 export type CancelOperationParams = __Infer<typeof CancelOperationReducer>;
 export type ChangeOperationSignupRoleParams = __Infer<typeof ChangeOperationSignupRoleReducer>;
 export type CompleteOperationParams = __Infer<typeof CompleteOperationReducer>;
@@ -35,6 +39,8 @@ export type EditOperationDraftParams = __Infer<typeof EditOperationDraftReducer>
 export type LeaveOperationParams = __Infer<typeof LeaveOperationReducer>;
 export type PublishOperationParams = __Infer<typeof PublishOperationReducer>;
 export type SaveOperationAfterActionReviewParams = __Infer<typeof SaveOperationAfterActionReviewReducer>;
+export type SaveOperationSettlementDraftParams = __Infer<typeof SaveOperationSettlementDraftReducer>;
+export type SaveOperationVoiceLayoutParams = __Infer<typeof SaveOperationVoiceLayoutReducer>;
 export type SetAccessRoleParams = __Infer<typeof SetAccessRoleReducer>;
 export type SetCommandAssigneeParams = __Infer<typeof SetCommandAssigneeReducer>;
 export type SetCommandParentParams = __Infer<typeof SetCommandParentReducer>;

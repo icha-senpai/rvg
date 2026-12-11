@@ -1,7 +1,8 @@
 use std::collections::BTreeMap;
 
 use spacetimedb::{
-    CtxDbRead, ReducerContext, SpacetimeType, Table, Timestamp, ViewContext, reducer, table, view,
+    CtxDbRead, LocalReadOnly, ReducerContext, SpacetimeType, Table, Timestamp, ViewContext,
+    reducer, table, view,
 };
 
 use super::reads::OperationActor;
@@ -164,11 +165,39 @@ fn operation_results(ctx: &ViewContext) -> Vec<VisibleOperationResult> {
     let Some(actor) = OperationActor::resolve(db, ctx.sender()) else {
         return Vec::new();
     };
+    visible_terminal_operations(db, &actor)
+        .map(|(row, can_manage, lifecycle)| {
+            let result = match row.status {
+                OperationStatus::Completed => OperationResult::Completed(row.completion_outcome),
+                _ => OperationResult::Canceled(row.cancellation_reason.filter(|_| can_manage)),
+            };
+            VisibleOperationResult {
+                operation_id: row.id,
+                title: row.title,
+                owner_squadron_id: row.owner_squadron_id,
+                scheduled_start: row.starts_at,
+                started_at: lifecycle
+                    .as_ref()
+                    .and_then(|record| record.start.as_ref())
+                    .map(|start| start.at),
+                resolved_at: lifecycle
+                    .and_then(|record| record.resolution)
+                    .map(|item| item.at),
+                result,
+            }
+        })
+        .collect()
+}
+
+pub(super) fn visible_terminal_operations<'a>(
+    db: &'a LocalReadOnly,
+    actor: &'a OperationActor,
+) -> impl Iterator<Item = (Operation, bool, Option<OperationLifecycle>)> + 'a {
     let mut scopes = BTreeMap::new();
     db.operation()
         .starts_at()
         .filter(Timestamp::UNIX_EPOCH..)
-        .filter_map(|row| {
+        .filter_map(move |row| {
             if !matches!(
                 row.status,
                 OperationStatus::Completed | OperationStatus::Canceled
@@ -179,36 +208,29 @@ fn operation_results(ctx: &ViewContext) -> Vec<VisibleOperationResult> {
                 .entry(row.owner_squadron_id)
                 .or_insert_with(|| actor.can_manage(db, row.owner_squadron_id));
             let lifecycle = db.operation_lifecycle().operation_id().find(row.id);
-            let resolution = lifecycle
-                .as_ref()
-                .and_then(|record| record.resolution.as_ref());
-            // A canceled row with no recorded prior state might never have been published.
-            let was_published = row.status == OperationStatus::Completed
-                || resolution.is_some_and(|r| {
+            (can_manage
+                || reached_published(row.status, lifecycle.as_ref()) && actor.in_audience(db, &row))
+            .then_some((row, can_manage, lifecycle))
+        })
+}
+
+pub(super) fn reached_published(
+    status: OperationStatus,
+    lifecycle: Option<&OperationLifecycle>,
+) -> bool {
+    match status {
+        OperationStatus::Draft => false,
+        OperationStatus::Canceled => {
+            // A cancellation with no recorded prior state might never have been published.
+            lifecycle
+                .and_then(|row| row.resolution.as_ref())
+                .is_some_and(|r| {
                     matches!(
                         r.from,
                         OperationStatus::Published | OperationStatus::InProgress
                     )
-                });
-            if !(can_manage || was_published && actor.in_audience(db, &row)) {
-                return None;
-            }
-            let result = match row.status {
-                OperationStatus::Completed => OperationResult::Completed(row.completion_outcome),
-                _ => OperationResult::Canceled(row.cancellation_reason.filter(|_| can_manage)),
-            };
-            Some(VisibleOperationResult {
-                operation_id: row.id,
-                title: row.title,
-                owner_squadron_id: row.owner_squadron_id,
-                scheduled_start: row.starts_at,
-                started_at: lifecycle
-                    .as_ref()
-                    .and_then(|record| record.start.as_ref())
-                    .map(|start| start.at),
-                resolved_at: resolution.map(|item| item.at),
-                result,
-            })
-        })
-        .collect()
+                })
+        }
+        _ => true,
+    }
 }

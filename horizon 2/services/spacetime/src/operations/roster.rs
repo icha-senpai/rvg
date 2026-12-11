@@ -55,13 +55,7 @@ fn add_operation_walk_in(
             Err("user is already on the live roster".into())
         };
     }
-    if ctx
-        .db
-        .operation_participant()
-        .signup_key()
-        .find(id)
-        .is_some_and(|row| row.signed_off_at.is_none())
-    {
+    if has_active_signup(ctx, id) {
         return Err("user is already on the live roster".into());
     }
     roster.insert(OperationRuntimeMember::new(
@@ -101,13 +95,7 @@ fn update_operation_roster_member(
         });
     } else {
         // Older in-progress operations have no materialized signup roster.
-        if !ctx
-            .db
-            .operation_participant()
-            .signup_key()
-            .find(id)
-            .is_some_and(|row| row.signed_off_at.is_none())
-        {
+        if !has_active_signup(ctx, id) {
             return Err("user is not on this live roster".into());
         }
         if expected_updated_at.is_some() {
@@ -129,7 +117,15 @@ fn update_operation_roster_member(
     Ok(())
 }
 
-fn require_live_roster(ctx: &ReducerContext, operation_id: u64) -> Result<(), String> {
+pub(super) fn has_active_signup(ctx: &ReducerContext, signup_key: u128) -> bool {
+    ctx.db
+        .operation_participant()
+        .signup_key()
+        .find(signup_key)
+        .is_some_and(|row| row.signed_off_at.is_none())
+}
+
+pub(super) fn require_live_roster(ctx: &ReducerContext, operation_id: u64) -> Result<(), String> {
     let db = ctx.db_read_only();
     let actor = OperationActor::resolve(db, ctx.sender()).ok_or(NOT_ACCESSIBLE)?;
     let operation = ctx

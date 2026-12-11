@@ -48,6 +48,7 @@ pub struct OperationRuntimeMember {
     pub user_id: u64,
     pub source: OperationRuntimeSource,
     pub status: OperationRuntimeStatus,
+    // Desired internal layout channel, not an observed Discord voice location.
     pub voice_channel_id: Option<u64>,
     pub last_confirmed_present_at: Option<Timestamp>,
     pub notes: Option<String>,
