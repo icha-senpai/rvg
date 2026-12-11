@@ -175,11 +175,62 @@ class OperationSquadronNameAuthorizationTest extends TestCase
             ->assertSessionHasNoErrors();
     }
 
+    public function test_fragments_of_primary_squadron_name_do_not_exempt_other_squadrons(): void
+    {
+        $primary = $this->squadron('Alpha, Bravo');
+        $bravo = $this->squadron('Bravo');
+        $mallory = $this->squadronLieutenant($primary);
+
+        $this->actingAs($mallory)
+            ->post(route('operations.store', $primary), $this->operationPayload([
+                'squadron_name' => $bravo->name,
+            ]))
+            ->assertSessionHasErrors('squadron_name');
+
+        $this->assertSame(0, Operation::query()->count());
+    }
+
+    public function test_numerically_equal_squadron_names_are_each_authorized(): void
+    {
+        $alpha = $this->squadron('Alpha');
+        $ten = $this->squadron('10');
+        $this->squadron('1e1');
+        $mallory = $this->squadronLieutenant($alpha);
+        $this->addMembership($mallory, $ten, SquadronMember::ROLE_LEADER);
+
+        $this->actingAs($mallory)
+            ->post(route('operations.store', $alpha), $this->operationPayload([
+                'squadron_name' => '10, 1e1',
+            ]))
+            ->assertSessionHasErrors('squadron_name');
+
+        $this->assertSame(0, Operation::query()->count());
+    }
+
+    public function test_settlement_payload_only_offers_squadrons_the_viewer_commands(): void
+    {
+        $alpha = $this->squadron('Alpha');
+        $bravo = $this->squadron('Bravo');
+        $mallory = $this->squadronLieutenant($alpha);
+        $operation = $this->operation($mallory, $alpha, [
+            'status' => 'completed',
+            'completion_outcome' => 'success',
+            'squadron_name' => "{$alpha->name}, {$bravo->name}",
+        ]);
+
+        $recipients = app(\App\Application\Operations\OperationSettlementViewService::class)
+            ->payload($operation, $mallory, true, [], false)['eligible_recipients'];
+
+        $squadronIds = collect($recipients)->where('recipient_type', 'squadron')->pluck('recipient_squadron_id')->all();
+
+        $this->assertSame([$alpha->id], $squadronIds);
+    }
+
     private function squadron(string $name): Squadron
     {
         return Squadron::query()->create([
             'name' => $name,
-            'slug' => str($name)->slug('-')->value(),
+            'slug' => str($name)->slug('-')->value() . '-' . strtolower((string) str()->random(4)),
             'status' => 'active',
         ]);
     }
