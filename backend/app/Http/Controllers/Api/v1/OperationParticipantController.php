@@ -116,6 +116,10 @@ class OperationParticipantController extends Controller
      */
     public function updateStats(Request $request, Operation $operation, OperationParticipant $participant)
     {
+        if ((int) $participant->operation_id !== (int) $operation->id) {
+            abort(404);
+        }
+
         $this->authorize('adjustStats', $operation);
 
         $participant = $this->participants->updateStats(
