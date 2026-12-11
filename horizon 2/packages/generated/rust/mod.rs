@@ -103,8 +103,12 @@ pub mod member_profile_type;
 pub mod member_region_type;
 pub mod my_access_table;
 pub mod my_access_type;
+pub mod my_operation_attendance_table;
 pub mod operation_after_action_report_type;
+pub mod operation_after_action_review_type;
+pub mod operation_after_action_reviews_table;
 pub mod operation_attendance_outcome_type;
+pub mod operation_attendance_verdict_type;
 pub mod operation_audience_squadron_type;
 pub mod operation_balance_observation_type;
 pub mod operation_draft_input_type;
@@ -125,6 +129,9 @@ pub mod operation_presence_sync_type;
 pub mod operation_report_attendance_type;
 pub mod operation_result_type;
 pub mod operation_results_table;
+pub mod operation_review_candidate_type;
+pub mod operation_review_runtime_type;
+pub mod operation_review_signup_type;
 pub mod operation_role_type;
 pub mod operation_runtime_member_type;
 pub mod operation_runtime_source_type;
@@ -148,12 +155,14 @@ pub mod operation_type;
 pub mod operation_visibility_type;
 pub mod operation_voice_channel_type;
 pub mod own_operation_signup_type;
+pub mod own_reviewed_operation_attendance_type;
 pub mod promotion_branch_type;
 pub mod promotion_cancellation_type;
 pub mod promotion_offer_state_type;
 pub mod promotion_offer_type;
 pub mod promotion_pending_offer_type;
 pub mod publish_operation_reducer;
+pub mod save_operation_after_action_review_reducer;
 pub mod scoped_permission_type;
 pub mod set_access_role_reducer;
 pub mod set_command_assignee_reducer;
@@ -297,8 +306,12 @@ pub use member_profile_type::MemberProfile;
 pub use member_region_type::MemberRegion;
 pub use my_access_table::*;
 pub use my_access_type::MyAccess;
+pub use my_operation_attendance_table::*;
 pub use operation_after_action_report_type::OperationAfterActionReport;
+pub use operation_after_action_review_type::OperationAfterActionReview;
+pub use operation_after_action_reviews_table::*;
 pub use operation_attendance_outcome_type::OperationAttendanceOutcome;
+pub use operation_attendance_verdict_type::OperationAttendanceVerdict;
 pub use operation_audience_squadron_type::OperationAudienceSquadron;
 pub use operation_balance_observation_type::OperationBalanceObservation;
 pub use operation_draft_input_type::OperationDraftInput;
@@ -319,6 +332,9 @@ pub use operation_presence_sync_type::OperationPresenceSync;
 pub use operation_report_attendance_type::OperationReportAttendance;
 pub use operation_result_type::OperationResult;
 pub use operation_results_table::*;
+pub use operation_review_candidate_type::OperationReviewCandidate;
+pub use operation_review_runtime_type::OperationReviewRuntime;
+pub use operation_review_signup_type::OperationReviewSignup;
 pub use operation_role_type::OperationRole;
 pub use operation_runtime_member_type::OperationRuntimeMember;
 pub use operation_runtime_source_type::OperationRuntimeSource;
@@ -342,12 +358,14 @@ pub use operation_type::Operation;
 pub use operation_visibility_type::OperationVisibility;
 pub use operation_voice_channel_type::OperationVoiceChannel;
 pub use own_operation_signup_type::OwnOperationSignup;
+pub use own_reviewed_operation_attendance_type::OwnReviewedOperationAttendance;
 pub use promotion_branch_type::PromotionBranch;
 pub use promotion_cancellation_type::PromotionCancellation;
 pub use promotion_offer_state_type::PromotionOfferState;
 pub use promotion_offer_type::PromotionOffer;
 pub use promotion_pending_offer_type::PromotionPendingOffer;
 pub use publish_operation_reducer::publish_operation;
+pub use save_operation_after_action_review_reducer::save_operation_after_action_review;
 pub use scoped_permission_type::ScopedPermission;
 pub use set_access_role_reducer::set_access_role;
 pub use set_command_assignee_reducer::set_command_assignee;
@@ -441,6 +459,12 @@ pub enum Reducer {
     PublishOperation {
         operation_id: u64,
     },
+    SaveOperationAfterActionReview {
+        operation_id: u64,
+        expected_report_id: Option<u64>,
+        body: Option<String>,
+        verdicts: Vec<OperationAttendanceVerdict>,
+    },
     SetAccessRole {
         user_id: u64,
         role_slug: String,
@@ -493,6 +517,7 @@ impl __sdk::Reducer for Reducer {
             Reducer::EditOperationDraft { .. } => "edit_operation_draft",
             Reducer::LeaveOperation { .. } => "leave_operation",
             Reducer::PublishOperation { .. } => "publish_operation",
+            Reducer::SaveOperationAfterActionReview { .. } => "save_operation_after_action_review",
             Reducer::SetAccessRole { .. } => "set_access_role",
             Reducer::SetCommandAssignee { .. } => "set_command_assignee",
             Reducer::SetCommandParent { .. } => "set_command_parent",
@@ -575,6 +600,19 @@ impl __sdk::Reducer for Reducer {
                     operation_id: operation_id.clone(),
                 })
             }
+            Reducer::SaveOperationAfterActionReview {
+                operation_id,
+                expected_report_id,
+                body,
+                verdicts,
+            } => __sats::bsatn::to_vec(
+                &save_operation_after_action_review_reducer::SaveOperationAfterActionReviewArgs {
+                    operation_id: operation_id.clone(),
+                    expected_report_id: expected_report_id.clone(),
+                    body: body.clone(),
+                    verdicts: verdicts.clone(),
+                },
+            ),
             Reducer::SetAccessRole {
                 user_id,
                 role_slug,
@@ -651,6 +689,8 @@ pub struct DbUpdate {
     access_command_directory: __sdk::TableUpdate<CommandDirectoryEntry>,
     current_user: __sdk::TableUpdate<CurrentUser>,
     my_access: __sdk::TableUpdate<MyAccess>,
+    my_operation_attendance: __sdk::TableUpdate<OwnReviewedOperationAttendance>,
+    operation_after_action_reviews: __sdk::TableUpdate<OperationAfterActionReview>,
     operation_draft_versions: __sdk::TableUpdate<OperationDraftVersion>,
     operation_live_rosters: __sdk::TableUpdate<OperationLiveRoster>,
     operation_results: __sdk::TableUpdate<VisibleOperationResult>,
@@ -672,6 +712,14 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "my_access" => db_update
                     .my_access
                     .append(my_access_table::parse_table_update(table_update)?),
+                "my_operation_attendance" => db_update.my_operation_attendance.append(
+                    my_operation_attendance_table::parse_table_update(table_update)?,
+                ),
+                "operation_after_action_reviews" => {
+                    db_update.operation_after_action_reviews.append(
+                        operation_after_action_reviews_table::parse_table_update(table_update)?,
+                    )
+                }
                 "operation_draft_versions" => db_update.operation_draft_versions.append(
                     operation_draft_versions_table::parse_table_update(table_update)?,
                 ),
@@ -717,6 +765,15 @@ impl __sdk::DbUpdate for DbUpdate {
         diff.current_user =
             cache.apply_diff_to_table::<CurrentUser>("current_user", &self.current_user);
         diff.my_access = cache.apply_diff_to_table::<MyAccess>("my_access", &self.my_access);
+        diff.my_operation_attendance = cache.apply_diff_to_table::<OwnReviewedOperationAttendance>(
+            "my_operation_attendance",
+            &self.my_operation_attendance,
+        );
+        diff.operation_after_action_reviews = cache
+            .apply_diff_to_table::<OperationAfterActionReview>(
+                "operation_after_action_reviews",
+                &self.operation_after_action_reviews,
+            );
         diff.operation_draft_versions = cache.apply_diff_to_table::<OperationDraftVersion>(
             "operation_draft_versions",
             &self.operation_draft_versions,
@@ -748,6 +805,12 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "my_access" => db_update
                     .my_access
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "my_operation_attendance" => db_update
+                    .my_operation_attendance
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "operation_after_action_reviews" => db_update
+                    .operation_after_action_reviews
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "operation_draft_versions" => db_update
                     .operation_draft_versions
@@ -783,6 +846,12 @@ impl __sdk::DbUpdate for DbUpdate {
                 "my_access" => db_update
                     .my_access
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "my_operation_attendance" => db_update
+                    .my_operation_attendance
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "operation_after_action_reviews" => db_update
+                    .operation_after_action_reviews
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "operation_draft_versions" => db_update
                     .operation_draft_versions
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
@@ -813,6 +882,8 @@ pub struct AppliedDiff<'r> {
     access_command_directory: __sdk::TableAppliedDiff<'r, CommandDirectoryEntry>,
     current_user: __sdk::TableAppliedDiff<'r, CurrentUser>,
     my_access: __sdk::TableAppliedDiff<'r, MyAccess>,
+    my_operation_attendance: __sdk::TableAppliedDiff<'r, OwnReviewedOperationAttendance>,
+    operation_after_action_reviews: __sdk::TableAppliedDiff<'r, OperationAfterActionReview>,
     operation_draft_versions: __sdk::TableAppliedDiff<'r, OperationDraftVersion>,
     operation_live_rosters: __sdk::TableAppliedDiff<'r, OperationLiveRoster>,
     operation_results: __sdk::TableAppliedDiff<'r, VisibleOperationResult>,
@@ -841,6 +912,16 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
             event,
         );
         callbacks.invoke_table_row_callbacks::<MyAccess>("my_access", &self.my_access, event);
+        callbacks.invoke_table_row_callbacks::<OwnReviewedOperationAttendance>(
+            "my_operation_attendance",
+            &self.my_operation_attendance,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<OperationAfterActionReview>(
+            "operation_after_action_reviews",
+            &self.operation_after_action_reviews,
+            event,
+        );
         callbacks.invoke_table_row_callbacks::<OperationDraftVersion>(
             "operation_draft_versions",
             &self.operation_draft_versions,
@@ -1524,6 +1605,8 @@ impl __sdk::SpacetimeModule for RemoteModule {
         access_command_directory_table::register_table(client_cache);
         current_user_table::register_table(client_cache);
         my_access_table::register_table(client_cache);
+        my_operation_attendance_table::register_table(client_cache);
+        operation_after_action_reviews_table::register_table(client_cache);
         operation_draft_versions_table::register_table(client_cache);
         operation_live_rosters_table::register_table(client_cache);
         operation_results_table::register_table(client_cache);
@@ -1533,6 +1616,8 @@ impl __sdk::SpacetimeModule for RemoteModule {
         "access_command_directory",
         "current_user",
         "my_access",
+        "my_operation_attendance",
+        "operation_after_action_reviews",
         "operation_draft_versions",
         "operation_live_rosters",
         "operation_results",

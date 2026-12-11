@@ -361,8 +361,29 @@ by the lifecycle transitions.
   it does not fill the last-confirmed-presence field. Neither signup
   nor a roster status decides reviewed attendance.
 
-Voice layouts, Discord observation ingestion, and after-action review
-remain separate workflows.
+Voice layouts and Discord observation ingestion remain separate workflows.
+
+## Horizon 2 After-Action Review
+
+- `save_operation_after_action_review` records a complete snapshot of the
+  report text and explicitly selected verdicts for a completed operation.
+  It requires scoped participant-management authority and the current
+  report ID (none for the first review). An identical replay is a no-op;
+  a stale change cannot replace a newer revision.
+- Each verdict names one existing Horizon user with signup, runtime, or
+  current historical review evidence for that operation. Duplicate
+  entries are rejected rather than resolved by precedence. Omitted
+  verdicts are unreviewed. Signup, sign-off, runtime status, and last
+  observed presence are evidence, not assigned outcomes.
+- The manager-only `operation_after_action_reviews` view returns the
+  latest report and evidence, even before the first review. Members who
+  can still see the operation get only their own latest verdict through
+  `my_operation_attendance`. Report text, manager notes, and other
+  members' verdicts are not exposed through that personal view.
+- Corrections append a revision. If the latest settlement is finalized,
+  verdict changes are blocked, but text-only revisions are allowed and
+  do not update the report pinned by the settlement. No settlement
+  writes, attendance counters, or auto-generated verdicts are added.
 
 ## Later: Operation Statistics
 

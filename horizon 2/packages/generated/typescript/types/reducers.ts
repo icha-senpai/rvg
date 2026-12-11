@@ -15,6 +15,7 @@ import CreateOperationDraftReducer from "../create_operation_draft_reducer";
 import EditOperationDraftReducer from "../edit_operation_draft_reducer";
 import LeaveOperationReducer from "../leave_operation_reducer";
 import PublishOperationReducer from "../publish_operation_reducer";
+import SaveOperationAfterActionReviewReducer from "../save_operation_after_action_review_reducer";
 import SetAccessRoleReducer from "../set_access_role_reducer";
 import SetCommandAssigneeReducer from "../set_command_assignee_reducer";
 import SetCommandParentReducer from "../set_command_parent_reducer";
@@ -33,6 +34,7 @@ export type CreateOperationDraftParams = __Infer<typeof CreateOperationDraftRedu
 export type EditOperationDraftParams = __Infer<typeof EditOperationDraftReducer>;
 export type LeaveOperationParams = __Infer<typeof LeaveOperationReducer>;
 export type PublishOperationParams = __Infer<typeof PublishOperationReducer>;
+export type SaveOperationAfterActionReviewParams = __Infer<typeof SaveOperationAfterActionReviewReducer>;
 export type SetAccessRoleParams = __Infer<typeof SetAccessRoleReducer>;
 export type SetCommandAssigneeParams = __Infer<typeof SetCommandAssigneeReducer>;
 export type SetCommandParentParams = __Infer<typeof SetCommandParentReducer>;

@@ -1056,6 +1056,19 @@ export const OperationAfterActionReport = __t.object("OperationAfterActionReport
 });
 export type OperationAfterActionReport = __Infer<typeof OperationAfterActionReport>;
 
+export const OperationAfterActionReview = __t.object("OperationAfterActionReview", {
+  operationId: __t.u64(),
+  reportId: __t.option(__t.u64()),
+  body: __t.option(__t.string()),
+  recordedByUserId: __t.option(__t.u64()),
+  recordedAt: __t.option(__t.timestamp()),
+  attendanceLocked: __t.bool(),
+  get candidates() {
+    return __t.array(OperationReviewCandidate);
+  },
+});
+export type OperationAfterActionReview = __Infer<typeof OperationAfterActionReview>;
+
 // The tagged union or sum type for the algebraic type `OperationAttendanceOutcome`.
 export const OperationAttendanceOutcome = __t.enum("OperationAttendanceOutcome", {
   Attended: __t.unit(),
@@ -1064,6 +1077,14 @@ export const OperationAttendanceOutcome = __t.enum("OperationAttendanceOutcome",
   Excused: __t.unit(),
 });
 export type OperationAttendanceOutcome = __Infer<typeof OperationAttendanceOutcome>;
+
+export const OperationAttendanceVerdict = __t.object("OperationAttendanceVerdict", {
+  userId: __t.u64(),
+  get outcome() {
+    return OperationAttendanceOutcome;
+  },
+});
+export type OperationAttendanceVerdict = __Infer<typeof OperationAttendanceVerdict>;
 
 export const OperationAudienceSquadron = __t.object("OperationAudienceSquadron", {
   operationId: __t.u64(),
@@ -1271,6 +1292,37 @@ export const OperationResult = __t.enum("OperationResult", {
   Canceled: __t.option(__t.string()),
 });
 export type OperationResult = __Infer<typeof OperationResult>;
+
+export const OperationReviewCandidate = __t.object("OperationReviewCandidate", {
+  userId: __t.u64(),
+  get signup() {
+    return __t.option(OperationReviewSignup);
+  },
+  get runtime() {
+    return __t.option(OperationReviewRuntime);
+  },
+  get outcome() {
+    return __t.option(OperationAttendanceOutcome);
+  },
+});
+export type OperationReviewCandidate = __Infer<typeof OperationReviewCandidate>;
+
+export const OperationReviewRuntime = __t.object("OperationReviewRuntime", {
+  get source() {
+    return OperationRuntimeSource;
+  },
+  get status() {
+    return OperationRuntimeStatus;
+  },
+  lastConfirmedPresentAt: __t.option(__t.timestamp()),
+  notes: __t.option(__t.string()),
+});
+export type OperationReviewRuntime = __Infer<typeof OperationReviewRuntime>;
+
+export const OperationReviewSignup = __t.object("OperationReviewSignup", {
+  signedOffAt: __t.option(__t.timestamp()),
+});
+export type OperationReviewSignup = __Infer<typeof OperationReviewSignup>;
 
 export const OperationRole = __t.object("OperationRole", {
   id: __t.u64(),
@@ -1513,6 +1565,15 @@ export const OwnOperationSignup = __t.object("OwnOperationSignup", {
   signedOffAt: __t.option(__t.timestamp()),
 });
 export type OwnOperationSignup = __Infer<typeof OwnOperationSignup>;
+
+export const OwnReviewedOperationAttendance = __t.object("OwnReviewedOperationAttendance", {
+  operationId: __t.u64(),
+  reportId: __t.option(__t.u64()),
+  get outcome() {
+    return __t.option(OperationAttendanceOutcome);
+  },
+});
+export type OwnReviewedOperationAttendance = __Infer<typeof OwnReviewedOperationAttendance>;
 
 // The tagged union or sum type for the algebraic type `PromotionBranch`.
 export const PromotionBranch = __t.enum("PromotionBranch", {
