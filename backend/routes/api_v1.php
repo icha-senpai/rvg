@@ -130,9 +130,11 @@ Route::middleware(['auth:sanctum', 'rsi.verified'])->group(function () {
     Route::post('/operations/{operation}/leave', [OperationParticipantController::class, 'leave'])
         ->name('api.operations.leave');
 
-    Route::put('/operations/{operation}/participants/{participant}/slot', [OperationParticipantController::class, 'updateSlot'])
-        ->name('api.operations.updateSlot');
-    Route::put('/operations/{operation}/participants/{participant}/stats', [OperationParticipantController::class, 'updateStats']);
+    Route::scopeBindings()->group(function () {
+        Route::put('/operations/{operation}/participants/{participant}/slot', [OperationParticipantController::class, 'updateSlot'])
+            ->name('api.operations.updateSlot');
+        Route::put('/operations/{operation}/participants/{participant}/stats', [OperationParticipantController::class, 'updateStats']);
+    });
 
     // Media
     Route::get('/media', [MediaApiController::class, 'index']);
