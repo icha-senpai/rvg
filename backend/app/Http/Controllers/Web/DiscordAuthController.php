@@ -44,7 +44,7 @@ class DiscordAuthController extends Controller
     public function callback(Request $request)
     {
         try {
-            $discordUser = $this->discord->getUser(stateless: true);
+            $discordUser = $this->discord->getUser();
             $inGuild = $this->guilds->checkMembership($discordUser->getId());
 
             if ($inGuild === null) {
