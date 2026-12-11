@@ -15,6 +15,8 @@ use Illuminate\Validation\ValidationException;
 
 class LedgerTransferRequestService
 {
+    protected const TRANSACTION_ATTEMPTS = 3;
+
     public function __construct(
         protected LedgerTransferContextService $contexts,
         protected LedgerReferenceService $references,
@@ -99,7 +101,7 @@ class LedgerTransferRequestService
             $completeFundTransfer,
             $completeInventoryTransfer
         ) {
-            $transferRequest = $transferRequest->fresh([
+            $transferRequest = $this->lockTransferRequest($transferRequest, [
                 'wipeCycle',
                 'requestedBy',
                 'sourceUser',
@@ -114,7 +116,16 @@ class LedgerTransferRequestService
             return $transferKind === 'funds'
                 ? $completeFundTransfer($actor, $transferRequest)
                 : $completeInventoryTransfer($actor, $transferRequest);
-        });
+        }, self::TRANSACTION_ATTEMPTS);
+    }
+
+    protected function lockTransferRequest(LedgerTransferRequest $transferRequest, array $with): LedgerTransferRequest
+    {
+        return LedgerTransferRequest::query()
+            ->whereKey($transferRequest->getKey())
+            ->lockForUpdate()
+            ->with($with)
+            ->firstOrFail();
     }
 
     public function rejectTransferRequestForContext(
@@ -125,7 +136,7 @@ class LedgerTransferRequestService
         array $data = []
     ): LedgerTransferRequest {
         return DB::transaction(function () use ($actor, $transferRequest, $context, $transferKind, $data) {
-            $transferRequest = $transferRequest->fresh([
+            $transferRequest = $this->lockTransferRequest($transferRequest, [
                 'wipeCycle',
                 'sourceUser',
                 'destinationUser',
@@ -178,7 +189,7 @@ class LedgerTransferRequestService
             );
 
             return $transferRequest->fresh();
-        });
+        }, self::TRANSACTION_ATTEMPTS);
     }
 
     public function reverseCompletedFundTransferForContext(
@@ -188,7 +199,7 @@ class LedgerTransferRequestService
         array $data = []
     ): array {
         return DB::transaction(function () use ($actor, $transferRequest, $context, $data) {
-            $transferRequest = $transferRequest->fresh([
+            $transferRequest = $this->lockTransferRequest($transferRequest, [
                 'wipeCycle',
                 'requestedBy',
                 'sourceUser',
@@ -294,7 +305,7 @@ class LedgerTransferRequestService
                 'source_reversal' => $sourceReversal,
                 'destination_reversal' => $destinationReversal,
             ];
-        });
+        }, self::TRANSACTION_ATTEMPTS);
     }
 
     protected function recentTransfersForContext(
