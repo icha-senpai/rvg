@@ -191,6 +191,10 @@ class RichTextSanitizer
                     $allowedAttrs[] = 'rowspan';
                 }
 
+                if ($tag === 'ol') {
+                    $allowedAttrs[] = 'start';
+                }
+
                 foreach (iterator_to_array($node->attributes ?? []) as $attr) {
                     if (! in_array(strtolower($attr->name), $allowedAttrs, true)) {
                         $node->removeAttribute($attr->name);
@@ -215,6 +219,11 @@ class RichTextSanitizer
                     } else {
                         $node->setAttribute('style', $style);
                     }
+                }
+
+                if ($tag === 'ol' && $node->hasAttribute('start')
+                    && preg_match('/^\d{1,5}$/', trim($node->getAttribute('start'))) !== 1) {
+                    $node->removeAttribute('start');
                 }
 
                 if (in_array($tag, ['th', 'td'], true)) {
