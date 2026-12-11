@@ -19,6 +19,9 @@ class MeResource extends JsonResource
         $canViewRestrictedOperationStats = $isDirectorLike
             || ($viewer && $access->atLeast($viewer, 'admiral'));
 
+        $canViewPrivateFields = $viewer
+            && ((int) $viewer->id === (int) $this->id || $isDirectorLike);
+
         $promotionPayload = null;
 
         if ($viewer) {
@@ -46,7 +49,7 @@ class MeResource extends JsonResource
         return [
             'id'                  => $this->id,
             'name'                => $this->name,
-            'email'               => $this->email,
+            'email'               => $this->when($canViewPrivateFields, fn () => $this->email),
 
             // Rank info
             'rank'                => $this->rank,
@@ -54,7 +57,7 @@ class MeResource extends JsonResource
             'rank_name'           => $this->rank_name,
 
             // Discord
-            'discord_id'          => $this->discord_id,
+            'discord_id'          => $this->when($canViewPrivateFields, fn () => $this->discord_id),
             'discord_name'        => $this->discord_name,
             'discord_avatar'      => $this->discord_avatar,
 
@@ -77,11 +80,11 @@ class MeResource extends JsonResource
             'callsign'             => $this->callsign,
             'typical_op_commitment' => $this->typical_op_commitment,
             'preferred_roles'     => $this->preferred_roles,
-            'notification_settings' => $this->notification_settings,
+            'notification_settings' => $this->when($canViewPrivateFields, fn () => $this->notification_settings),
             'availability_status' => $this->availability_status,
-            'loa_note'            => $this->loa_note,
-            'site_theme'          => $this->site_theme,
-            'personal_tags'       => $this->personal_tags,
+            'loa_note'            => $this->when($canViewPrivateFields, fn () => $this->loa_note),
+            'site_theme'          => $this->when($canViewPrivateFields, fn () => $this->site_theme),
+            'personal_tags'       => $this->when($canViewPrivateFields, fn () => $this->personal_tags),
 
             'operations_completed_count' => $canViewRestrictedOperationStats ? $this->operations_completed_count : null,
             'operations_no_show_count' => $canViewRestrictedOperationStats ? $this->operations_no_show_count : null,

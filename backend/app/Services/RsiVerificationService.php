@@ -185,20 +185,52 @@ class RsiVerificationService
     }
 
     /**
-     * Extract the first matching organization code from the RSI profile HTML.
+     * Extract the main organization SID from the structured main-organization
+     * section of the RSI profile. User-authored content such as the bio is
+     * never inspected, so free text cannot fake membership.
      */
     protected function extractOrganizationCode(string $html): ?string
     {
-        if (preg_match('/href="\/orgs\/([A-Z0-9]+)"/i', $html, $orgMatch)) {
-            return strtoupper($orgMatch[1]);
+        if (trim($html) === '') {
+            return null;
         }
 
-        if (preg_match('/href="\/en\/orgs\/([A-Z0-9]+)"/i', $html, $orgMatch)) {
-            return strtoupper($orgMatch[1]);
+        $document = new \DOMDocument();
+        $previous = libxml_use_internal_errors(true);
+
+        try {
+            $document->loadHTML($html, LIBXML_NONET | LIBXML_NOERROR | LIBXML_NOWARNING);
+        } finally {
+            libxml_clear_errors();
+            libxml_use_internal_errors($previous);
         }
 
-        if (preg_match('/\/en\/orgs\/([A-Z0-9]{2,20})/i', $html, $orgMatch)) {
-            return strtoupper($orgMatch[1]);
+        $xpath = new \DOMXPath($document);
+        $hasClass = fn (string $class) => "contains(concat(' ', normalize-space(@class), ' '), ' {$class} ')";
+
+        $mainOrg = $xpath->query(
+            "//div[{$hasClass('main-org')}][not(ancestor::*[{$hasClass('bio')}])]"
+        )?->item(0);
+
+        if (! $mainOrg) {
+            return null;
+        }
+
+        foreach ($xpath->query(".//*[{$hasClass('entry')}]", $mainOrg) ?: [] as $entry) {
+            $label = $xpath->query(".//*[{$hasClass('label')}]", $entry)?->item(0);
+            $value = $xpath->query(".//*[{$hasClass('value')}]", $entry)?->item(0);
+
+            if ($label && $value && str_contains(strtolower($label->textContent), 'spectrum identification')) {
+                $sid = strtoupper(trim($value->textContent));
+
+                return preg_match('/^[A-Z0-9_-]{1,20}$/', $sid) ? $sid : null;
+            }
+        }
+
+        foreach ($xpath->query('.//a[@href]', $mainOrg) ?: [] as $link) {
+            if (preg_match('#^(?:https://robertsspaceindustries\.com)?(?:/en)?/orgs/([A-Z0-9_-]{1,20})/?$#i', $link->getAttribute('href'), $match)) {
+                return strtoupper($match[1]);
+            }
         }
 
         return null;
