@@ -1,13 +1,10 @@
 const express = require('express');
+const { isAuthorizedBotRequest } = require('../utils/botAuth');
 const router = express.Router();
 const squadronDiscordService = require('./squadronDiscordService');
 
-function isAuthorized(req) {
-  return req.headers['x-bot-secret'] === process.env.DISCORD_BOT_SECRET;
-}
-
 router.post('/squadrons/channel/create', async (req, res) => {
-  if (!isAuthorized(req)) {
+  if (!isAuthorizedBotRequest(req)) {
     return res.status(403).json({ message: 'Forbidden' });
   }
 
@@ -36,7 +33,7 @@ router.post('/squadrons/channel/create', async (req, res) => {
 });
 
 router.post('/squadrons/channel/delete', async (req, res) => {
-  if (!isAuthorized(req)) {
+  if (!isAuthorizedBotRequest(req)) {
     return res.status(403).json({ message: 'Forbidden' });
   }
 
@@ -64,7 +61,7 @@ router.post('/squadrons/channel/delete', async (req, res) => {
 });
 
 router.post('/squadrons/lieutenant/promote', async (req, res) => {
-  if (!isAuthorized(req)) {
+  if (!isAuthorizedBotRequest(req)) {
     return res.status(403).json({ message: 'Forbidden' });
   }
 
@@ -93,7 +90,7 @@ router.post('/squadrons/lieutenant/promote', async (req, res) => {
 });
 
 router.post('/squadrons/lieutenant/demote', async (req, res) => {
-  if (!isAuthorized(req)) {
+  if (!isAuthorizedBotRequest(req)) {
     return res.status(403).json({ message: 'Forbidden' });
   }
 
@@ -121,7 +118,7 @@ router.post('/squadrons/lieutenant/demote', async (req, res) => {
 });
 
 async function handleSquadronChannelSync(req, res) {
-  if (!isAuthorized(req)) {
+  if (!isAuthorizedBotRequest(req)) {
     return res.status(403).json({ message: 'Forbidden' });
   }
 
@@ -153,7 +150,7 @@ router.post('/squadrons/sync', handleSquadronChannelSync);
 router.post('/squadrons/channel/sync', handleSquadronChannelSync);
 
 router.post('/squadrons/shared-role/sync-members', async (req, res) => {
-  if (!isAuthorized(req)) {
+  if (!isAuthorizedBotRequest(req)) {
     return res.status(403).json({ message: 'Forbidden' });
   }
 
@@ -185,7 +182,7 @@ router.post('/squadrons/shared-role/sync-members', async (req, res) => {
 });
 
 router.post('/squadrons/shared-role/repair', async (req, res) => {
-  if (!isAuthorized(req)) {
+  if (!isAuthorizedBotRequest(req)) {
     return res.status(403).json({ message: 'Forbidden' });
   }
 

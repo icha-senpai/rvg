@@ -1,4 +1,5 @@
 const express = require('express');
+const { isAuthorizedBotRequest } = require('../utils/botAuth');
 const router = express.Router();
 const operationRuntimeService = require('./operationRuntimeService');
 
@@ -9,12 +10,9 @@ const log = (...args) => {
   }
 };
 
-function isAuthorized(req) {
-  return req.headers['x-bot-secret'] === process.env.DISCORD_BOT_SECRET;
-}
 
 router.post('/operations/runtime/sync-lobby', async (req, res) => {
-  if (!isAuthorized(req)) {
+  if (!isAuthorizedBotRequest(req)) {
     return res.status(403).json({ message: 'Forbidden' });
   }
 
@@ -50,7 +48,7 @@ router.post('/operations/runtime/sync-lobby', async (req, res) => {
 });
 
 router.post('/operations/runtime/sync-channels', async (req, res) => {
-  if (!isAuthorized(req)) {
+  if (!isAuthorizedBotRequest(req)) {
     return res.status(403).json({ message: 'Forbidden' });
   }
 
