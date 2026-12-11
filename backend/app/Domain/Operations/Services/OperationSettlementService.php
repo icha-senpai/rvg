@@ -2,6 +2,7 @@
 
 namespace App\Domain\Operations\Services;
 
+use App\Domain\AccessControl\AccessService;
 use App\Models\LedgerInventoryItem;
 use App\Models\LedgerTransferRequest;
 use App\Models\LedgerTransaction;
@@ -24,9 +25,9 @@ class OperationSettlementService
     {
         $this->assertEditable($operation);
 
-        return DB::transaction(function () use ($operation, $data) {
+        return DB::transaction(function () use ($actor, $operation, $data) {
             $settlement = $this->firstOrNewSettlement($operation);
-            $payload = $this->normalizeSettlementPayload($operation, $data, false);
+            $payload = $this->normalizeSettlementPayload($operation, $data, false, $actor);
 
             $settlement->forceFill([
                 'money_rows' => $payload['money_rows'],
@@ -66,7 +67,7 @@ class OperationSettlementService
                     'money_rows' => $settlement->money_rows ?? [],
                     'loot_rows' => $settlement->loot_rows ?? [],
                 ];
-            $payload = $this->normalizeSettlementPayload($operation, $payloadSource, true);
+            $payload = $this->normalizeSettlementPayload($operation, $payloadSource, true, $actor);
 
             $settlement->forceFill([
                 'money_rows' => $payload['money_rows'],
@@ -233,10 +234,10 @@ class OperationSettlementService
             ->all();
     }
 
-    protected function normalizeSettlementPayload(Operation $operation, array $data, bool $strict): array
+    protected function normalizeSettlementPayload(Operation $operation, array $data, bool $strict, User $actor): array
     {
         $eligibleMemberIds = $this->normalizeUserIds($operation->after_action_attendance_user_ids ?? []);
-        $eligibleSquadronIds = $this->settlementEligibleSquadronIds($operation);
+        $eligibleSquadronIds = $this->settlementEligibleSquadronIds($operation, $actor);
         $itemNames = $this->uexItemNames();
         $commodityNames = $this->uexCommodityNames();
 
@@ -757,7 +758,11 @@ class OperationSettlementService
         return $wholeValue;
     }
 
-    protected function settlementEligibleSquadronIds(Operation $operation): array
+    /**
+     * The operation's own squadron plus any listed squadron the actor commands.
+     * Without an actor (draft seeding, which never writes the ledger) every listed squadron is returned.
+     */
+    protected function settlementEligibleSquadronIds(Operation $operation, ?User $actor = null): array
     {
         $names = collect(explode(',', (string) ($operation->squadron_name ?? '')))
             ->map(fn (string $name) => trim($name))
@@ -771,9 +776,13 @@ class OperationSettlementService
         }
 
         if ($names->isNotEmpty()) {
+            $access = app(AccessService::class);
+
             $ids = $ids->merge(
                 Squadron::query()
                     ->whereIn('name', $names->all())
+                    ->get()
+                    ->filter(fn (Squadron $squadron) => ! $actor || $access->canAssignOperationSquadron($actor, $squadron))
                     ->pluck('id')
                     ->map(fn ($id) => (int) $id)
             );

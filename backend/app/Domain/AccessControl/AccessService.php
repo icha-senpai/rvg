@@ -288,6 +288,11 @@ class AccessService
         return $this->operations()->canManageAfterActionReport($user, $operation);
     }
 
+    public function canAssignOperationSquadron(User $user, Squadron $squadron): bool
+    {
+        return $this->operations()->canAssignOperationSquadron($user, $squadron);
+    }
+
     /**
      * High-level "can manage this operation" umbrella.
      * Used for admin UIs / dangerous actions.
