@@ -47,7 +47,6 @@ return Application::configure(basePath: dirname(__DIR__))
         */
         $middleware->alias([
             'rank'               => \App\Http\Middleware\RankMiddleware::class,
-            'auth:sanctum'       => \Laravel\Sanctum\Http\Middleware\EnsureFrontendRequestsAreStateful::class,
             'rsi.verified'       => \App\Http\Middleware\EnsureRsiVerified::class,
             'verify.bot.secret'  => \App\Http\Middleware\VerifyBotSecret::class,
             'Authority'          => \App\Domain\AccessControl\Facades\Authority::class,
