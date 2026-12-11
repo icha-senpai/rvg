@@ -33,7 +33,8 @@ Route::get('/ping', function () {
     ]);
 });
 
- Route::get('/discord/identity/{discordId}', [DiscordIdentityController::class, 'show']);
+Route::get('/discord/identity/{discordId}', [DiscordIdentityController::class, 'show'])
+    ->middleware('verify.bot.secret');
 
 /*
 |--------------------------------------------------------------------------
