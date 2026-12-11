@@ -22,8 +22,8 @@ class RsiHandleController extends Controller
      */
     public function index()
     {
-        // Officer-only access is enforced by route middleware before the request
-        // reaches this transport controller.
+        $this->authorize('user.manage');
+
         return ApiResponse::success(
             null,
             [
