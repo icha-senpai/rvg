@@ -30,7 +30,7 @@ class OperationCalendarController extends Controller
         if ($request->user()) {
             $this->authorize('view', $operation);
         } else {
-            if ($operation->visibility !== 'open') {
+            if ($operation->visibility !== 'open' || $operation->isIdeaDraft()) {
                 abort(403);
             }
         }

@@ -47,7 +47,7 @@ class OperationController extends Controller
         $search = trim((string) ($validated['search'] ?? ''));
         $perPage = (int) ($validated['per_page'] ?? 12);
 
-        $operations = $this->query->summaryList($status, $search, $perPage);
+        $operations = $this->query->summaryList($status, $search, $perPage, $request->user());
 
         return response()->json($operations);
     }

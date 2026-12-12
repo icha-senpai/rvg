@@ -20,6 +20,7 @@ import {
   isDirectorLike as userIsDirectorLike,
 } from '@/auth'
 import { notifyError, notifyErrorFromErrors } from '@/errors'
+import operationRallyPoints from '@/operationRallyPoints.json'
 import {
   applyTemplatePayload as applySharedTemplatePayload,
   buildDateTime,
@@ -41,6 +42,8 @@ import {
   updateOperationTemplate,
 } from '@/operationTemplateCrud'
 
+defineOptions({ inheritAttrs: false })
+
 // ----------------------
 // EMITS
 // ----------------------
@@ -61,6 +64,7 @@ const props = defineProps({
   mission: { type: Object, default: null },
   embedded: { type: Boolean, default: false },
   prefillTemplateId: { type: [Number, String], default: null },
+  ideaDraft: { type: Object, default: null },
 })
 
 function initialRoleRows(mission) {
@@ -241,50 +245,6 @@ const allSquadronRecords = computed(() => {
     discord_channel_id: squadron.discord_channel_id ?? null,
   }))
 })
-
-const startLocationOptions = [
-  { label: 'Stanton / Hurston / Lorville', value: 'Stanton / Hurston / Lorville' },
-  { label: 'Stanton / Hurston / Everus Harbor', value: 'Stanton / Hurston / Everus Harbor' },
-  { label: 'Stanton / Hurston / HUR-L1 Green Glade Station', value: 'Stanton / Hurston / HUR-L1 Green Glade Station' },
-  { label: 'Stanton / Hurston / HUR-L2 Faithful Dream Station', value: 'Stanton / Hurston / HUR-L2 Faithful Dream Station' },
-  { label: 'Stanton / Hurston / HUR-L3 Thundering Express Station', value: 'Stanton / Hurston / HUR-L3 Thundering Express Station' },
-  { label: 'Stanton / Hurston / HUR-L4 Melodic Fields Station', value: 'Stanton / Hurston / HUR-L4 Melodic Fields Station' },
-  { label: 'Stanton / Hurston / HUR-L5 High Course Station', value: 'Stanton / Hurston / HUR-L5 High Course Station' },
-  { label: 'Stanton / Arccorp / Area 18', value: 'Stanton / Arccorp / Area 18' },
-  { label: 'Stanton / Arccorp / Baijini Point', value: 'Stanton / Arccorp / Baijini Point' },
-  { label: 'Stanton / Arccorp / ARC-L1 Wide Forest Station', value: 'Stanton / Arccorp / ARC-L1 Wide Forest Station' },
-  { label: 'Stanton / Arccorp / ARC-L2 Lively Pathway Station', value: 'Stanton / Arccorp / ARC-L2 Lively Pathway Station' },
-  { label: 'Stanton / Arccorp / ARC-L3 Modern Express Station', value: 'Stanton / Arccorp / ARC-L3 Modern Express Station' },
-  { label: 'Stanton / Arccorp / ARC-L4 Faint Glen Station', value: 'Stanton / Arccorp / ARC-L4 Faint Glen Station' },
-  { label: 'Stanton / Arccorp / ARC-L5 Yellow Core Station', value: 'Stanton / Arccorp / ARC-L5 Yellow Core Station' },
-  { label: 'Stanton / MicroTech / New Babbage', value: 'Stanton / MicroTech / New Babbage' },
-  { label: 'Stanton / MicroTech / Port Tressler', value: 'Stanton / MicroTech / Port Tressler' },
-  { label: 'Stanton / MicroTech / MIC-L1 Shallow Frontier Station', value: 'Stanton / MicroTech / MIC-L1 Shallow Frontier Station' },
-  { label: 'Stanton / MicroTech / MIC-L2 Long Forest Station', value: 'Stanton / MicroTech / MIC-L2 Long Forest Station' },
-  { label: 'Stanton / MicroTech / MIC-L3 Endless Odyssey Station', value: 'Stanton / MicroTech / MIC-L3 Endless Odyssey Station' },
-  { label: 'Stanton / MicroTech / MIC-L4 Red Crossroads Station', value: 'Stanton / MicroTech / MIC-L4 Red Crossroads Station' },
-  { label: 'Stanton / MicroTech / MIC-L5 Wide Expanse Station', value: 'Stanton / MicroTech / MIC-L5 Wide Expanse Station' },
-  { label: 'Stanton / Crusader / Orison', value: 'Stanton / Crusader / Orison' },
-  { label: 'Stanton / Crusader / Seraphim Station', value: 'Stanton / Crusader / Seraphim Station' },
-  { label: 'Stanton / Crusader / CRU-L1 Ambitious Dream Station', value: 'Stanton / Crusader / CRU-L1 Ambitious Dream Station' },
-  { label: 'Stanton / Crusader / CRU-L2 Faithful Dawn Station', value: 'Stanton / Crusader / CRU-L2 Faithful Dawn Station' },
-  { label: 'Stanton / Crusader / CRU-L3 Wildwood Station', value: 'Stanton / Crusader / CRU-L3 Wildwood Station' },
-  { label: 'Stanton / Crusader / CRU-L4 Shallow Fields Station', value: 'Stanton / Crusader / CRU-L4 Shallow Fields Station' },
-  { label: 'Stanton / Crusader / CRU-L5 Beautiful Glen Station', value: 'Stanton / Crusader / CRU-L5 Beautiful Glen Station' },
-  { label: 'Stanton / Crusader / Grim HEX', value: 'Stanton / Crusader / Grim HEX' },
-  { label: 'Stanton / Gateway / Nyx', value: 'Stanton / Gateway / Nyx' },
-  { label: 'Stanton / Gateway / Pyro', value: 'Stanton / Gateway / Pyro' },
-  { label: 'Stanton / Gateway / Terra', value: 'Stanton / Gateway / Terra' },
-  { label: 'Pyro / Pyro I / Ruin Station', value: 'Pyro / Pyro I / Ruin Station' },
-  { label: 'Pyro / Pyro IV / Checkmate Station', value: 'Pyro / Pyro IV / Checkmate Station' },
-  { label: 'Pyro / Pyro V / Orbituary Station', value: 'Pyro / Pyro V / Orbituary Station' },
-  { label: 'Pyro / Pyro VI / Rats Nest', value: 'Pyro / Pyro VI / Rats Nest' },
-  { label: 'Pyro / Gateway / Stanton ', value: 'Pyro / Gateway / Stanton' },
-  { label: 'Pyro / Gateway / Nyx ', value: 'Pyro / Gateway / Nyx' },
-  { label: 'Nyx / Delamar / Levski', value: 'Nyx / Delamar / Levski' },
-  { label: 'Nyx / Gateway / Stanton', value: 'Nyx / Gateway / Stanton' },
-  { label: 'Nyx / Gateway / Pyro', value: 'Nyx / Gateway / Pyro' },
-]
 
 const authUser = computed(() => page.props.auth?.user ?? null)
 
@@ -592,14 +552,16 @@ const start = splitUTC(props.mission?.starts_at)
 const end = splitUTC(props.mission?.ends_at)
 const rsvp = splitUTC(props.mission?.rsvp_deadline)
 
+const ideaDefaults = props.ideaDraft?.defaults
+const ideaRallyPoint = operationRallyPoints.includes(ideaDefaults?.start_location) ? ideaDefaults.start_location : ''
 const form = useForm({
-  title: props.mission?.title ?? '',
+  title: props.mission?.title ?? ideaDefaults?.title ?? '',
   operation_type: props.mission?.operation_type ?? props.mission?.operation_kind ?? 'operation',
   branch: props.mission?.branch ?? '',
-  gameplay_type: props.mission?.gameplay_type ?? props.mission?.type ?? '',
+  gameplay_type: props.mission?.gameplay_type ?? props.mission?.type ?? ideaDefaults?.gameplay_type ?? '',
 
-  start_location: props.mission?.start_location ?? '',
-  operation_location: props.mission?.operation_location ?? '',
+  start_location: props.mission?.start_location ?? ideaRallyPoint,
+  operation_location: props.mission?.operation_location ?? ideaDefaults?.operation_location ?? '',
 
   start_date: start.date,
   start_time: start.time,
@@ -613,14 +575,14 @@ const form = useForm({
   rsvp_deadline: buildDateTime(rsvp.date, rsvp.time),
 
   description: props.mission?.description ?? '',
-  extended_description: props.mission?.extended_description ?? props.mission?.notes ?? '',
+  extended_description: props.mission?.extended_description ?? props.mission?.notes ?? ideaDefaults?.extended_description ?? '',
   visibility: props.mission?.visibility ?? 'open',
   difficulty: props.mission?.difficulty ?? '',
   operation_strictness: props.mission?.operation_strictness ?? 'normal',
   icon: props.mission?.icon ?? '',
   image_url: props.mission?.image_url ?? '',
   slots: props.mission?.slots ?? [],
-  roles: initialRoleRows(props.mission),
+  roles: initialRoleRows(props.mission ?? ideaDefaults),
   status: props.mission?.status ?? 'draft',
   squadron_id: props.squadronId,
   squadron_name: props.mission?.squadron_name ?? '',
@@ -628,6 +590,15 @@ const form = useForm({
 })
 const editorSectionsWithErrors = computed(() => new Set(sectionsForErrors(form.errors).map(section => section.id)))
 const roleError = computed(() => Object.entries(form.errors).find(([field]) => /^(roles|slots)(\.|$)/.test(field))?.[1])
+const rallyPointChoices = computed(() => {
+  const options = operationRallyPoints.map(location => ({ label: location, value: location }))
+  if (props.ideaDraft) return options
+  options.unshift({ label: 'No Start Location', value: '' })
+  if (form.start_location && !options.some(option => option.value === form.start_location)) {
+    options.splice(1, 0, { label: form.start_location, value: form.start_location })
+  }
+  return options
+})
 
 watch(
   () => props.prefillTemplateId,
@@ -843,7 +814,7 @@ async function submit(mode) {
   form.squadron_id = ownershipSquadronId
 
   const currentStatus = props.mission?.status ?? 'draft'
-  const isPublishing = mode === 'published'
+  const isPublishing = !props.ideaDraft && mode === 'published'
   const shouldPublishTransition = isPublishing && (!isEdit.value || currentStatus === 'draft')
 
   if (!isEdit.value) {
@@ -868,6 +839,12 @@ async function submit(mode) {
     return
   }
   form.clearErrors('schedule')
+
+  if (props.ideaDraft && !operationRallyPoints.includes(form.start_location)) {
+    form.setError('start_location', 'Choose a rally point from the list.')
+    goToEditorSection('locations')
+    return
+  }
 
   if (Array.isArray(form.roles) && form.roles.length) {
     const {
@@ -897,6 +874,15 @@ async function submit(mode) {
   } else {
     form.roles = []
     form.slots = []
+  }
+
+  if (props.ideaDraft) {
+    form.post(props.ideaDraft.save_url, {
+      onError: async (errors) => {
+        if (!await revealEditorError(errors)) notifyErrorFromErrors(errors, 'Failed to create the draft.')
+      },
+    })
+    return
   }
 
   if (props.embedded) {
@@ -1093,8 +1079,9 @@ function confirmDestroyOperation({ close, text }) {
 </script>
 
 <template>
-  <div ref="editorRoot" class="mx-auto min-w-0 max-w-5xl">
-    <h1 v-if="!embedded" class="hz-page-title mb-4">{{ isEdit ? 'Edit Operation' : 'Create Operation' }}</h1>
+  <div ref="editorRoot" class="mx-auto min-w-0 max-w-5xl" :class="{ 'px-3 py-5 sm:px-6 md:py-8': ideaDraft }">
+    <h1 v-if="!embedded" class="hz-page-title mb-4">{{ ideaDraft ? 'Create Operation Draft' : (isEdit ? 'Edit Operation' : 'Create Operation') }}</h1>
+    <p v-if="ideaDraft" class="mb-4 text-sm text-text-secondary">Review the details from the idea and choose a start time. Saving links a draft to the idea without publishing or announcing it.</p>
 
     <nav aria-label="Operation editor sections" class="sticky top-0 z-[51] flex items-center gap-1 overflow-x-auto rounded-t-md border border-white/[0.055] bg-[color:var(--horizon-void-900)] px-2 py-2 md:px-3">
       <HorizonButton
@@ -1546,11 +1533,12 @@ function confirmDestroyOperation({ close, text }) {
             <div class="hz-surface-welcome relative z-[9996] rounded-md border border-white/[0.055] p-4">
               <HorizonSelect
                 v-model="form.start_location"
-                label="Start Location"
-                :options="[
-                  { label: 'No Start Location', value: '' },
-                  ...startLocationOptions,
-                ]"
+                :label="ideaDraft ? 'Rally point (required)' : 'Start Location'"
+                :options="rallyPointChoices"
+                :placeholder="ideaDraft ? 'Choose where everyone meets' : 'Select...'"
+                searchable
+                search-placeholder="Search stations, cities, or systems..."
+                @update:model-value="form.clearErrors('start_location')"
               />
 
               <p class="mt-2 text-xs text-text-muted">
@@ -1839,7 +1827,7 @@ function confirmDestroyOperation({ close, text }) {
                 variant="ghost"
                 size="sm"
                 :disabled="form.processing"
-                @click="embedded ? emit('cancel') : $inertia.visit(route('operations.index'))"
+                @click="embedded ? emit('cancel') : $inertia.visit(ideaDraft?.back_url ?? route('operations.index'))"
               >
                 Close
               </HorizonButton>
@@ -1857,7 +1845,7 @@ function confirmDestroyOperation({ close, text }) {
             <div class="ml-auto flex flex-wrap gap-1">
               <HorizonButton
                 v-if="isDraft"
-                variant="ghost"
+                :variant="ideaDraft ? 'primary' : 'ghost'"
                 size="sm"
                 :disabled="form.processing"
                 @click="submit('draft')"
@@ -1866,6 +1854,7 @@ function confirmDestroyOperation({ close, text }) {
               </HorizonButton>
 
               <HorizonButton
+                v-if="!ideaDraft"
                 variant="primary"
                 size="sm"
                 :disabled="form.processing"

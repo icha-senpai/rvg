@@ -3,7 +3,9 @@
 namespace App\Models;
 
 use App\Domain\Operations\Enums\OperationStatus;
+use Illuminate\Database\Eloquent\Builder;
 use Illuminate\Database\Eloquent\Model;
+use Illuminate\Database\Eloquent\Relations\HasOne;
 
 /**
  * Represents one scheduled operation together with its lifecycle state,
@@ -11,6 +13,28 @@ use Illuminate\Database\Eloquent\Model;
  */
 class Operation extends Model
 {
+    public function feedbackSource(): HasOne
+    {
+        return $this->hasOne(FeedbackSubmission::class);
+    }
+
+    public function scopeWithoutPrivateIdeaDrafts(Builder $query, User $viewer): Builder
+    {
+        if ($viewer->can('access-admin-panel')) {
+            return $query;
+        }
+
+        return $query->where(fn (Builder $visible) => $visible
+            ->where('status', '!=', OperationStatus::Draft->value)
+            ->orWhere('created_by', $viewer->id)
+            ->orWhereDoesntHave('feedbackSource'));
+    }
+
+    public function isIdeaDraft(): bool
+    {
+        return $this->isDraft() && $this->feedbackSource()->exists();
+    }
+
     protected $fillable = [
         'squadron_id',
         'squadron_name',

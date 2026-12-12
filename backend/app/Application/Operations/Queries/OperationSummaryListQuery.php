@@ -5,27 +5,32 @@ namespace App\Application\Operations\Queries;
 use App\Application\Operations\Presenters\OperationPresenter;
 use App\Domain\Operations\Enums\OperationStatus;
 use App\Models\Operation;
+use App\Models\User;
 
 /**
  * Builds the summarized operation list used by the dashboard and API index.
  */
 class OperationSummaryListQuery
 {
-    public function paginate(string $status = 'active', string $search = '', int $perPage = 12)
+    public function paginate(string $status = 'active', string $search = '', int $perPage = 12, ?User $viewer = null)
     {
-        return $this->paginateList($status, $search, $perPage, false);
+        return $this->paginateList($status, $search, $perPage, false, $viewer);
     }
 
-    public function paginateDashboard(string $status, string $search, int $perPage): array
+    public function paginateDashboard(string $status, string $search, int $perPage, ?User $viewer = null): array
     {
-        return $this->paginateList($status, $search, $perPage, true);
+        return $this->paginateList($status, $search, $perPage, true, $viewer);
     }
 
-    protected function paginateList(string $status, string $search, int $perPage, bool $prioritizeActive): array
+    protected function paginateList(string $status, string $search, int $perPage, bool $prioritizeActive, ?User $viewer): array
     {
         [$status, $search] = $this->normalizeFilters($status, $search);
         $now = now();
         $query = $this->buildQuery($status, $search);
+
+        if ($viewer) {
+            $query->withoutPrivateIdeaDrafts($viewer);
+        }
 
         if ($prioritizeActive) {
             $query->orderByRaw('CASE WHEN status = ? THEN 0 WHEN status = ? AND starts_at >= ? THEN 1 WHEN status = ? THEN 2 ELSE 3 END', [

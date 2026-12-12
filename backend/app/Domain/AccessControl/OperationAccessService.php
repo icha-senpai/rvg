@@ -28,6 +28,10 @@ class OperationAccessService
             return true;
         }
 
+        if ($operation->isIdeaDraft()) {
+            return (int) $operation->created_by === (int) $user->id;
+        }
+
         if ($this->shared->can($user, 'operation.view')) {
             return true;
         }
@@ -124,6 +128,10 @@ class OperationAccessService
     {
         if ($this->shared->isDirectorLike($user)) {
             return true;
+        }
+
+        if ($operation->isIdeaDraft()) {
+            return (int) $operation->created_by === (int) $user->id;
         }
 
         $squadron = $this->memberships->squadronForOperation($operation);
