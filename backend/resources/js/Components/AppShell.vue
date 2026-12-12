@@ -56,7 +56,7 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <div :data-site-theme="siteTheme" class="min-h-screen flex bg-grid-horizon_3 text-text-primary">
+  <div :data-site-theme="siteTheme" class="min-h-screen flex flex-col bg-grid-horizon_3 text-text-primary md:flex-row">
     <SideNav v-if="user" />
 
     <main class="flex-1 min-w-0">
@@ -73,6 +73,5 @@ onBeforeUnmount(() => {
     </main>
   </div>
 </template>
-
 
 

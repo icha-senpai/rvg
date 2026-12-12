@@ -299,18 +299,12 @@ function saveDiscordRoles() {
 <template>
   <HorizonContainer class="py-8 md:py-10">
     <div class="mx-auto max-w-5xl">
-      <section class="hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-6">
+      <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-6">
         <div class="flex flex-col gap-5 lg:flex-row lg:items-end lg:justify-between">
           <div>
-            <div class="text-xs font-bold uppercase tracking-[0.28em] text-text-muted">
-              User Settings
-            </div>
-            <h1 class="mt-2 text-3xl font-black tracking-tight text-horizon-white md:text-5xl">
+            <h1 class="hz-page-title">
               Account Preferences
             </h1>
-            <p class="mt-3 max-w-3xl text-sm text-text-secondary md:text-base">
-              Pick the site theme you want to live in without changing it for anyone else.
-            </p>
           </div>
 
           <div class="flex flex-wrap gap-2">
@@ -336,7 +330,7 @@ function saveDiscordRoles() {
         </div>
       </section>
 
-      <section class="mt-6 hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-6">
+      <section class="mt-6 hz-surface-welcome rounded-md border border-white/[0.055] p-6">
         <div class="flex flex-col gap-4">
           <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">
             Settings Areas
@@ -345,7 +339,7 @@ function saveDiscordRoles() {
           <div class="flex flex-wrap gap-2">
             <button
               type="button"
-              class="rounded-full border px-4 py-2 text-sm font-semibold transition"
+              class="rounded-md border px-4 py-2 text-sm font-semibold transition"
               :class="activeTab === 'user'
                 ? 'border-[color:var(--horizon-sunset-blue)]/45 bg-white/[0.06] text-horizon-white'
                 : 'border-white/[0.08] bg-white/[0.025] text-text-secondary hover:border-white/15 hover:text-horizon-white'"
@@ -355,7 +349,7 @@ function saveDiscordRoles() {
             </button>
             <button
               type="button"
-              class="rounded-full border px-4 py-2 text-sm font-semibold transition"
+              class="rounded-md border px-4 py-2 text-sm font-semibold transition"
               :class="activeTab === 'themes'
                 ? 'border-[color:var(--horizon-sunset-blue)]/45 bg-white/[0.06] text-horizon-white'
                 : 'border-white/[0.08] bg-white/[0.025] text-text-secondary hover:border-white/15 hover:text-horizon-white'"
@@ -365,7 +359,7 @@ function saveDiscordRoles() {
             </button>
             <button
               type="button"
-              class="rounded-full border px-4 py-2 text-sm font-semibold transition"
+              class="rounded-md border px-4 py-2 text-sm font-semibold transition"
               :class="activeTab === 'discord'
                 ? 'border-[color:var(--horizon-sunset-blue)]/45 bg-white/[0.06] text-horizon-white'
                 : 'border-white/[0.08] bg-white/[0.025] text-text-secondary hover:border-white/15 hover:text-horizon-white'"
@@ -392,7 +386,7 @@ function saveDiscordRoles() {
             </p>
           </div>
 
-          <section class="hz-surface-deep rounded-[1.5rem] p-5">
+          <section class="hz-surface-deep rounded-md p-5">
             <div class="grid gap-5 xl:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)]">
               <div>
                 <div class="mb-2 block text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
@@ -402,7 +396,7 @@ function saveDiscordRoles() {
                 <div class="space-y-3">
                   <button
                     type="button"
-                    class="w-full rounded-[1.25rem] border px-4 py-4 text-left transition"
+                    class="w-full rounded-md border px-4 py-4 text-left transition"
                     :class="selectedRegion === ''
                       ? 'border-[color:var(--horizon-sunset-blue)]/45 bg-white/[0.05]'
                       : 'border-white/[0.08] bg-white/[0.025] hover:border-white/15'"
@@ -417,7 +411,7 @@ function saveDiscordRoles() {
                           Leave your region unset on the profile.
                         </div>
                       </div>
-                      <span class="rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
+                      <span class="rounded-md border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
                         :class="selectedRegion === ''
                           ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200'
                           : 'border-white/[0.08] bg-white/[0.04] text-text-secondary'"
@@ -431,7 +425,7 @@ function saveDiscordRoles() {
                     v-for="option in regionOptions"
                     :key="option.value"
                     type="button"
-                    class="w-full rounded-[1.25rem] border px-4 py-4 text-left transition"
+                    class="w-full rounded-md border px-4 py-4 text-left transition"
                     :class="selectedRegion === option.value
                       ? 'border-[color:var(--horizon-sunset-blue)]/45 bg-white/[0.05]'
                       : 'border-white/[0.08] bg-white/[0.025] hover:border-white/15'"
@@ -446,7 +440,7 @@ function saveDiscordRoles() {
                           Show {{ option.label }} as your primary region.
                         </div>
                       </div>
-                      <span class="rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
+                      <span class="rounded-md border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
                         :class="selectedRegion === option.value
                           ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200'
                           : 'border-white/[0.08] bg-white/[0.04] text-text-secondary'"
@@ -463,7 +457,7 @@ function saveDiscordRoles() {
                   Timezone
                 </div>
 
-                <div class="rounded-[1.25rem] border border-white/[0.08] bg-white/[0.025] p-4">
+                <div class="rounded-md border border-white/[0.08] bg-white/[0.025] p-4">
                   <div class="flex flex-wrap items-center justify-between gap-3">
                     <div>
                       <div class="text-sm font-black text-horizon-white">
@@ -493,13 +487,13 @@ function saveDiscordRoles() {
                     />
                   </div>
 
-                  <div class="mt-4 max-h-80 overflow-auto rounded-[1rem] border border-white/[0.08] bg-black/15 p-2">
+                  <div class="mt-4 max-h-80 overflow-auto rounded-md border border-white/[0.08] bg-black/15 p-2">
                     <div class="grid gap-2">
                       <button
                         v-for="option in visibleTimezoneOptions"
                         :key="option.value"
                         type="button"
-                        class="rounded-[1rem] border px-3 py-3 text-left transition"
+                        class="rounded-md border px-3 py-3 text-left transition"
                         :class="selectedTimezone === option.value
                           ? 'border-[color:var(--horizon-sunset-blue)]/45 bg-white/[0.05]'
                           : 'border-white/[0.08] bg-white/[0.025] hover:border-white/15'"
@@ -515,7 +509,7 @@ function saveDiscordRoles() {
                             </div>
                           </div>
                           <span
-                            class="shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
+                            class="shrink-0 rounded-md border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
                             :class="selectedTimezone === option.value
                               ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200'
                               : 'border-white/[0.08] bg-white/[0.04] text-text-secondary'"
@@ -527,7 +521,7 @@ function saveDiscordRoles() {
 
                       <div
                         v-if="!visibleTimezoneOptions.length"
-                        class="rounded-[1rem] border border-dashed border-white/[0.08] px-4 py-6 text-sm text-text-secondary"
+                        class="rounded-md border border-dashed border-white/[0.08] px-4 py-6 text-sm text-text-secondary"
                       >
                         No timezones match that search.
                       </div>
@@ -583,7 +577,7 @@ function saveDiscordRoles() {
               <article
                 v-for="option in group.options"
                 :key="option.value"
-                class="rounded-[1.6rem] border p-5"
+                class="rounded-md border p-5"
                 :class="currentTheme === option.value
                   ? 'border-[color:var(--horizon-sunset-blue)]/45 bg-white/[0.05]'
                   : 'border-white/[0.055] bg-white/[0.024]'"
@@ -599,7 +593,7 @@ function saveDiscordRoles() {
                   </div>
 
                   <span
-                    class="shrink-0 rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
+                    class="shrink-0 rounded-md border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
                     :class="currentTheme === option.value
                       ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200'
                       : 'border-white/[0.08] bg-white/[0.04] text-text-secondary'"
@@ -609,7 +603,7 @@ function saveDiscordRoles() {
                 </div>
 
                 <div
-                  class="mt-5 rounded-[1.25rem] border p-4"
+                  class="mt-5 rounded-md border p-4"
                   :style="{
                     borderColor: `${option.primary}33`,
                     background: `linear-gradient(180deg, ${option.dark}F2, ${option.dark}FA)`,
@@ -619,17 +613,17 @@ function saveDiscordRoles() {
                     <span
                       v-for="color in [option.dark, option.primary, option.secondary]"
                       :key="`${option.value}-${color}`"
-                      class="h-10 flex-1 rounded-full border border-black/5"
+                      class="h-10 flex-1 rounded-md border border-black/5"
                       :style="{ backgroundColor: color }"
                     />
                   </div>
                   <div class="mt-4 grid gap-2">
                     <div
-                      class="h-3 rounded-full"
+                      class="h-3 rounded-md"
                       :style="{ backgroundColor: `${option.text}33` }"
                     />
                     <div
-                      class="h-3 w-4/5 rounded-full"
+                      class="h-3 w-4/5 rounded-md"
                       :style="{ backgroundColor: `${option.text}1F` }"
                     />
                     <div
@@ -707,7 +701,7 @@ function saveDiscordRoles() {
           </div>
 
           <section class="grid gap-5 xl:grid-cols-[minmax(0,0.95fr)_minmax(0,1.05fr)]">
-            <div class="hz-surface-deep rounded-[1.5rem] p-5">
+            <div class="hz-surface-deep rounded-md p-5">
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <div class="text-xs font-bold uppercase tracking-[0.22em] text-text-muted">
@@ -718,7 +712,7 @@ function saveDiscordRoles() {
                   </h3>
                 </div>
 
-                <div class="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-semibold text-text-secondary">
+                <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-semibold text-text-secondary">
                   {{ selectedBranchRoleCount ? `${selectedBranchRoleCount} selected` : 'Optional' }}
                 </div>
               </div>
@@ -728,7 +722,7 @@ function saveDiscordRoles() {
                   v-for="role in discordRoleSettings.branch_roles"
                   :key="role.id"
                   type="button"
-                  class="w-full rounded-[1.25rem] border px-4 py-4 text-left transition"
+                  class="w-full rounded-md border px-4 py-4 text-left transition"
                   :class="selectedBranchRoleIds.includes(role.id)
                     ? 'border-[color:var(--horizon-sunset-blue)]/45 bg-white/[0.05]'
                     : 'border-white/[0.08] bg-white/[0.025] hover:border-white/15'"
@@ -743,7 +737,7 @@ function saveDiscordRoles() {
                         {{ selectedBranchRoleIds.includes(role.id) ? 'This branch role will stay on your Discord profile.' : 'Click to add this branch role.' }}
                       </div>
                     </div>
-                    <span class="rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
+                    <span class="rounded-md border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
                       :class="selectedBranchRoleIds.includes(role.id)
                         ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200'
                         : 'border-white/[0.08] bg-white/[0.04] text-text-secondary'"
@@ -755,7 +749,7 @@ function saveDiscordRoles() {
               </div>
             </div>
 
-            <div class="hz-surface-deep rounded-[1.5rem] p-5">
+            <div class="hz-surface-deep rounded-md p-5">
               <div class="flex items-start justify-between gap-3">
                 <div>
                   <div class="text-xs font-bold uppercase tracking-[0.22em] text-text-muted">
@@ -766,7 +760,7 @@ function saveDiscordRoles() {
                   </h3>
                 </div>
 
-                <div class="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-semibold text-text-secondary">
+                <div class="rounded-md border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-semibold text-text-secondary">
                   {{ selectedPlayerRoleCount }} selected
                 </div>
               </div>
@@ -776,7 +770,7 @@ function saveDiscordRoles() {
                   v-for="role in discordRoleSettings.player_roles"
                   :key="role.id"
                   type="button"
-                  class="rounded-[1.25rem] border px-4 py-4 text-left transition"
+                  class="rounded-md border px-4 py-4 text-left transition"
                   :class="selectedPlayerRoleIds.includes(role.id)
                     ? 'border-[color:var(--horizon-sunset-blue)]/45 bg-white/[0.05]'
                     : 'border-white/[0.08] bg-white/[0.025] hover:border-white/15'"
@@ -791,7 +785,7 @@ function saveDiscordRoles() {
                         {{ selectedPlayerRoleIds.includes(role.id) ? 'This role will stay on your Discord profile.' : 'Click to add this Discord role.' }}
                       </div>
                     </div>
-                    <span class="rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
+                    <span class="rounded-md border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.16em]"
                       :class="selectedPlayerRoleIds.includes(role.id)
                         ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200'
                         : 'border-white/[0.08] bg-white/[0.04] text-text-secondary'"

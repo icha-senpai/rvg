@@ -176,7 +176,7 @@ onMounted(() => {
 
     <teleport to="body">
       <div v-if="isOpen" class="fixed inset-0 z-[11000] flex items-start justify-center overflow-y-auto bg-black/70 p-3 sm:items-center sm:p-4" @click.self="closePicker">
-        <section class="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-6xl overflow-hidden rounded-[1.5rem] border border-white/10 bg-[color:var(--horizon-void-900)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] sm:max-h-[88vh] sm:rounded-[2rem]">
+        <section class="my-auto max-h-[calc(100dvh-1.5rem)] w-full max-w-6xl overflow-hidden rounded-md border border-white/10 bg-[color:var(--horizon-void-900)] shadow-[0_24px_80px_rgba(0,0,0,0.55)] sm:max-h-[88vh] sm:rounded-md">
           <header class="flex flex-col gap-4 border-b border-white/10 p-5 md:flex-row md:items-end md:justify-between">
             <div>
               <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">Media Picker</div>

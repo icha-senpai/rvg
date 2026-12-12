@@ -155,7 +155,7 @@ function confirmDeleteTag({ close }) {
 <template>
   <HorizonContainer class="py-8 md:py-10">
     <div class="mx-auto max-w-7xl space-y-8">
-      <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055] p-6 md:p-8">
+      <section class="hz-surface-welcome relative overflow-hidden rounded-md border border-white/[0.055] p-6 md:p-8">
         <div class="pointer-events-none absolute inset-0 opacity-40">
           <div class="absolute left-8 top-0 h-px w-48 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
           <div class="absolute bottom-0 right-10 h-px w-64 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
@@ -163,17 +163,13 @@ function confirmDeleteTag({ close }) {
 
         <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">Archive Taxonomy</div>
-            <h1 class="mt-2 text-3xl font-black text-horizon-white md:text-5xl">Categories & Tags</h1>
-            <p class="mt-3 max-w-3xl text-sm leading-6 text-text-secondary md:text-base">
-              Manage the taxonomy that shapes the Archive hierarchy. Categories are the top-level buckets that hold topics. Tags remain smaller searchable signals attached to individual entries.
-            </p>
+            <h1 class="hz-page-title">Categories & Tags</h1>
 
             <div class="mt-4 flex flex-wrap gap-2">
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+              <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
                 {{ sortedCategories.length }} Categories
               </span>
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+              <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
                 {{ sortedTags.length }} Tags
               </span>
             </div>
@@ -191,7 +187,7 @@ function confirmDeleteTag({ close }) {
       </section>
 
       <section class="grid gap-6 xl:grid-cols-2">
-        <div class="hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-5 md:p-6">
+        <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-5 md:p-6">
           <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
               <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">Categories</div>
@@ -207,9 +203,9 @@ function confirmDeleteTag({ close }) {
             <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
               <div>
                 <div class="flex flex-wrap gap-2">
-                  <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-sunset-blue)]">{{ category.topics_count }} topics</span>
-                  <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-horizon-white">{{ category.direct_entries_count }} direct entr{{ category.direct_entries_count === 1 ? 'y' : 'ies' }}</span>
-                  <span class="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">Sort {{ category.sort_order }}</span>
+                  <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-sunset-blue)]">{{ category.topics_count }} topics</span>
+                  <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-horizon-white">{{ category.direct_entries_count }} direct entr{{ category.direct_entries_count === 1 ? 'y' : 'ies' }}</span>
+                  <span class="rounded-md border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">Sort {{ category.sort_order }}</span>
                 </div>
 
                 <h2 class="mt-3 text-2xl font-black text-horizon-white">{{ category.name }}</h2>
@@ -232,7 +228,7 @@ function confirmDeleteTag({ close }) {
           </div>
         </div>
 
-        <div class="hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-5 md:p-6">
+        <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-5 md:p-6">
           <div class="flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
             <div>
               <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">Tags</div>
@@ -248,7 +244,7 @@ function confirmDeleteTag({ close }) {
             <div class="grid gap-4 md:grid-cols-[minmax(0,1fr)_auto]">
               <div>
                 <div class="flex flex-wrap gap-2">
-                  <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-sunset-magenta)]">{{ tag.entries_count }} entries</span>
+                  <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-sunset-magenta)]">{{ tag.entries_count }} entries</span>
                 </div>
 
                 <h2 class="mt-3 text-2xl font-black text-horizon-white">#{{ tag.name }}</h2>
@@ -360,7 +356,6 @@ function confirmDeleteTag({ close }) {
     </div>
   </HorizonContainer>
 </template>
-
 
 
 

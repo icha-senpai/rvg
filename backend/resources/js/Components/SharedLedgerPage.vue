@@ -4,11 +4,14 @@ import { router, useForm, usePage } from '@inertiajs/vue3'
 import { route } from 'ziggy-js'
 
 import HorizonContainer from '@/Components/HorizonContainer.vue'
+import HorizonBadge from '@/Components/HorizonBadge.vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonConfirmDialog from '@/Components/HorizonConfirmDialog.vue'
 import HorizonDateTimePicker from '@/Components/HorizonDateTimePicker.vue'
+import HorizonDisclosure from '@/Components/HorizonDisclosure.vue'
 import HorizonDrawer from '@/Components/HorizonDrawer.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
+import HorizonModal from '@/Components/HorizonModal.vue'
 import HorizonSelect from '@/Components/HorizonSelect.vue'
 import { notifyErrorFromErrors } from '@/errors'
 
@@ -47,6 +50,7 @@ const transferHelpDialogOpen = ref(false)
 const currentWipe = computed(() => props.ledger?.currentWipe ?? null)
 const selectedWipe = computed(() => props.ledger?.selectedWipe ?? null)
 const wipeCycles = computed(() => props.ledger?.wipeCycles ?? [])
+const cycleLoading = ref(false)
 const wipeFilterOptions = computed(() => ([
   { label: 'Current cycle only', value: 'current' },
   { label: 'All cycles', value: 'all' },
@@ -70,8 +74,12 @@ const isOrganizationLedger = computed(() => props.context?.mode === 'organizatio
 const canEditLedger = computed(() => (isSquadronLedger.value || isOrganizationLedger.value)
   ? props.permissions?.can_edit_ledger === true
   : true)
-const isHistoryView = computed(() => wipeFilter.value === 'all' || Boolean(selectedWipe.value && !selectedWipe.value.is_current))
-const canEditCurrentView = computed(() => canEditLedger.value && !isHistoryView.value)
+const loadedWipeFilter = computed(() => String(props.filters?.wipe ?? props.ledger?.activeWipeFilter ?? 'current'))
+const isHistoryView = computed(() => loadedWipeFilter.value === 'all' || Boolean(selectedWipe.value && !selectedWipe.value.is_current))
+const canEditCurrentView = computed(() => canEditLedger.value && !isHistoryView.value && !cycleLoading.value && String(wipeFilter.value) === loadedWipeFilter.value)
+const cycleViewName = computed(() => loadedWipeFilter.value === 'all'
+  ? 'All Cycles'
+  : selectedWipe.value?.name ?? currentWipe.value?.name ?? 'Current Live')
 const currentUser = computed(() => page.props?.auth?.user ?? null)
 const currentUserDisplayName = computed(() => {
   return currentUser.value?.username
@@ -81,11 +89,6 @@ const currentUserDisplayName = computed(() => {
     ?? 'Member'
 })
 const currentUserAvatar = computed(() => currentUser.value?.discord_avatar ?? null)
-const ledgerEyebrow = computed(() => {
-  if (isSquadronLedger.value) return 'Squadron Assets & Funds'
-  if (isOrganizationLedger.value) return 'Horizon Treasury'
-  return 'My Assets & Funds'
-})
 const ledgerTitle = computed(() => {
   if (isSquadronLedger.value) return props.squadron?.name ?? 'Squadron Accounting'
   if (isOrganizationLedger.value) return 'Horizon Treasury'
@@ -164,12 +167,11 @@ const reportPalette = [
   { solid: 'rgba(248, 113, 113, 0.96)', soft: 'rgba(248, 113, 113, 0.18)' },
 ]
 
-const INVENTORY_PAGE_SIZE = 10
+const LEDGER_PAGE_SIZE = 12
 const TRANSFER_HISTORY_PAGE_SIZE = 5
 
-const profitLossReportRows = computed(() => normalizeReportRows(props.ledger?.reports?.profitLossByWipe ?? [], {
-  limit: 6,
-}))
+const profitLossReportRows = computed(() => props.ledger?.reports?.profitLossByWipe ?? [])
+const maxCycleResult = computed(() => Math.max(1, ...profitLossReportRows.value.map(row => Math.abs(row.value))))
 
 const incomeSourceReportRows = computed(() => normalizeReportRows(props.ledger?.reports?.incomeBySource ?? [], {
   limit: 5,
@@ -177,9 +179,9 @@ const incomeSourceReportRows = computed(() => normalizeReportRows(props.ledger?.
 }))
 
 const tradeCommodityReportRows = computed(() => normalizeReportRows(props.ledger?.reports?.tradeProfitByCommodity ?? [], {
-  limit: 5,
-  aggregateRemainder: true,
+  limit: 0,
 }))
+const maxCommodityResult = computed(() => Math.max(1, ...tradeCommodityReportRows.value.map(row => Math.abs(row.value))))
 
 const inventoryCategoryReportRows = computed(() => normalizeReportRows(props.ledger?.reports?.inventoryValueByCategory ?? [], {
   limit: 5,
@@ -188,23 +190,23 @@ const inventoryCategoryReportRows = computed(() => normalizeReportRows(props.led
 
 const reportSummaryCards = computed(() => [
   {
-    label: 'Net Across View',
+    label: 'Net Across Shown Cycles',
     value: formatSignedMoney(sumReportValues(profitLossReportRows.value)),
     detail: `${profitLossReportRows.value.length || 0} cycle snapshots`,
   },
   {
-    label: 'Income Sources',
-    value: formatCount(incomeSourceReportRows.value.length),
+    label: 'Tracked Income',
+    value: formatMoney(sumReportValues(incomeSourceReportRows.value)),
     detail: topReportLabel(incomeSourceReportRows.value, 'No income logged'),
   },
   {
-    label: 'Trade Leaders',
-    value: formatCount(tradeCommodityReportRows.value.length),
-    detail: topReportLabel(tradeCommodityReportRows.value, 'No trade profit yet'),
+    label: 'Net Commodity Profit',
+    value: formatSignedMoney(sumReportValues(tradeCommodityReportRows.value)),
+    detail: `${formatCount(tradeCommodityReportRows.value.length)} commodities with a nonzero result`,
   },
   {
-    label: 'Inventory Buckets',
-    value: formatCount(inventoryCategoryReportRows.value.length),
+    label: 'Tracked Inventory Value',
+    value: formatMoney(sumReportValues(inventoryCategoryReportRows.value)),
     detail: topReportLabel(inventoryCategoryReportRows.value, 'No valued inventory yet'),
   },
 ])
@@ -431,15 +433,11 @@ const pendingFundTransfers = computed(() => props.ledger?.pendingFundTransfers ?
 const pendingInventoryTransfers = computed(() => props.ledger?.pendingInventoryTransfers ?? [])
 const recentFundTransfers = computed(() => props.ledger?.recentFundTransfers ?? [])
 const recentInventoryTransfers = computed(() => props.ledger?.recentInventoryTransfers ?? [])
-const transferTabBadge = computed(() => {
-  const count = [...pendingFundTransfers.value, ...pendingInventoryTransfers.value]
+const pendingTransferCount = computed(() => pendingFundTransfers.value.length + pendingInventoryTransfers.value.length)
+const transferApprovalCount = computed(() => [...pendingFundTransfers.value, ...pendingInventoryTransfers.value]
     .filter(transfer => transfer?.can_approve)
-    .length
-
-  if (count <= 0) return null
-
-  return count > 99 ? '99+' : String(count)
-})
+    .length)
+const transferTabBadge = computed(() => transferApprovalCount.value > 99 ? '99+' : transferApprovalCount.value || null)
 const transferTargetOptions = computed(() => transferTargets.value.map(target => ({
   value: target.key,
   label: target.label,
@@ -454,9 +452,20 @@ const operationEntryFilterOptions = [
 ]
 const transactionSearch = ref('')
 const transactionEntryFilter = ref('all')
+const transactionTypeFilter = ref('')
 const inventorySearch = ref('')
 const inventoryEntryFilter = ref('all')
-const inventoryPage = ref(1)
+const inventorySourceFilter = ref('')
+const tradeSearch = ref('')
+const tradeResultFilter = ref('')
+const shipSearch = ref('')
+const shipStatusFilter = ref('')
+const tradeResultOptions = [
+  { value: '', label: 'All Results' },
+  { value: 'profit', label: 'Profit' },
+  { value: 'loss', label: 'Loss' },
+  { value: 'even', label: 'Break Even' },
+]
 const fundTransferHistoryPage = ref(1)
 const inventoryTransferHistoryPage = ref(1)
 const transactions = computed(() => props.ledger?.transactions ?? [])
@@ -464,6 +473,8 @@ const filteredTransactions = computed(() => {
   const query = transactionSearch.value.trim().toLowerCase()
 
   return transactions.value.filter(transaction => {
+    if (transactionTypeFilter.value && transaction.type !== transactionTypeFilter.value) return false
+
     if (transactionEntryFilter.value === 'operation' && !isOperationLinkedEntry(transaction)) {
       return false
     }
@@ -487,13 +498,15 @@ const transactionResultsLabel = computed(() => {
       : 'No transactions match this search yet.'
   }
 
-  return `${filteredTransactions.value.length} transaction ${filteredTransactions.value.length === 1 ? 'entry' : 'entries'} in view`
+  return ledgerPageRange('transactions', 'transactions')
 })
 const inventoryItems = computed(() => props.ledger?.inventoryItems ?? [])
 const filteredInventoryItems = computed(() => {
   const query = inventorySearch.value.trim().toLowerCase()
 
   return inventoryItems.value.filter(item => {
+    if (inventorySourceFilter.value && item.source_type !== inventorySourceFilter.value) return false
+
     if (inventoryEntryFilter.value === 'operation' && !isOperationLinkedEntry(item)) {
       return false
     }
@@ -514,11 +527,6 @@ const filteredInventoryItems = computed(() => {
     ].some(value => String(value ?? '').toLowerCase().includes(query))
   })
 })
-const inventoryPageCount = computed(() => Math.max(1, Math.ceil(filteredInventoryItems.value.length / INVENTORY_PAGE_SIZE)))
-const paginatedInventoryItems = computed(() => {
-  const start = (inventoryPage.value - 1) * INVENTORY_PAGE_SIZE
-  return filteredInventoryItems.value.slice(start, start + INVENTORY_PAGE_SIZE)
-})
 const inventoryResultsLabel = computed(() => {
   if (!filteredInventoryItems.value.length) {
     return inventoryEntryFilter.value === 'operation'
@@ -526,11 +534,67 @@ const inventoryResultsLabel = computed(() => {
       : 'No inventory records match this search.'
   }
 
-  const start = ((inventoryPage.value - 1) * INVENTORY_PAGE_SIZE) + 1
-  const end = Math.min(inventoryPage.value * INVENTORY_PAGE_SIZE, filteredInventoryItems.value.length)
-
-  return `Showing ${start}-${end} of ${filteredInventoryItems.value.length} inventory records`
+  return ledgerPageRange('inventory', 'inventory records')
 })
+const trades = computed(() => props.ledger?.trades ?? [])
+const filteredTrades = computed(() => trades.value.filter(trade => {
+  const profit = Number(trade.profit ?? 0)
+  const result = profit > 0 ? 'profit' : profit < 0 ? 'loss' : 'even'
+  return (!tradeResultFilter.value || result === tradeResultFilter.value)
+    && matchesLedgerSearch(tradeSearch.value, [trade.commodity, trade.buy_terminal, trade.sell_terminal, trade.ship_asset, trade.notes])
+}))
+const ships = computed(() => props.ledger?.shipAssets ?? [])
+const filteredShips = computed(() => ships.value.filter(ship =>
+  (!shipStatusFilter.value || ship.status === shipStatusFilter.value)
+  && matchesLedgerSearch(shipSearch.value, [ship.ship_name, ship.custom_name, ship.serial_or_label, ship.current_location, ship.notes])
+))
+const fleetStatusOptions = computed(() => [
+  { value: '', label: 'All Statuses' },
+  ...[...new Set(ships.value.map(ship => ship.status).filter(Boolean))].sort().map(status => ({
+    value: status,
+    label: formatLedgerStatus(status),
+  })),
+])
+const ledgerLists = {
+  transactions: filteredTransactions,
+  trades: filteredTrades,
+  inventory: filteredInventoryItems,
+  ships: filteredShips,
+}
+const ledgerListHeading = ref(null)
+const ledgerListPages = ref({ transactions: 1, trades: 1, inventory: 1, ships: 1 })
+const activeLedgerPage = computed(() => ledgerLists[activeTab.value] ? ledgerListPages.value[activeTab.value] : 1)
+const activeLedgerPageCount = computed(() => ledgerLists[activeTab.value] ? ledgerPageCount(activeTab.value) : 1)
+
+function ledgerPageCount(key) {
+  return Math.max(1, Math.ceil(ledgerLists[key].value.length / LEDGER_PAGE_SIZE))
+}
+
+function ledgerPageStart(key) {
+  return (ledgerListPages.value[key] - 1) * LEDGER_PAGE_SIZE
+}
+
+function paginatedLedgerRecords(key) {
+  const start = ledgerPageStart(key)
+  return ledgerLists[key].value.slice(start, start + LEDGER_PAGE_SIZE)
+}
+
+function ledgerPageRange(key, label) {
+  const total = ledgerLists[key].value.length
+  if (!total) return `0 ${label}`
+  const start = ledgerPageStart(key)
+  return `Showing ${start + 1}-${Math.min(start + LEDGER_PAGE_SIZE, total)} of ${total} ${label}`
+}
+
+function changeLedgerPage(direction) {
+  const page = activeLedgerPage.value + direction
+  if (page < 1 || page > activeLedgerPageCount.value) return
+
+  ledgerListPages.value[activeTab.value] = page
+  ledgerListHeading.value?.focus()
+  ledgerListHeading.value?.scrollIntoView({ block: 'start' })
+}
+
 const recentFundTransferPageCount = computed(() => Math.max(1, Math.ceil(recentFundTransfers.value.length / TRANSFER_HISTORY_PAGE_SIZE)))
 const paginatedRecentFundTransfers = computed(() => {
   const start = (fundTransferHistoryPage.value - 1) * TRANSFER_HISTORY_PAGE_SIZE
@@ -656,7 +720,7 @@ function readOnlySectionContent(title, noun) {
   }
 }
 const overviewScopeLabel = computed(() => {
-  if (wipeFilter.value === 'all') {
+  if (loadedWipeFilter.value === 'all') {
     return 'All Cycles Snapshot'
   }
 
@@ -996,24 +1060,21 @@ watch(activeTab, value => {
   window.localStorage.setItem(ledgerTabStorageKey.value, value)
 })
 
-watch(inventorySearch, () => {
-  inventoryPage.value = 1
-})
+const ledgerListFilters = {
+  transactions: [transactionSearch, transactionEntryFilter, transactionTypeFilter],
+  trades: [tradeSearch, tradeResultFilter],
+  inventory: [inventorySearch, inventoryEntryFilter, inventorySourceFilter],
+  ships: [shipSearch, shipStatusFilter],
+}
 
-watch(inventoryEntryFilter, () => {
-  inventoryPage.value = 1
-})
-
-watch(filteredInventoryItems, items => {
-  if (!items.length) {
-    inventoryPage.value = 1
-    return
-  }
-
-  if (inventoryPage.value > inventoryPageCount.value) {
-    inventoryPage.value = inventoryPageCount.value
-  }
-})
+for (const key of Object.keys(ledgerLists)) {
+  watch([...ledgerListFilters[key], loadedWipeFilter, ledgerTabStorageKey], () => {
+    ledgerListPages.value[key] = 1
+  })
+  watch(() => ledgerPageCount(key), count => {
+    ledgerListPages.value[key] = Math.min(ledgerListPages.value[key], count)
+  })
+}
 
 watch(recentFundTransfers, items => {
   if (!items.length) {
@@ -1038,13 +1099,24 @@ watch(recentInventoryTransfers, items => {
 })
 
 watch(wipeFilter, value => {
+  if (String(value) === loadedWipeFilter.value) return
+
   router.visit(ledgerIndexHref(value && value !== 'current' ? { wipe: value } : {}), {
     data: value && value !== 'current' ? { wipe: value } : {},
     preserveState: true,
     preserveScroll: true,
     replace: true,
     only: ['ledger', 'filters', 'flash'],
+    onStart: () => { cycleLoading.value = true },
+    onFinish: () => {
+      cycleLoading.value = false
+      wipeFilter.value = loadedWipeFilter.value
+    },
   })
+})
+
+watch(loadedWipeFilter, value => {
+  wipeFilter.value = value
 })
 
 watch(
@@ -1598,6 +1670,14 @@ function toLocalInputValue(value) {
   return localDate.toISOString().slice(0, 16)
 }
 
+function ledgerDatePayload(value, original) {
+  if (!value) return value
+  // The picker uses local minutes; keep the original instant (including seconds) unless it was changed.
+  if (original && value === toLocalInputValue(original)) return original
+  const date = new Date(value)
+  return Number.isNaN(date.getTime()) ? value : date.toISOString()
+}
+
 function startTransactionEdit(transaction) {
   editingTransactionId.value = transaction.id
   transactionDrawerOpen.value = true
@@ -1752,6 +1832,8 @@ function duplicateShip(ship) {
 }
 
 function submitTransaction() {
+  const originalDate = transactions.value.find(transaction => transaction.id === editingTransactionId.value)?.transaction_date
+  transactionForm.transform(data => ({ ...data, transaction_date: ledgerDatePayload(data.transaction_date, originalDate) }))
   const options = {
     preserveScroll: true,
     onError: (errors) => {
@@ -1954,6 +2036,8 @@ function rejectInventoryTransfer(transfer) {
 }
 
 function submitTrade() {
+  const originalDate = trades.value.find(trade => trade.id === editingTradeId.value)?.trade_date
+  tradeForm.transform(data => ({ ...data, trade_date: ledgerDatePayload(data.trade_date, originalDate) }))
   const options = {
     preserveScroll: true,
     onError: (errors) => {
@@ -1977,6 +2061,8 @@ function submitTrade() {
 }
 
 function submitInventory() {
+  const originalDate = inventoryItems.value.find(item => item.id === editingInventoryItemId.value)?.acquired_at
+  inventoryForm.transform(data => ({ ...data, acquired_at: ledgerDatePayload(data.acquired_at, originalDate) }))
   const options = {
     preserveScroll: true,
     onError: (errors) => {
@@ -2000,6 +2086,8 @@ function submitInventory() {
 }
 
 function submitShip() {
+  const originalDate = ships.value.find(ship => ship.id === editingShipId.value)?.acquired_at
+  shipForm.transform(data => ({ ...data, acquired_at: ledgerDatePayload(data.acquired_at, originalDate) }))
   const options = {
     preserveScroll: true,
     onError: (errors) => {
@@ -2104,6 +2192,20 @@ function formatMoney(value) {
   return `${amount.toLocaleString('en-US', { minimumFractionDigits: 0, maximumFractionDigits: 0 })} aUEC`
 }
 
+function matchesLedgerSearch(search, fields) {
+  const query = search.trim().toLowerCase()
+  return !query || fields.some(value => String(value ?? '').toLowerCase().includes(query))
+}
+
+function moneyTone(value) {
+  return value > 0 ? 'hz-ledger-value-positive' : value < 0 ? 'hz-ledger-value-negative' : 'text-horizon-white'
+}
+
+function transactionDisplayAmount(transaction) {
+  const amount = Number(transaction.amount ?? 0)
+  return transaction.type === 'expense' ? -Math.abs(amount) : amount
+}
+
 function formatCompactMoney(value) {
   const amount = Number(value ?? 0)
 
@@ -2159,17 +2261,8 @@ function buildDonutStyle(rows) {
   }
 }
 
-function buildBarHeight(value, maxValue) {
-  const safeMax = Math.max(Number(maxValue ?? 0), 1)
-  const height = Math.max((Math.abs(Number(value ?? 0)) / safeMax) * 100, 10)
-
-  return `${Math.min(height, 100)}%`
-}
-
 function buildBarWidth(share) {
-  const width = Math.max(Number(share ?? 0) * 100, 8)
-
-  return `${Math.min(width, 100)}%`
+  return `${Math.max(0, Math.min(Number(share ?? 0) * 100, 100))}%`
 }
 
 function formatDate(value) {
@@ -2257,50 +2350,30 @@ function closeTransferHelpDialog() {
       :variant="pendingConfirmation?.variant ?? 'danger'"
       @confirm="handleConfirmDialogConfirm"
     />
-    <div
+    <HorizonModal
       v-if="transferHelpDialogOpen"
-      class="fixed inset-0 z-[95] flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm"
-      role="dialog"
-      aria-modal="true"
-      aria-label="How transfers work"
-      @click.self="closeTransferHelpDialog"
+      close-label="Close transfer help"
+      max-width-class="max-w-lg"
+      @close="closeTransferHelpDialog"
     >
-      <div class="hz-ledger-panel w-full max-w-lg rounded-[1.75rem] p-5 sm:p-6">
-        <div class="flex items-start justify-between gap-4">
-          <div>
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Transfer Help</div>
-            <h3 class="mt-1 text-xl font-black text-horizon-white">How Transfers Work</h3>
-          </div>
-          <button
-            type="button"
-            class="inline-flex h-9 w-9 items-center justify-center rounded-full border border-white/10 bg-white/[0.04] text-lg font-black text-text-secondary transition hover:text-horizon-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/50"
-            aria-label="Close transfer help"
-            @click="closeTransferHelpDialog"
-          >
-            ×
-          </button>
-        </div>
-        <div class="mt-4 max-h-[70vh] space-y-3 overflow-auto pr-1 text-sm text-text-secondary">
-          <p v-for="note in transferHelpNotes" :key="`transfer-help-dialog-${note}`">{{ note }}</p>
-        </div>
+      <template #header>
+        <h2 class="text-xl font-black text-horizon-white">How Transfers Work</h2>
+      </template>
+      <div class="space-y-3 text-sm text-text-secondary">
+        <p v-for="note in transferHelpNotes" :key="note">{{ note }}</p>
       </div>
-    </div>
+    </HorizonModal>
 
-    <div class="hz-ledger-page mx-auto max-w-7xl space-y-6">
-      <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055] p-6">
+    <div class="hz-ledger-page mx-auto max-w-7xl space-y-4">
+      <section class="hz-surface-welcome relative rounded-md border border-white/[0.075] p-4 md:p-5">
         <div class="pointer-events-none absolute inset-0 opacity-40">
           <div class="absolute left-8 top-0 h-px w-48 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
           <div class="absolute bottom-0 right-10 h-px w-64 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
         </div>
 
-        <div class="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-end">
-          <div>
-            <div class="text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--horizon-text-secondary)]">
-              {{ ledgerEyebrow }}
-            </div>
-
-            <div class="mt-2 flex items-center gap-4">
-              <div class="flex h-14 w-14 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-white/[0.042] md:h-16 md:w-16">
+        <div class="relative flex flex-wrap items-center justify-between gap-4">
+          <div class="flex min-w-0 items-center gap-3">
+              <div class="flex size-11 shrink-0 items-center justify-center overflow-hidden rounded-md border border-white/10 bg-white/[0.042] md:size-14">
                 <img
                   v-if="isSquadronLedger && squadronEmblemSrc"
                   :src="squadronEmblemSrc"
@@ -2311,7 +2384,7 @@ function closeTransferHelpDialog() {
                   v-else-if="isOrganizationLedger"
                   :src="organizationTreasuryLogoSrc"
                   alt="Horizon Treasury symbol"
-                  class="h-10 w-10 object-contain md:h-12 md:w-12"
+                  class="size-9 object-contain md:size-11"
                 />
                 <img
                   v-else-if="currentUserAvatar"
@@ -2324,109 +2397,71 @@ function closeTransferHelpDialog() {
                 </span>
               </div>
 
-              <h1 class="text-3xl font-black tracking-tight text-horizon-white md:text-5xl">
-                {{ ledgerTitle }}
-              </h1>
-            </div>
-
-            <div v-if="isSquadronLedger && squadron" class="mt-4">
-              <a
+              <div class="min-w-0">
+                <h1 class="hz-page-title break-words">{{ ledgerTitle }}</h1>
+                <a
+                v-if="isSquadronLedger && squadron"
                 :href="squadron.slug ? route('squadrons.show', { squadron: squadron.slug }) : `/squadrons/${squadron.id}`"
-                class="hz-ledger-panel-soft inline-flex items-center rounded-full px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] text-text-secondary transition hover:text-horizon-white"
-              >
-                Back To Squadron
-              </a>
-            </div>
+                class="mt-1 inline-block rounded-md text-xs font-semibold text-text-secondary hover:text-horizon-white"
+                >Back to Squadron</a>
+              </div>
           </div>
 
-          <div class="hz-ledger-panel-soft rounded-[1.5rem] p-4">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-              Active Cycle View
-            </div>
-
-            <div class="mt-2 text-2xl font-black text-horizon-white">
-              {{ selectedWipe?.name ?? currentWipe?.name ?? 'Current Live' }}
-            </div>
-
-            <div class="mt-1 text-sm text-text-secondary">
-              {{ selectedWipe?.star_citizen_version || currentWipe?.star_citizen_version || 'Version pending' }}
-            </div>
+          <div class="flex flex-wrap gap-2">
+            <HorizonBadge :variant="isHistoryView ? 'warning' : 'info'">{{ cycleViewName }}</HorizonBadge>
+            <HorizonBadge v-if="!canEditLedger || isHistoryView" variant="muted">Read Only</HorizonBadge>
+            <HorizonBadge v-if="loadedWipeFilter !== 'all' && (selectedWipe?.star_citizen_version || currentWipe?.star_citizen_version)" variant="muted">
+              {{ selectedWipe?.star_citizen_version || currentWipe?.star_citizen_version }}
+            </HorizonBadge>
           </div>
         </div>
 
-        <div
-          v-if="wipeBanner"
-          class="relative mt-5 rounded-[1.25rem] border border-amber-300/25 bg-amber-300/10 px-4 py-3 text-sm text-amber-100"
-        >
-          {{ wipeBanner }}
-        </div>
-
-        <div
-          v-if="isHistoryView && canEditLedger"
-          class="relative mt-4 rounded-[1.25rem] border border-white/10 bg-white/[0.03] px-4 py-3 text-sm text-text-secondary"
-        >
-          This cycle view is archived, so ledger history is locked here. Switch back to the current cycle to add, edit, move, or delete records.
-        </div>
+        <p v-if="isHistoryView" class="relative mt-3 text-sm text-text-secondary">
+          {{ wipeBanner ?? 'Viewing ledger history across all cycles.' }}
+          <template v-if="canEditLedger"> Switch to the current cycle to make changes.</template>
+        </p>
       </section>
 
-      <section class="hz-ledger-shell rounded-[2rem] p-4 sm:p-5 lg:p-6">
-        <div class="space-y-5">
-          <section class="grid gap-3 md:grid-cols-2 xl:grid-cols-4">
-            <div class="hz-ledger-panel-soft rounded-[1.5rem] p-4">
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Estimated Net Balance</div>
-              <div class="mt-2 text-2xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.estimated_balance) }}</div>
-            </div>
-
-            <div class="hz-ledger-panel-soft rounded-[1.5rem] p-4">
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Income This View</div>
-              <div class="hz-ledger-value-positive mt-2 text-2xl font-black">{{ formatMoney(ledger.overview?.cards?.income) }}</div>
-            </div>
-
-            <div class="hz-ledger-panel-soft rounded-[1.5rem] p-4">
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Expenses This View</div>
-              <div class="hz-ledger-value-negative mt-2 text-2xl font-black">{{ formatMoney(ledger.overview?.cards?.expenses) }}</div>
-            </div>
-
-            <div class="hz-ledger-panel-soft rounded-[1.5rem] p-4">
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Trade Profit</div>
-              <div class="mt-2 text-2xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.trade_profit) }}</div>
-            </div>
-          </section>
-
-      <section class="hz-ledger-tabbar rounded-[1.5rem] p-4">
-        <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-          <div class="-mx-1 flex gap-2 overflow-x-auto px-1 pb-1 sm:pb-0 md:mx-0 md:flex-wrap md:overflow-visible md:px-0">
-            <button
+      <section class="hz-ledger-tabbar relative z-30 rounded-md p-3 md:p-4">
+        <div class="flex flex-wrap items-end justify-between gap-3">
+          <nav aria-label="Ledger views" class="flex min-w-0 flex-wrap gap-1">
+            <HorizonButton
               v-for="tab in tabs"
               :key="tab.key"
               type="button"
-              class="flex shrink-0 items-center gap-2 whitespace-nowrap rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition duration-200"
+              variant="ghost"
+              size="sm"
+              :aria-pressed="activeTab === tab.key"
+              class="inline-flex items-center gap-1.5"
               :class="tabClass(tab.key)"
               @click="activeTab = tab.key"
             >
               <span>{{ tab.label }}</span>
               <span
                 v-if="tab.key === 'transfers' && transferTabBadge"
-                class="grid h-5 min-w-5 place-items-center rounded-full bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
+                class="grid h-5 min-w-5 place-items-center rounded-md bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
               >
                 {{ transferTabBadge }}
               </span>
-            </button>
-          </div>
+            </HorizonButton>
+          </nav>
 
-          <div class="w-full lg:w-72">
-            <label class="mb-1 block text-xs font-bold uppercase tracking-[0.14em] text-text-muted">
-              Cycle Filter
-            </label>
-            <HorizonInput
+          <div class="w-full sm:w-60">
+            <HorizonSelect
               v-model="wipeFilter"
-              type="select"
+              label="Cycle Filter"
+              size="sm"
+              :disabled="cycleLoading"
               :options="wipeFilterOptions"
             />
+            <p v-if="cycleLoading" class="mt-1 text-xs text-text-muted" role="status">Loading cycle...</p>
           </div>
         </div>
       </section>
 
+      <section class="hz-ledger-shell min-w-0 overflow-visible rounded-md p-3 sm:p-4">
+        <div class="min-w-0 space-y-4">
+      <Teleport to="body">
       <HorizonDrawer v-if="waitingEditor" close-label="Close ledger editor drawer" @close="waitingEditor?.()">
         <template #header>
           <h3 class="text-xl font-black text-horizon-white">Ledger Editor</h3>
@@ -2438,90 +2473,51 @@ function closeTransferHelpDialog() {
           Retry loading catalog
         </HorizonButton>
       </HorizonDrawer>
+      </Teleport>
 
-      <section v-if="activeTab === 'overview'" class="grid gap-5 xl:grid-cols-[minmax(0,1fr)_22rem]">
-        <div class="space-y-5">
-          <div class="hz-ledger-panel rounded-[1.75rem] p-5">
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">{{ overviewScopeLabel }}</div>
-                <div class="mt-1 text-sm text-text-secondary">
-                 
-                </div>
-              </div>
-            </div>
-
-            <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-5">
-              <div class="hz-ledger-panel-soft rounded-[1.25rem] p-4">
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Realized Profit</div>
-                <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.net_profit) }}</div>
-              </div>
-
-              <div class="hz-ledger-panel-soft rounded-[1.25rem] p-4">
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Trade Spend</div>
-                <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.trade_spend) }}</div>
-              </div>
-
-              <div class="hz-ledger-panel-soft rounded-[1.25rem] p-4">
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Commodity Value</div>
-                <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.commodity_inventory_value) }}</div>
-              </div>
-
-              <div class="hz-ledger-panel-soft rounded-[1.25rem] p-4">
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Gear And Components</div>
-                <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.gear_inventory_value) }}</div>
-              </div>
-
-              <div class="hz-ledger-panel-soft rounded-[1.25rem] p-4">
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Fleet Value</div>
-                <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.fleet_value) }}</div>
-              </div>
-            </div>
+      <section v-if="activeTab === 'overview'" aria-label="Ledger Overview" class="grid gap-4 2xl:grid-cols-[minmax(0,1.55fr)_minmax(0,1fr)]">
+        <section class="hz-ledger-panel rounded-md p-4 2xl:col-span-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h2 class="hz-title-lg">Funds at a Glance</h2>
+            <span class="text-xs text-text-muted">{{ overviewScopeLabel }}</span>
           </div>
-
-          <div
-            v-if="cycleComparison"
-            class="hz-ledger-panel rounded-[1.75rem] p-5"
-          >
-            <div class="flex flex-col gap-2 sm:flex-row sm:items-end sm:justify-between">
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Cycle Comparison</div>
-                <div class="mt-1 text-lg font-black text-horizon-white">
-                  {{ cycleComparison.focus.name }} vs {{ cycleComparison.baseline.name }}
-                </div>
-                <div class="mt-1 text-sm text-text-secondary">
-                  See how this cycle is stacking up against the one right before it.
-                </div>
-              </div>
-
-              <div class="text-xs text-text-muted">
-                {{ formatCycleRange(cycleComparison.focus) }}
-              </div>
+          <dl class="mt-3 grid gap-3 sm:grid-cols-2 min-[1180px]:grid-cols-4">
+            <div class="hz-ledger-panel-soft min-w-0 rounded-md border-[color:var(--horizon-sunset-blue)]/30 p-3">
+              <dt class="text-xs font-semibold text-text-secondary">Estimated Net Balance</dt>
+              <dd class="mt-1 break-words text-xl font-black tabular-nums text-horizon-white">{{ formatMoney(ledger.overview?.cards?.estimated_balance) }}</dd>
             </div>
-
-            <div class="mt-4 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-              <div
-                v-for="metric in cycleComparison.metrics ?? []"
-                :key="metric.key"
-                class="hz-ledger-panel-soft rounded-[1.25rem] p-4"
-              >
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">{{ metric.label }}</div>
-                <div class="mt-2 text-lg font-black text-horizon-white">{{ formatMoney(metric.focus_value) }}</div>
-                <div class="mt-1 text-xs text-text-secondary">
-                  Last cycle: {{ formatMoney(metric.baseline_value) }}
-                </div>
-                <div class="mt-3 text-sm font-black" :class="comparisonDeltaClass(metric.delta)">
-                  {{ formatSignedMoney(metric.delta) }}
-                </div>
-                <div class="mt-1 text-[11px] uppercase tracking-[0.14em]" :class="comparisonDeltaClass(metric.delta)">
-                  {{ comparisonDeltaLabel(metric.delta) }}
-                </div>
-              </div>
+            <div class="hz-ledger-panel-soft min-w-0 rounded-md p-3">
+              <dt class="text-xs font-semibold text-text-secondary">Income</dt>
+              <dd class="hz-ledger-value-positive mt-1 break-words text-xl font-black tabular-nums">{{ formatMoney(ledger.overview?.cards?.income) }}</dd>
             </div>
+            <div class="hz-ledger-panel-soft min-w-0 rounded-md p-3">
+              <dt class="text-xs font-semibold text-text-secondary">Expenses</dt>
+              <dd class="hz-ledger-value-negative mt-1 break-words text-xl font-black tabular-nums">{{ formatMoney(ledger.overview?.cards?.expenses) }}</dd>
+            </div>
+            <div class="hz-ledger-panel-soft min-w-0 rounded-md p-3">
+              <dt class="text-xs font-semibold text-text-secondary">Trade Profit</dt>
+              <dd class="mt-1 break-words text-xl font-black tabular-nums text-horizon-white">{{ formatMoney(ledger.overview?.cards?.trade_profit) }}</dd>
+            </div>
+          </dl>
+          <div v-if="canEditCurrentView || pendingTransferCount" class="mt-3 flex flex-wrap items-center gap-2">
+            <HorizonButton v-if="canEditCurrentView" size="sm" type="button" @click="activeTab = 'transactions'; openTransactionDrawer()">New Transaction</HorizonButton>
+            <HorizonButton v-if="pendingTransferCount" size="sm" variant="ghost" type="button" @click="activeTab = 'transfers'">
+              {{ pendingTransferCount }} Pending Transfer<span v-if="pendingTransferCount !== 1">s</span>
+            </HorizonButton>
           </div>
+        </section>
 
-          <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-            <div class="hz-ledger-panel rounded-[1.5rem] p-4">
+        <div class="flex min-w-0 flex-col gap-4">
+          <section class="hz-ledger-panel min-w-0 rounded-md p-4">
+            <div class="mb-3 flex flex-wrap items-center justify-between gap-2">
+              <h2 class="hz-title-lg">Tracked Assets</h2>
+              <div class="flex flex-wrap gap-1">
+                <HorizonButton size="xs" variant="ghost" type="button" @click="activeTab = 'inventory'">View Inventory</HorizonButton>
+                <HorizonButton size="xs" variant="ghost" type="button" @click="activeTab = 'ships'">View Ships</HorizonButton>
+              </div>
+            </div>
+            <div class="grid gap-3 sm:grid-cols-2 xl:grid-cols-3">
+            <div class="hz-ledger-panel rounded-md p-4">
               <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Inventory Value</div>
               <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.inventory_value) }}</div>
               <div v-if="ledger.overview?.cards?.inventory_estimate_count" class="mt-1 text-xs text-text-secondary">
@@ -2529,7 +2525,7 @@ function closeTransferHelpDialog() {
               </div>
             </div>
 
-            <div class="hz-ledger-panel rounded-[1.5rem] p-4">
+            <div class="hz-ledger-panel rounded-md p-4">
               <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Ships Owned</div>
               <div class="mt-2 text-xl font-black text-horizon-white">{{ ledger.overview?.cards?.ships_owned ?? 0 }}</div>
               <div v-if="ledger.overview?.cards?.ship_estimate_count" class="mt-1 text-xs text-text-secondary">
@@ -2537,7 +2533,7 @@ function closeTransferHelpDialog() {
               </div>
             </div>
 
-            <div class="hz-ledger-panel rounded-[1.5rem] p-4">
+            <div class="hz-ledger-panel rounded-md p-4">
               <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Top Commodity</div>
               <div class="mt-2 text-xl font-black text-horizon-white">
                 {{ ledger.overview?.topCommodityTrades?.[0]?.label ?? 'No trade runs yet' }}
@@ -2546,15 +2542,20 @@ function closeTransferHelpDialog() {
                 Profit {{ formatMoney(ledger.overview?.topCommodityTrades?.[0]?.value) }}
               </div>
             </div>
-          </div>
+            </div>
+          </section>
 
-          <div class="hz-ledger-panel rounded-[1.75rem] p-5">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Recent Transactions</div>
-            <div class="mt-4 space-y-3">
+          <section class="hz-ledger-panel min-w-0 rounded-md p-4">
+            <div class="flex flex-wrap items-center justify-between gap-2">
+              <h2 class="hz-title-lg">Recent Transactions</h2>
+              <HorizonButton size="xs" variant="ghost" type="button" @click="activeTab = 'transactions'">View Transactions</HorizonButton>
+            </div>
+            <p v-if="!ledger.overview?.recentTransactions?.length" class="mt-3 text-sm text-text-secondary">No transactions in this cycle view.</p>
+            <div v-else class="mt-2 divide-y divide-white/[0.08]">
               <article
                 v-for="transaction in ledger.overview?.recentTransactions ?? []"
                 :key="`overview-transaction-${transaction.id}`"
-                class="hz-ledger-panel-soft rounded-[1.25rem] p-4"
+                class="py-2.5"
               >
                 <div class="flex flex-wrap items-center justify-between gap-3">
                   <div>
@@ -2565,13 +2566,13 @@ function closeTransferHelpDialog() {
                     <div v-if="transaction.is_operation_settlement || transaction.operation_title" class="mt-2 flex flex-wrap items-center gap-2">
                       <span
                         v-if="transaction.is_operation_settlement"
-                        class="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100"
+                        class="rounded-md border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100"
                       >
                         Operation
                       </span>
                       <span
                         v-if="transaction.operation_title"
-                        class="rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary"
+                        class="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary"
                       >
                         {{ transaction.operation_title }}
                       </span>
@@ -2588,16 +2589,17 @@ function closeTransferHelpDialog() {
                 </div>
               </article>
             </div>
-          </div>
+          </section>
 
-          <div class="grid gap-4 xl:grid-cols-2">
-            <div class="hz-ledger-panel rounded-[1.75rem] p-5">
+          <div class="grid min-w-0 gap-4 xl:grid-cols-2">
+            <div class="hz-ledger-panel rounded-md p-5">
               <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Recent Activity</div>
-              <div class="mt-4 space-y-3">
+              <p v-if="!ledger.overview?.recentActivity?.length" class="mt-3 text-sm text-text-secondary">No recent activity.</p>
+              <div v-else class="mt-4 space-y-3">
                 <div
                   v-for="activity in ledger.overview?.recentActivity ?? []"
                   :key="activity.id"
-                  class="hz-ledger-panel-soft rounded-[1.25rem] px-4 py-3"
+                  class="hz-ledger-panel-soft rounded-md px-4 py-3"
                 >
                   <div class="text-sm font-black text-horizon-white">
                     {{ activity.title }}
@@ -2612,13 +2614,14 @@ function closeTransferHelpDialog() {
               </div>
             </div>
 
-            <div class="hz-ledger-panel rounded-[1.75rem] p-5">
+            <div class="hz-ledger-panel rounded-md p-5">
               <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Recent Trades</div>
-              <div class="mt-4 space-y-3">
+              <p v-if="!ledger.overview?.recentTrades?.length" class="mt-3 text-sm text-text-secondary">No trades in this cycle view.</p>
+              <div v-else class="mt-4 space-y-3">
                 <div
                   v-for="trade in ledger.overview?.recentTrades ?? []"
                   :key="trade.id"
-                  class="hz-ledger-panel-soft rounded-[1.25rem] px-4 py-3"
+                  class="hz-ledger-panel-soft rounded-md px-4 py-3"
                 >
                   <div class="text-sm font-black text-horizon-white">{{ trade.commodity || 'Unknown commodity' }}</div>
                   <div class="mt-1 text-xs uppercase tracking-[0.14em] text-text-muted">
@@ -2631,10 +2634,85 @@ function closeTransferHelpDialog() {
               </div>
             </div>
           </div>
+          <HorizonDisclosure class="hz-ledger-panel rounded-md p-2">
+            <template #label>Detailed Breakdown</template>
+            <div class="grid gap-3 p-2 sm:grid-cols-2 xl:grid-cols-3">
+              <div class="hz-ledger-panel-soft rounded-md p-4">
+                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Realized Profit</div>
+                <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.net_profit) }}</div>
+              </div>
+
+              <div class="hz-ledger-panel-soft rounded-md p-4">
+                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Trade Spend</div>
+                <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.trade_spend) }}</div>
+              </div>
+
+              <div class="hz-ledger-panel-soft rounded-md p-4">
+                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Commodity Value</div>
+                <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.commodity_inventory_value) }}</div>
+              </div>
+
+              <div class="hz-ledger-panel-soft rounded-md p-4">
+                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Gear And Components</div>
+                <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.gear_inventory_value) }}</div>
+              </div>
+
+              <div class="hz-ledger-panel-soft rounded-md p-4">
+                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Fleet Value</div>
+                <div class="mt-2 text-xl font-black text-horizon-white">{{ formatMoney(ledger.overview?.cards?.fleet_value) }}</div>
+              </div>
+            </div>
+          </HorizonDisclosure>
+
+          <HorizonDisclosure
+            v-if="cycleComparison"
+            class="hz-ledger-panel rounded-md p-2"
+          >
+            <template #label>Cycle Comparison</template>
+            <div class="flex flex-col gap-2 p-2 sm:flex-row sm:items-end sm:justify-between">
+              <div>
+                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Cycle Comparison</div>
+                <div class="mt-1 text-lg font-black text-horizon-white">
+                  {{ cycleComparison.focus.name }} vs {{ cycleComparison.baseline.name }}
+                </div>
+                <div class="mt-1 text-sm text-text-secondary">
+                  See how this cycle is stacking up against the one right before it.
+                </div>
+              </div>
+
+              <div class="text-xs text-text-muted">
+                {{ formatCycleRange(cycleComparison.focus) }}
+              </div>
+            </div>
+
+            <div class="grid gap-3 p-2 sm:grid-cols-2">
+              <div
+                v-for="metric in cycleComparison.metrics ?? []"
+                :key="metric.key"
+                class="hz-ledger-panel-soft rounded-md p-4"
+              >
+                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">{{ metric.label }}</div>
+                <div class="mt-2 text-lg font-black text-horizon-white">{{ formatMoney(metric.focus_value) }}</div>
+                <div class="mt-1 text-xs text-text-secondary">
+                  Last cycle: {{ formatMoney(metric.baseline_value) }}
+                </div>
+                <div class="mt-3 text-sm font-black" :class="comparisonDeltaClass(metric.delta)">
+                  {{ formatSignedMoney(metric.delta) }}
+                </div>
+                <div class="mt-1 text-[11px] uppercase tracking-[0.14em]" :class="comparisonDeltaClass(metric.delta)">
+                  {{ comparisonDeltaLabel(metric.delta) }}
+                </div>
+              </div>
+            </div>
+          </HorizonDisclosure>
+
+
         </div>
 
-        <aside class="space-y-5">
-          <div class="hz-ledger-panel rounded-[1.75rem] p-5">
+        <aside class="min-w-0 space-y-4">
+          <HorizonDisclosure v-if="cycleSummaries.length" class="hz-ledger-panel rounded-md p-2">
+            <template #label>Cycle Snapshots</template>
+            <div class="p-2">
             <div class="flex items-center justify-between gap-3">
               <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Cycle Snapshots</div>
               <div class="text-[11px] uppercase tracking-[0.14em] text-text-muted">
@@ -2646,7 +2724,7 @@ function closeTransferHelpDialog() {
               <div
                 v-for="cycle in cycleSummaries"
                 :key="`overview-cycle-${cycle.id}`"
-                class="rounded-[1.25rem] border px-4 py-3"
+                class="rounded-md border px-4 py-3"
                 :class="cycle.is_current
                   ? 'hz-ledger-panel-soft border-emerald-300/25 bg-emerald-300/8'
                   : 'hz-ledger-panel-soft'"
@@ -2660,7 +2738,7 @@ function closeTransferHelpDialog() {
                   </div>
 
                   <span
-                    class="rounded-full border px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em]"
+                    class="rounded-md border px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em]"
                     :class="cycle.is_current
                       ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-100'
                       : 'hz-ledger-panel-soft text-text-secondary'"
@@ -2700,15 +2778,16 @@ function closeTransferHelpDialog() {
                 </div>
               </div>
             </div>
-          </div>
+            </div>
+          </HorizonDisclosure>
 
-          <div class="hz-ledger-panel rounded-[1.75rem] p-5">
+          <div v-if="ledger.overview?.topCommodityTrades?.length" class="hz-ledger-panel rounded-md p-4">
             <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Top Commodities This View</div>
             <div class="mt-4 space-y-3">
               <div
                 v-for="row in ledger.overview?.topCommodityTrades ?? []"
                 :key="`overview-top-commodity-${row.label}`"
-                class="hz-ledger-panel-soft rounded-[1.25rem] px-4 py-3"
+                class="hz-ledger-panel-soft rounded-md px-4 py-3"
               >
                 <div class="flex items-center justify-between gap-3">
                   <div class="text-sm font-black text-horizon-white">{{ row.label }}</div>
@@ -2721,6 +2800,7 @@ function closeTransferHelpDialog() {
       </section>
 
       <section v-else-if="activeTab === 'transactions'" class="space-y-4">
+        <Teleport to="body">
         <HorizonDrawer v-if="canEditCurrentView && transactionDrawerOpen" close-label="Close transaction editor drawer" @close="closeTransactionDrawer">
           <template #header>
             <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">{{ transactionModeLabel }}</div>
@@ -2745,16 +2825,20 @@ function closeTransferHelpDialog() {
             />
 
             <HorizonInput v-model="transactionForm.amount" type="number" step="1" class="hz-input" placeholder="Amount" />
-            <input
+            <HorizonInput
               v-model="transactionForm.source_type"
               type="text"
-              list="transaction-source-suggestions"
-              class="hz-input"
+              aria-label="Source type"
               placeholder="Source type, like mining or refuel"
             />
-            <datalist id="transaction-source-suggestions">
-              <option v-for="source in transactionSourceSuggestions" :key="`transaction-source-${source}`" :value="source" />
-            </datalist>
+            <HorizonSelect
+              v-if="transactionSourceSuggestions.length"
+              :options="transactionSourceSuggestions.map(source => ({ value: source, label: source }))"
+              :model-value="transactionForm.source_type"
+              aria-label="Recent source types"
+              placeholder="Choose a recent source"
+              @update:model-value="transactionForm.source_type = $event"
+            />
             <HorizonInput v-model="transactionForm.description" type="text" class="hz-input" placeholder="Description" />
             <HorizonDateTimePicker
               v-model="transactionForm.transaction_date"
@@ -2802,8 +2886,9 @@ function closeTransferHelpDialog() {
             </div>
           </form>
         </HorizonDrawer>
+        </Teleport>
 
-        <aside v-if="!canEditCurrentView" class="hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+        <aside v-if="!canEditCurrentView" class="hz-ledger-panel rounded-md p-4 sm:p-5">
           <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Read Only</div>
           <h3 class="mt-1 text-xl font-black text-horizon-white">{{ readOnlySectionContent('Transaction', 'transactions').heading }}</h3>
           <p class="mt-2 text-sm text-text-secondary">
@@ -2811,69 +2896,57 @@ function closeTransferHelpDialog() {
           </p>
         </aside>
 
-        <div class="hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+        <div class="hz-ledger-panel overflow-visible rounded-md p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Transaction Log</div>
+            <div>
+              <h2 ref="ledgerListHeading" tabindex="-1" class="hz-title-lg scroll-mt-20">Transaction Log</h2>
+            </div>
             <HorizonButton v-if="canEditCurrentView" type="button" size="sm" @click="openTransactionDrawer">
               New Transaction
             </HorizonButton>
           </div>
-          <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div class="space-y-3">
-              <div class="text-sm text-text-secondary">
-                {{ transactionResultsLabel }}
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button
+          <div class="mt-3 grid items-end gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
+            <HorizonInput v-model="transactionSearch" type="search" aria-label="Search transactions" placeholder="Search transactions or operations" />
+            <div class="flex flex-wrap items-center gap-2">
+              <HorizonSelect v-model="transactionTypeFilter" :options="[{ label: 'All Types', value: '' }, ...transactionTypeOptions]" aria-label="Transaction type filter" size="sm" class="min-w-28" />
+              <div class="flex flex-wrap gap-1">
+                <HorizonButton
                   v-for="option in operationEntryFilterOptions"
                   :key="`transaction-filter-${option.value}`"
                   type="button"
-                  class="rounded-full border px-3 py-1 text-xs font-semibold transition"
-                  :class="transactionEntryFilter === option.value
-                    ? 'border-[color:var(--horizon-sunset-blue)]/40 bg-[color:var(--horizon-sunset-blue)]/12 text-horizon-white'
-                    : 'border-white/[0.08] bg-white/[0.024] text-text-secondary hover:text-horizon-white'"
+                  size="xs"
+                  :variant="transactionEntryFilter === option.value ? 'primary' : 'ghost'"
+                  :aria-pressed="transactionEntryFilter === option.value"
                   @click="transactionEntryFilter = option.value"
                 >
                   {{ option.label }}
-                </button>
+                </HorizonButton>
               </div>
             </div>
-            <div class="w-full sm:w-80">
-              <label class="sr-only" for="ledger-transaction-search">Search transactions</label>
-              <HorizonInput
-                id="ledger-transaction-search"
-                v-model="transactionSearch"
-                type="search"
-                class="hz-input"
-                placeholder="Search transactions or operations"
-              />
-            </div>
           </div>
-          <div v-if="filteredTransactions.length" class="mt-4 space-y-3">
+          <p class="mt-2 text-xs text-text-secondary" role="status">{{ transactionResultsLabel }}</p>
+          <div v-if="filteredTransactions.length" class="mt-3 divide-y divide-white/[0.08] border-t border-white/[0.08]">
             <article
-              v-for="transaction in filteredTransactions"
+              v-for="transaction in paginatedLedgerRecords('transactions')"
               :key="transaction.id"
-              class="hz-ledger-panel-soft rounded-[1.25rem] p-4"
-              :class="editingTransactionId === transaction.id
-                ? 'border-[color:var(--horizon-sunset-blue)]/40'
-                : 'border-white/[0.055]'"
+              class="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+              :class="{ 'bg-white/[0.035]': editingTransactionId === transaction.id }"
             >
-              <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                <div>
-                  <div class="text-base font-black text-horizon-white">{{ transaction.description }}</div>
+                <div class="min-w-0">
+                  <h3 class="break-words text-sm font-bold text-horizon-white">{{ transaction.description }}</h3>
                   <div class="mt-1 text-xs uppercase tracking-[0.14em] text-text-muted">
                     {{ transaction.type }}<span v-if="transaction.source_type"> • {{ transaction.source_type }}</span>
                   </div>
                   <div v-if="transaction.is_operation_settlement || transaction.operation_title" class="mt-2 flex flex-wrap items-center gap-2">
                     <span
                       v-if="transaction.is_operation_settlement"
-                      class="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100"
+                      class="rounded-md border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100"
                     >
                       Operation
                     </span>
                     <span
                       v-if="transaction.operation_title"
-                      class="rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary"
+                      class="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary"
                     >
                       {{ transaction.operation_title }}
                     </span>
@@ -2881,18 +2954,16 @@ function closeTransferHelpDialog() {
                   <div v-if="transaction.related_reference" class="mt-2 text-sm text-text-secondary">
                     <span v-if="transaction.related_reference">{{ transaction.related_reference }}</span>
                   </div>
-                  <div v-if="transaction.notes" class="mt-3 whitespace-pre-line text-sm text-text-secondary">
+                  <div v-if="transaction.notes" class="mt-1 whitespace-pre-line break-words text-xs text-text-secondary">
                     {{ transaction.notes }}
                   </div>
                 </div>
 
-                <div class="text-right">
-                  <div class="text-base font-black text-horizon-white">{{ formatMoney(transaction.amount) }}</div>
+                <div class="sm:text-right">
+                  <div class="text-base font-black tabular-nums" :class="moneyTone(transactionDisplayAmount(transaction))">{{ formatSignedMoney(transactionDisplayAmount(transaction)) }}</div>
                   <div class="mt-1 text-xs text-text-muted">{{ formatDate(transaction.transaction_date) }}</div>
                 </div>
-              </div>
-
-              <div v-if="canEditCurrentView" class="mt-4 flex flex-wrap justify-end gap-2">
+              <div v-if="canEditCurrentView" class="flex flex-wrap gap-1 sm:col-span-2 sm:justify-end">
                 <HorizonButton v-if="!transaction.is_transfer" type="button" size="sm" variant="ghost" @click="startTransactionEdit(transaction)">
                   Edit
                 </HorizonButton>
@@ -2901,7 +2972,7 @@ function closeTransferHelpDialog() {
                 </HorizonButton>
                 <div
                   v-if="transaction.is_transfer"
-                  class="rounded-full border border-amber-300/20 bg-amber-300/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-100"
+                  class="rounded-md border border-amber-300/20 bg-amber-300/10 px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-100"
                 >
                   Locked transfer record
                 </div>
@@ -2909,7 +2980,7 @@ function closeTransferHelpDialog() {
                   v-if="!transaction.is_transfer"
                   type="button"
                   size="sm"
-                  variant="danger"
+                  variant="ghostDanger"
                   @click="deleteLedgerRecord(transactionDestroyHref(transaction.id), 'Delete this transaction?', resetTransactionForm)"
                 >
                   Delete
@@ -2918,21 +2989,31 @@ function closeTransferHelpDialog() {
             </article>
           </div>
 
-          <div v-if="!filteredTransactions.length" class="mt-4 rounded-[1.25rem] border border-dashed border-white/10 px-4 py-6 text-sm text-text-secondary">
-            No transaction entries match that filter yet.
-          </div>
         </div>
       </section>
 
       <section v-else-if="activeTab === 'transfers'" class="space-y-4">
+        <header class="hz-ledger-panel flex flex-wrap items-center justify-between gap-3 rounded-md p-4">
+          <div>
+            <h2 class="hz-title-lg">Transfers</h2>
+            <p class="mt-1 text-sm text-text-secondary">
+              {{ pendingTransferCount ? `${pendingTransferCount} pending · ${transferApprovalCount} ready for your review` : 'No pending transfers.' }}
+            </p>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <HorizonButton v-if="canTransferFunds" type="button" size="sm" @click="openFundTransferDrawer">New Fund Transfer</HorizonButton>
+            <HorizonButton v-if="canTransferInventory" type="button" size="sm" :variant="canTransferFunds ? 'ghost' : 'primary'" @click="openInventoryTransferDrawer">New Inventory Move</HorizonButton>
+            <HorizonButton type="button" size="sm" variant="ghost" aria-haspopup="dialog" @click="openTransferHelpDialog">How Transfers Work</HorizonButton>
+          </div>
+        </header>
         <div class="relative z-10 flex flex-col gap-4">
-          <div v-if="pendingFundTransfers.length" class="hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+          <div v-if="pendingFundTransfers.length" class="hz-ledger-panel rounded-md p-4 sm:p-5">
             <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Pending Fund Requests</div>
             <div class="mt-4 space-y-3">
               <article
                 v-for="transfer in pendingFundTransfers"
                 :key="`pending-fund-${transfer.id}`"
-                class="hz-ledger-panel-soft rounded-[1.25rem] p-4"
+                class="hz-ledger-panel-soft rounded-md p-4"
               >
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
@@ -2964,7 +3045,7 @@ function closeTransferHelpDialog() {
                   <div class="flex flex-wrap gap-2">
                     <span
                       v-if="!transfer.can_approve"
-                      class="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary"
+                      class="rounded-md border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary"
                     >
                       Waiting on approval
                     </span>
@@ -2982,13 +3063,13 @@ function closeTransferHelpDialog() {
             </div>
           </div>
 
-          <div v-if="pendingInventoryTransfers.length" class="hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+          <div v-if="pendingInventoryTransfers.length" class="hz-ledger-panel rounded-md p-4 sm:p-5">
             <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Pending Inventory Requests</div>
             <div class="mt-4 space-y-3">
               <article
                 v-for="transfer in pendingInventoryTransfers"
                 :key="`pending-inventory-${transfer.id}`"
-                class="hz-ledger-panel-soft rounded-[1.25rem] p-4"
+                class="hz-ledger-panel-soft rounded-md p-4"
               >
                 <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
                   <div>
@@ -3020,7 +3101,7 @@ function closeTransferHelpDialog() {
                   <div class="flex flex-wrap gap-2">
                     <span
                       v-if="!transfer.can_approve"
-                      class="rounded-full border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary"
+                      class="rounded-md border border-white/10 bg-white/[0.04] px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary"
                     >
                       Waiting on approval
                     </span>
@@ -3038,10 +3119,11 @@ function closeTransferHelpDialog() {
             </div>
           </div>
 
-          <div v-if="recentFundTransfers.length" class="order-3 hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+          <div v-if="recentFundTransfers.length" class="order-3 hz-ledger-panel rounded-md p-4 sm:p-5">
             <button
               type="button"
               class="flex w-full items-start justify-between gap-4 text-left"
+              :aria-expanded="isTransferPanelOpen('recent')"
               @click="toggleTransferPanel('recent')"
             >
               <div>
@@ -3055,12 +3137,12 @@ function closeTransferHelpDialog() {
                 </div>
               </div>
 
-              <div class="hz-ledger-panel-soft mt-1 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary">
+              <div class="hz-ledger-panel-soft mt-1 rounded-md px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary">
                 {{ isTransferPanelOpen('recent') ? 'Close' : 'Open' }}
               </div>
             </button>
 
-            <div v-if="isTransferPanelOpen('recent')" class="mt-4 overflow-hidden rounded-[1.25rem] border border-white/10">
+            <div v-if="isTransferPanelOpen('recent')" class="mt-4 overflow-hidden rounded-md border border-white/10">
               <article
                 v-for="transfer in paginatedRecentFundTransfers"
                 :key="`recent-fund-${transfer.id}`"
@@ -3072,7 +3154,7 @@ function closeTransferHelpDialog() {
                       <div class="truncate text-sm font-black text-horizon-white">
                         {{ transfer.description || 'Completed transfer' }}
                       </div>
-                      <span class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary">
+                      <span class="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary">
                         {{ transfer.status === 'reversed' ? 'Reversed' : 'Completed' }}
                       </span>
                     </div>
@@ -3127,10 +3209,11 @@ function closeTransferHelpDialog() {
             </div>
           </div>
 
-          <div v-if="recentInventoryTransfers.length" class="order-4 hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+          <div v-if="recentInventoryTransfers.length" class="order-4 hz-ledger-panel rounded-md p-4 sm:p-5">
             <button
               type="button"
               class="flex w-full items-start justify-between gap-4 text-left"
+              :aria-expanded="isTransferPanelOpen('recentInventory')"
               @click="toggleTransferPanel('recentInventory')"
             >
               <div>
@@ -3144,12 +3227,12 @@ function closeTransferHelpDialog() {
                 </div>
               </div>
 
-              <div class="hz-ledger-panel-soft mt-1 rounded-full px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary">
+              <div class="hz-ledger-panel-soft mt-1 rounded-md px-3 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary">
                 {{ isTransferPanelOpen('recentInventory') ? 'Close' : 'Open' }}
               </div>
             </button>
 
-            <div v-if="isTransferPanelOpen('recentInventory')" class="mt-4 overflow-hidden rounded-[1.25rem] border border-white/10">
+            <div v-if="isTransferPanelOpen('recentInventory')" class="mt-4 overflow-hidden rounded-md border border-white/10">
               <article
                 v-for="transfer in paginatedRecentInventoryTransfers"
                 :key="`recent-inventory-${transfer.id}`"
@@ -3161,7 +3244,7 @@ function closeTransferHelpDialog() {
                       <div class="truncate text-sm font-black text-horizon-white">
                         {{ transfer.item_label || transfer.description || 'Completed item transfer' }}
                       </div>
-                      <span class="rounded-full border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary">
+                      <span class="rounded-md border border-white/10 bg-white/[0.04] px-2 py-0.5 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary">
                         {{ transfer.status === 'reversed' ? 'Reversed' : 'Completed' }}
                       </span>
                     </div>
@@ -3207,6 +3290,7 @@ function closeTransferHelpDialog() {
             </div>
           </div>
 
+          <Teleport to="body">
           <HorizonDrawer v-if="canTransferFunds && fundTransferDrawerOpen" close-label="Close fund transfer drawer" @close="closeFundTransferDrawer">
             <template #header>
               <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Move Funds</div>
@@ -3235,7 +3319,7 @@ function closeTransferHelpDialog() {
 
               <div
                 v-if="selectedTransferTarget?.description"
-                class="hz-ledger-panel-soft rounded-[1rem] px-3 py-2 text-xs text-text-secondary"
+                class="hz-ledger-panel-soft rounded-md px-3 py-2 text-xs text-text-secondary"
               >
                 {{ selectedTransferTarget.description }}
               </div>
@@ -3267,33 +3351,6 @@ function closeTransferHelpDialog() {
             </form>
           </HorizonDrawer>
 
-          <div v-if="canTransferFunds || canTransferInventory" class="relative z-20 order-2 grid gap-4 lg:grid-cols-2">
-          <div v-if="canTransferFunds" class="hz-ledger-panel overflow-visible rounded-[1.75rem] p-4 sm:p-5">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Move Funds</div>
-              <HorizonButton type="button" size="sm" @click="openFundTransferDrawer">
-                New Fund Transfer
-              </HorizonButton>
-            </div>
-
-            <div class="mt-1 flex items-center gap-2">
-              <h3 class="text-xl font-black text-horizon-white">Funds Transfer</h3>
-              <button
-                type="button"
-                class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[11px] font-black text-text-secondary transition hover:border-sky-300/30 hover:bg-sky-300/10 hover:text-horizon-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/50"
-                aria-label="How transfers work"
-                aria-haspopup="dialog"
-                :aria-expanded="transferHelpDialogOpen ? 'true' : 'false'"
-                @click="openTransferHelpDialog"
-              >
-                ?
-              </button>
-            </div>
-            <p class="mt-2 text-sm text-text-secondary">
-              Send funds out of {{ ledger.account?.name }} as an approval request. Horizon writes the matching in and out records after the destination approves it.
-            </p>
-          </div>
-
           <HorizonDrawer v-if="canTransferInventory && inventoryTransferDrawerOpen" close-label="Close inventory transfer drawer" @close="closeInventoryTransferDrawer">
             <template #header>
               <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Move Inventory</div>
@@ -3324,14 +3381,14 @@ function closeTransferHelpDialog() {
 
               <div
                 v-if="selectedInventoryTransferTarget?.description"
-                class="hz-ledger-panel-soft rounded-[1rem] px-3 py-2 text-xs text-text-secondary"
+                class="hz-ledger-panel-soft rounded-md px-3 py-2 text-xs text-text-secondary"
               >
                 {{ selectedInventoryTransferTarget.description }}
               </div>
 
               <div class="grid gap-3 sm:grid-cols-2">
                 <HorizonInput v-model="inventoryTransferForm.quantity" type="number" step="1" min="1" class="hz-input" placeholder="Quantity to move" />
-                <div class="hz-ledger-panel-soft rounded-[1rem] px-3 py-3 text-sm text-text-secondary">
+                <div class="hz-ledger-panel-soft rounded-md px-3 py-3 text-sm text-text-secondary">
                   <div class="text-[10px] font-bold uppercase tracking-[0.16em] text-text-muted">Available</div>
                   <div class="mt-1 font-black text-horizon-white">
                     {{ selectedInventoryTransferItem ? `${formatLedgerQuantity(selectedInventoryTransferItem.quantity)} ${selectedInventoryTransferItem.unit_label}` : 'Choose an item' }}
@@ -3357,41 +3414,14 @@ function closeTransferHelpDialog() {
               </div>
             </form>
           </HorizonDrawer>
+          </Teleport>
 
-          <div v-if="canTransferInventory" class="hz-ledger-panel overflow-visible rounded-[1.75rem] p-4 sm:p-5">
-            <div class="flex flex-wrap items-center justify-between gap-3">
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Move Inventory</div>
-              <HorizonButton type="button" size="sm" @click="openInventoryTransferDrawer">
-                New Inventory Move
-              </HorizonButton>
-            </div>
-
-            <div class="mt-1 flex items-center gap-2">
-              <h3 class="text-xl font-black text-horizon-white">Inventory Transfer</h3>
-              <button
-                type="button"
-                class="inline-flex h-6 w-6 items-center justify-center rounded-full border border-white/15 bg-white/5 text-[11px] font-black text-text-secondary transition hover:border-sky-300/30 hover:bg-sky-300/10 hover:text-horizon-white focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-sky-300/50"
-                aria-label="How transfers work"
-                aria-haspopup="dialog"
-                :aria-expanded="transferHelpDialogOpen ? 'true' : 'false'"
-                @click="openTransferHelpDialog"
-              >
-                ?
-              </button>
-            </div>
-            <p class="mt-2 text-sm text-text-secondary">
-              Move tracked cargo, components, or gear into another ledger as an approval request while keeping the original cycle history attached to the item.
-            </p>
-          </div>
-          </div>
-
-          <div v-if="!canTransferFunds && !canTransferInventory" class="order-2 hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Transfers Locked</div>
-            <h3 class="mt-1 text-xl font-black text-horizon-white">{{ isHistoryView ? 'Archived Cycle View' : 'No Available Destinations' }}</h3>
+          <div v-if="!canTransferFunds && !canTransferInventory" class="order-2 hz-ledger-panel rounded-md p-4 sm:p-5">
+            <h3 class="text-base font-bold text-horizon-white">{{ isHistoryView ? 'Archived Cycle View' : !canEditLedger ? 'Read-Only Access' : 'No Available Destinations' }}</h3>
             <p class="mt-2 text-sm text-text-secondary">
               {{ isHistoryView
                 ? 'Transfers are locked while you are viewing archived cycle history. Switch back to the current cycle to move funds or inventory.'
-                : 'No eligible destinations are available for this ledger right now.' }}
+                : !canEditLedger ? 'Only ledger managers can start transfers from this account.' : 'No eligible destinations are available for this ledger right now.' }}
             </p>
           </div>
         </div>
@@ -3399,6 +3429,7 @@ function closeTransferHelpDialog() {
       </section>
 
       <section v-else-if="activeTab === 'trades'" class="space-y-4">
+        <Teleport to="body">
         <HorizonDrawer v-if="canEditCurrentView && tradeDrawerOpen && !waitingEditor" close-label="Close trade editor drawer" @close="closeTradeDrawer">
           <template #header>
             <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">{{ tradeModeLabel }}</div>
@@ -3427,7 +3458,7 @@ function closeTransferHelpDialog() {
 
             <div
               v-if="selectedTradePricing"
-              class="hz-ledger-panel-soft rounded-[1rem] px-3 py-2 text-xs text-text-secondary"
+              class="hz-ledger-panel-soft rounded-md px-3 py-2 text-xs text-text-secondary"
             >
               <div v-if="selectedTradePricing.buy_price_per_unit !== null">
                 Best known buy: {{ formatMoney(selectedTradePricing.buy_price_per_unit) }} per unit
@@ -3441,7 +3472,7 @@ function closeTransferHelpDialog() {
 
             <div
               v-if="tradeRouteAssist"
-              class="rounded-[1rem] border border-emerald-300/15 bg-emerald-300/5 px-3 py-2 text-xs text-emerald-50"
+              class="rounded-md border border-emerald-300/15 bg-emerald-300/5 px-3 py-2 text-xs text-emerald-50"
             >
               <div v-if="tradeRouteAssist.marginPerUnit !== null">
                 Rough margin: {{ formatMoney(tradeRouteAssist.marginPerUnit) }} per {{ tradeForm.unit_type || 'unit' }}
@@ -3493,8 +3524,9 @@ function closeTransferHelpDialog() {
             </div>
           </form>
         </HorizonDrawer>
+        </Teleport>
 
-        <aside v-if="!canEditCurrentView" class="hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+        <aside v-if="!canEditCurrentView" class="hz-ledger-panel rounded-md p-4 sm:p-5">
           <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Read Only</div>
           <h3 class="mt-1 text-xl font-black text-horizon-white">{{ readOnlySectionContent('Trade', 'trade runs').heading }}</h3>
           <p class="mt-2 text-sm text-text-secondary">
@@ -3502,43 +3534,42 @@ function closeTransferHelpDialog() {
           </p>
         </aside>
 
-        <div class="hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+        <div class="hz-ledger-panel overflow-visible rounded-md p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Trade Runs</div>
+            <div>
+              <h2 ref="ledgerListHeading" tabindex="-1" class="hz-title-lg scroll-mt-20">Trade Runs</h2>
+            </div>
             <HorizonButton v-if="canEditCurrentView" type="button" size="sm" @click="openTradeDrawer">
               New Trade
             </HorizonButton>
           </div>
-          <div class="mt-4 space-y-3">
+          <div class="mt-3 grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
+            <HorizonInput v-model="tradeSearch" type="search" aria-label="Search trades" placeholder="Search commodities, terminals, or ships" />
+            <HorizonSelect v-model="tradeResultFilter" :options="tradeResultOptions" aria-label="Trade result filter" size="sm" />
+          </div>
+          <p class="mt-2 text-xs text-text-secondary" role="status">{{ ledgerPageRange('trades', 'trade runs') }}</p>
+          <div v-if="filteredTrades.length" class="mt-3 divide-y divide-white/[0.08] border-t border-white/[0.08]">
             <article
-              v-for="trade in ledger.trades ?? []"
+              v-for="trade in paginatedLedgerRecords('trades')"
               :key="trade.id"
-              class="hz-ledger-panel-soft rounded-[1.25rem] p-4"
-              :class="editingTradeId === trade.id
-                ? 'border-[color:var(--horizon-sunset-blue)]/40'
-                : 'border-white/[0.055]'"
+              class="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+              :class="{ 'bg-white/[0.035]': editingTradeId === trade.id }"
             >
-              <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                <div>
-                  <div class="text-base font-black text-horizon-white">{{ trade.commodity || 'Unknown commodity' }}</div>
-                  <div class="mt-1 text-xs uppercase tracking-[0.14em] text-text-muted">
-                    {{ formatLedgerQuantity(trade.quantity) }} {{ trade.unit_type }}
-                  </div>
-                  <div class="mt-2 text-sm text-text-secondary">
-                    Cost {{ formatMoney(trade.total_cost) }} • Revenue {{ formatMoney(trade.total_revenue) }}
-                  </div>
-                  <div v-if="trade.notes" class="mt-3 whitespace-pre-line text-sm text-text-secondary">
-                    {{ trade.notes }}
-                  </div>
-                </div>
-
-                <div class="text-right">
-                  <div class="text-base font-black text-horizon-white">{{ formatMoney(trade.profit) }}</div>
-                  <div class="mt-1 text-xs text-text-muted">{{ formatDate(trade.trade_date) }}</div>
-                </div>
+              <div class="min-w-0">
+                <h3 class="break-words text-sm font-bold text-horizon-white">{{ trade.commodity || 'Unknown commodity' }}</h3>
+                <p v-if="trade.buy_terminal || trade.sell_terminal" class="mt-1 break-words text-xs text-text-secondary">
+                  {{ trade.buy_terminal || 'Buy terminal not set' }} &rarr; {{ trade.sell_terminal || 'Sell terminal not set' }}
+                </p>
+                <p class="mt-1 text-xs text-text-muted">{{ formatLedgerQuantity(trade.quantity) }} {{ trade.unit_type }}<span v-if="trade.ship_asset"> &middot; {{ trade.ship_asset }}</span></p>
+                <p v-if="trade.notes" class="mt-1 whitespace-pre-line break-words text-xs text-text-secondary">{{ trade.notes }}</p>
+              </div>
+              <div class="sm:text-right">
+                <div class="text-base font-black tabular-nums" :class="moneyTone(trade.profit)">{{ formatSignedMoney(trade.profit) }}</div>
+                <p class="mt-1 text-xs text-text-secondary">Cost {{ formatMoney(trade.total_cost) }} &middot; Revenue {{ formatMoney(trade.total_revenue) }}</p>
+                <p class="mt-1 text-xs text-text-muted">{{ formatDate(trade.trade_date) }}</p>
               </div>
 
-              <div v-if="canEditCurrentView" class="mt-4 flex flex-wrap justify-end gap-2">
+              <div v-if="canEditCurrentView" class="flex flex-wrap gap-1 sm:col-span-2 sm:justify-end">
                 <HorizonButton type="button" size="sm" variant="ghost" @click="startTradeEdit(trade)">
                   Edit
                 </HorizonButton>
@@ -3548,7 +3579,7 @@ function closeTransferHelpDialog() {
                 <HorizonButton
                   type="button"
                   size="sm"
-                  variant="danger"
+                  variant="ghostDanger"
                   @click="deleteLedgerRecord(tradeDestroyHref(trade.id), 'Delete this trade run?', resetTradeForm)"
                 >
                   Delete
@@ -3556,10 +3587,14 @@ function closeTransferHelpDialog() {
               </div>
             </article>
           </div>
+          <p v-else class="mt-4 rounded-md border border-dashed border-white/10 p-4 text-sm text-text-secondary">
+            {{ trades.length ? 'No trade runs match these filters.' : 'No trade runs in this cycle view.' }}
+          </p>
         </div>
       </section>
 
       <section v-else-if="activeTab === 'inventory'" class="space-y-4">
+        <Teleport to="body">
         <HorizonDrawer v-if="canEditCurrentView && inventoryDrawerOpen && !waitingEditor" close-label="Close inventory editor drawer" @close="closeInventoryDrawer">
           <template #header>
             <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">{{ inventoryModeLabel }}</div>
@@ -3595,7 +3630,7 @@ function closeTransferHelpDialog() {
 
             <div
               v-if="selectedInventorySuggestion"
-              class="hz-ledger-panel-soft rounded-[1rem] px-3 py-2 text-xs text-text-secondary"
+              class="hz-ledger-panel-soft rounded-md px-3 py-2 text-xs text-text-secondary"
             >
               <div v-if="selectedInventorySuggestion.unit_purchase_price !== null">
                 Suggested buy value: {{ formatMoney(selectedInventorySuggestion.unit_purchase_price) }} per {{ selectedInventorySuggestion.unit_label || 'unit' }}
@@ -3643,8 +3678,9 @@ function closeTransferHelpDialog() {
             </div>
           </form>
         </HorizonDrawer>
+        </Teleport>
 
-        <aside v-if="!canEditCurrentView" class="hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+        <aside v-if="!canEditCurrentView" class="hz-ledger-panel rounded-md p-4 sm:p-5">
           <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Read Only</div>
           <h3 class="mt-1 text-xl font-black text-horizon-white">{{ readOnlySectionContent('Inventory', 'inventory records').heading }}</h3>
           <p class="mt-2 text-sm text-text-secondary">
@@ -3652,99 +3688,82 @@ function closeTransferHelpDialog() {
           </p>
         </aside>
 
-        <div class="hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+        <div class="hz-ledger-panel overflow-visible rounded-md p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Inventory Records</div>
+            <div>
+              <h2 ref="ledgerListHeading" tabindex="-1" class="hz-title-lg scroll-mt-20">Inventory Records</h2>
+            </div>
             <HorizonButton v-if="canEditCurrentView" type="button" size="sm" @click="openInventoryDrawer">
               New Inventory
             </HorizonButton>
           </div>
-          <div class="mt-4 flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-            <div class="space-y-3">
-              <div class="text-sm text-text-secondary">
-                {{ inventoryResultsLabel }}
-              </div>
-              <div class="flex flex-wrap gap-2">
-                <button
+          <div class="mt-3 grid items-end gap-2 md:grid-cols-[minmax(0,1fr)_auto]">
+            <HorizonInput v-model="inventorySearch" type="search" aria-label="Search inventory" placeholder="Search items, categories, or locations" />
+            <div class="flex flex-wrap items-center gap-2">
+              <HorizonSelect v-model="inventorySourceFilter" :options="[{ label: 'All Sources', value: '' }, ...inventorySourceTypeOptions]" aria-label="Inventory source filter" size="sm" class="min-w-28" />
+              <div class="flex flex-wrap gap-1">
+                <HorizonButton
                   v-for="option in operationEntryFilterOptions"
                   :key="`inventory-filter-${option.value}`"
                   type="button"
-                  class="rounded-full border px-3 py-1 text-xs font-semibold transition"
-                  :class="inventoryEntryFilter === option.value
-                    ? 'border-[color:var(--horizon-sunset-blue)]/40 bg-[color:var(--horizon-sunset-blue)]/12 text-horizon-white'
-                    : 'border-white/[0.08] bg-white/[0.024] text-text-secondary hover:text-horizon-white'"
+                  size="xs"
+                  :variant="inventoryEntryFilter === option.value ? 'primary' : 'ghost'"
+                  :aria-pressed="inventoryEntryFilter === option.value"
                   @click="inventoryEntryFilter = option.value"
                 >
                   {{ option.label }}
-                </button>
+                </HorizonButton>
               </div>
             </div>
-            <div class="w-full sm:w-80">
-              <label class="sr-only" for="ledger-inventory-search">Search inventory</label>
-              <HorizonInput
-                id="ledger-inventory-search"
-                v-model="inventorySearch"
-                type="search"
-                class="hz-input"
-                placeholder="Search inventory"
-              />
-            </div>
           </div>
+          <p class="mt-2 text-xs text-text-secondary" role="status">{{ inventoryResultsLabel }}</p>
 
-          <div v-if="paginatedInventoryItems.length" class="mt-4 space-y-3">
+          <div v-if="filteredInventoryItems.length" class="mt-3 divide-y divide-white/[0.08] border-t border-white/[0.08]">
             <article
-              v-for="item in paginatedInventoryItems"
+              v-for="item in paginatedLedgerRecords('inventory')"
               :key="item.id"
-              class="hz-ledger-panel-soft rounded-[1.25rem] p-4"
-              :class="editingInventoryItemId === item.id
-                ? 'border-[color:var(--horizon-sunset-blue)]/40'
-                : 'border-white/[0.055]'"
+              class="grid gap-2 py-3 sm:grid-cols-[minmax(0,1fr)_auto]"
+              :class="{ 'bg-white/[0.035]': editingInventoryItemId === item.id }"
             >
-              <div class="flex flex-col gap-3 lg:flex-row lg:items-start lg:justify-between">
-                <div>
-                  <div class="text-base font-black text-horizon-white">{{ item.reference_label || 'Custom entry' }}</div>
-                  <div class="mt-1 text-xs uppercase tracking-[0.14em] text-text-muted">
-                    {{ item.source_type }}<span v-if="item.category"> • {{ item.category }}</span> • {{ formatLedgerQuantity(item.quantity) }} {{ item.unit_label || 'units' }}
+                <div class="min-w-0">
+                  <h3 class="break-words text-sm font-bold text-horizon-white">{{ item.reference_label || 'Custom entry' }}</h3>
+                  <div class="mt-1 break-words text-xs text-text-muted">
+                    {{ formatLedgerStatus(item.source_type) }}<span v-if="item.category"> &middot; {{ item.category }}</span><span v-if="item.location_name"> &middot; {{ item.location_name }}</span>
                   </div>
                   <div v-if="item.is_operation_settlement || item.operation_title" class="mt-2 flex flex-wrap items-center gap-2">
                     <span
                       v-if="item.is_operation_settlement"
-                      class="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100"
+                      class="rounded-md border border-emerald-300/20 bg-emerald-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-emerald-100"
                     >
                       Operation Loot
                     </span>
                     <span
                       v-if="item.operation_title"
-                      class="rounded-full border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary"
+                      class="rounded-md border border-white/[0.08] bg-white/[0.03] px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-text-secondary"
                     >
                       {{ item.operation_title }}
                     </span>
                   </div>
-                  <div class="mt-2 text-sm text-text-secondary">
-                    <span v-if="item.location_name">{{ item.location_name }}</span>
-                  </div>
-                  <div v-if="item.notes" class="mt-3 whitespace-pre-line text-sm text-text-secondary">
+                  <div v-if="item.notes" class="mt-1 whitespace-pre-line break-words text-xs text-text-secondary">
                     {{ item.notes }}
                   </div>
                 </div>
 
-                <div class="text-right">
-                  <div class="text-sm font-black text-horizon-white">{{ item.estimated_value !== null ? formatMoney(item.estimated_value) : 'No estimate' }}</div>
-                  <div class="mt-1 text-xs text-text-muted">{{ formatLedgerStatus(item.status) }}</div>
+                <div class="sm:text-right">
+                  <div class="text-sm font-black tabular-nums text-horizon-white">{{ formatLedgerQuantity(item.quantity) }} {{ item.unit_label || 'units' }}</div>
+                  <div class="mt-1 text-xs text-text-muted">{{ item.estimated_value !== null ? formatMoney(item.estimated_value) : 'No estimate' }} &middot; {{ formatLedgerStatus(item.status) }}</div>
                   <div v-if="item.provenance_locked" class="mt-2">
-                    <span class="rounded-full border border-amber-300/20 bg-amber-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-100">
+                    <span class="rounded-md border border-amber-300/20 bg-amber-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-amber-100">
                       {{ item.is_operation_settlement ? 'Operation receipt' : 'Transfer locked' }}
                     </span>
                   </div>
                   <div v-if="item.estimated_value_source === 'uex_estimate'" class="mt-2">
-                    <span class="rounded-full border border-sky-300/20 bg-sky-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-100">
+                    <span class="rounded-md border border-sky-300/20 bg-sky-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-100">
                       UEX estimate
                     </span>
                   </div>
                 </div>
-              </div>
-
-              <div v-if="canEditCurrentView" class="mt-4 flex flex-wrap justify-end gap-2">
+              <div v-if="canEditCurrentView" class="flex flex-wrap gap-1 sm:col-span-2 sm:justify-end">
                 <HorizonButton v-if="!item.provenance_locked" type="button" size="sm" variant="ghost" @click="startInventoryEdit(item)">
                   Edit
                 </HorizonButton>
@@ -3755,7 +3774,7 @@ function closeTransferHelpDialog() {
                   v-if="!item.provenance_locked"
                   type="button"
                   size="sm"
-                  variant="danger"
+                  variant="ghostDanger"
                   @click="deleteLedgerRecord(inventoryDestroyHref(item.id), 'Delete this inventory record?', resetInventoryForm)"
                 >
                   Delete
@@ -3764,39 +3783,11 @@ function closeTransferHelpDialog() {
             </article>
           </div>
 
-          <div v-else class="mt-4 rounded-[1.25rem] border border-dashed border-white/10 px-4 py-6 text-sm text-text-secondary">
-            No inventory records match that filter yet.
-          </div>
-
-          <div v-if="inventoryPageCount > 1" class="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-white/10 pt-4">
-            <div class="text-xs uppercase tracking-[0.14em] text-text-muted">
-              Page {{ inventoryPage }} of {{ inventoryPageCount }}
-            </div>
-            <div class="flex flex-wrap gap-2">
-              <HorizonButton
-                type="button"
-                size="sm"
-                variant="ghost"
-                :disabled="inventoryPage === 1"
-                @click="inventoryPage = Math.max(1, inventoryPage - 1)"
-              >
-                Previous
-              </HorizonButton>
-              <HorizonButton
-                type="button"
-                size="sm"
-                variant="ghost"
-                :disabled="inventoryPage === inventoryPageCount"
-                @click="inventoryPage = Math.min(inventoryPageCount, inventoryPage + 1)"
-              >
-                Next
-              </HorizonButton>
-            </div>
-          </div>
         </div>
       </section>
 
       <section v-else-if="activeTab === 'ships'" class="space-y-4">
+        <Teleport to="body">
         <HorizonDrawer v-if="canEditCurrentView && shipDrawerOpen && !waitingEditor" close-label="Close ship editor drawer" @close="closeShipDrawer">
           <template #header>
             <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">{{ shipModeLabel }}</div>
@@ -3825,7 +3816,7 @@ function closeTransferHelpDialog() {
 
             <div
               v-if="selectedShipReference?.image_url"
-              class="hz-ledger-panel-soft overflow-hidden rounded-[1rem] border border-white/[0.08]"
+              class="hz-ledger-panel-soft overflow-hidden rounded-md border border-white/[0.08]"
             >
               <img
                 :src="selectedShipReference.image_url"
@@ -3852,7 +3843,7 @@ function closeTransferHelpDialog() {
 
             <div
               v-if="selectedShipPricing"
-              class="hz-ledger-panel-soft rounded-[1rem] px-3 py-2 text-xs text-text-secondary"
+              class="hz-ledger-panel-soft rounded-md px-3 py-2 text-xs text-text-secondary"
             >
               <div v-if="selectedShipPricing.purchase_price !== null">
                 Best known purchase price: {{ formatMoney(selectedShipPricing.purchase_price) }}
@@ -3901,8 +3892,9 @@ function closeTransferHelpDialog() {
             </div>
           </form>
         </HorizonDrawer>
+        </Teleport>
 
-        <aside v-if="!canEditCurrentView" class="hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+        <aside v-if="!canEditCurrentView" class="hz-ledger-panel rounded-md p-4 sm:p-5">
           <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Read Only</div>
           <h3 class="mt-1 text-xl font-black text-horizon-white">{{ readOnlySectionContent('Fleet', 'ship assets').heading }}</h3>
           <p class="mt-2 text-sm text-text-secondary">
@@ -3910,18 +3902,23 @@ function closeTransferHelpDialog() {
           </p>
         </aside>
 
-        <div class="hz-ledger-panel rounded-[1.75rem] p-4 sm:p-5">
+        <div class="hz-ledger-panel overflow-visible rounded-md p-4 sm:p-5">
           <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Ship Assets</div>
+            <h2 ref="ledgerListHeading" tabindex="-1" class="hz-title-lg scroll-mt-20">Ship Assets</h2>
             <HorizonButton v-if="canEditCurrentView" type="button" size="sm" @click="openShipDrawer">
               New Ship
             </HorizonButton>
           </div>
-          <div class="mt-4 grid gap-3 md:grid-cols-2">
+          <div class="mt-3 grid items-end gap-2 sm:grid-cols-[minmax(0,1fr)_11rem]">
+            <HorizonInput v-model="shipSearch" type="search" aria-label="Search ships" placeholder="Search ships, serials, or locations" />
+            <HorizonSelect v-model="shipStatusFilter" :options="fleetStatusOptions" aria-label="Ship status filter" size="sm" />
+          </div>
+          <p class="mt-2 text-xs text-text-secondary" role="status">{{ ledgerPageRange('ships', 'ships') }}</p>
+          <div v-if="filteredShips.length" class="mt-3 grid gap-3 lg:grid-cols-2">
             <article
-              v-for="ship in ledger.shipAssets ?? []"
+              v-for="ship in paginatedLedgerRecords('ships')"
               :key="ship.id"
-              class="hz-ledger-panel-soft rounded-[1.25rem] p-4"
+              class="hz-ledger-panel-soft rounded-md p-4"
               :class="editingShipId === ship.id
                 ? 'border-[color:var(--horizon-sunset-blue)]/40'
                 : 'border-white/[0.055]'"
@@ -3930,7 +3927,7 @@ function closeTransferHelpDialog() {
                 v-if="shipImageUrlForVehicle(ship.vehicle_uex_id)"
                 :src="shipImageUrlForVehicle(ship.vehicle_uex_id)"
                 :alt="ship.ship_name"
-                class="mb-3 h-40 w-full rounded-[1rem] object-cover"
+                class="mb-3 h-40 w-full rounded-md object-cover"
                 loading="lazy"
                 referrerpolicy="no-referrer"
               />
@@ -3944,12 +3941,12 @@ function closeTransferHelpDialog() {
                   Open image
                 </a>
               </div>
-              <div class="text-base font-black text-horizon-white">{{ ship.ship_name }}</div>
-              <div class="mt-1 text-xs uppercase tracking-[0.14em] text-text-muted">
-                {{ formatLedgerStatus(ship.status) }}<span v-if="ship.serial_or_label"> • {{ ship.serial_or_label }}</span>
+              <div class="flex flex-wrap items-start justify-between gap-2">
+                <h3 class="min-w-0 break-words text-base font-black text-horizon-white">{{ ship.ship_name }}</h3>
+                <HorizonBadge :variant="ship.status === 'owned' ? 'success' : 'muted'">{{ formatLedgerStatus(ship.status) }}</HorizonBadge>
               </div>
-              <div class="mt-2 text-sm text-text-secondary">
-                {{ ship.current_location || 'Location not set' }}
+              <div class="mt-1 break-words text-sm text-text-secondary">
+                {{ ship.current_location || 'Location not set' }}<span v-if="ship.serial_or_label"> &middot; {{ ship.serial_or_label }}</span>
               </div>
               <div v-if="ship.notes" class="mt-3 whitespace-pre-line text-sm text-text-secondary">
                 {{ ship.notes }}
@@ -3958,12 +3955,12 @@ function closeTransferHelpDialog() {
                 {{ ship.purchase_price !== null ? formatMoney(ship.purchase_price) : 'No purchase value recorded' }}
               </div>
               <div v-if="ship.purchase_price_source === 'uex_estimate'" class="mt-2">
-                <span class="rounded-full border border-sky-300/20 bg-sky-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-100">
+                <span class="rounded-md border border-sky-300/20 bg-sky-300/10 px-2 py-1 text-[10px] font-bold uppercase tracking-[0.16em] text-sky-100">
                   UEX estimate
                 </span>
               </div>
 
-              <div v-if="canEditCurrentView" class="mt-4 flex flex-wrap justify-end gap-2">
+              <div v-if="canEditCurrentView" class="mt-3 flex flex-wrap gap-1 sm:justify-end">
                 <HorizonButton type="button" size="sm" variant="ghost" @click="startShipEdit(ship)">
                   Edit
                 </HorizonButton>
@@ -3973,7 +3970,7 @@ function closeTransferHelpDialog() {
                 <HorizonButton
                   type="button"
                   size="sm"
-                  variant="danger"
+                  variant="ghostDanger"
                   @click="deleteLedgerRecord(shipDestroyHref(ship.id), 'Delete this ship asset? Linked records will keep their history but lose the ship link.', resetShipForm)"
                 >
                   Delete
@@ -3981,118 +3978,83 @@ function closeTransferHelpDialog() {
               </div>
             </article>
           </div>
+          <p v-else class="mt-4 rounded-md border border-dashed border-white/10 p-4 text-sm text-text-secondary">
+            {{ ships.length ? 'No ships match these filters.' : 'No ships in this cycle view.' }}
+          </p>
         </div>
       </section>
 
-      <section v-else-if="activeTab === 'reports'" class="grid gap-5 xl:grid-cols-2">
-        <div class="hz-ledger-panel rounded-[1.75rem] p-5 xl:col-span-2">
+      <section v-else-if="activeTab === 'reports'" class="grid gap-4 xl:grid-cols-2">
+        <div class="hz-ledger-panel min-w-0 rounded-md p-4 xl:col-span-2">
           <div class="flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Report Snapshot</div>
-              <h3 class="mt-1 text-xl font-black text-horizon-white">A cleaner read on how this ledger is moving</h3>
+              <h2 class="hz-title-lg">Ledger Reports</h2>
             </div>
-            <div class="max-w-2xl text-sm text-text-secondary">
-              These visuals stay tied to the current ledger view, so swapping cycles or opening squadron and organization books changes the report story without sending you to a separate dashboard.
-            </div>
+            <div class="text-sm text-text-secondary">{{ cycleViewName }}</div>
           </div>
 
-          <div class="mt-5 grid gap-4 md:grid-cols-2 xl:grid-cols-4">
+          <dl class="mt-3 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
             <div
               v-for="card in reportSummaryCards"
               :key="card.label"
-              class="hz-ledger-panel-soft rounded-[1.25rem] px-4 py-4"
+              class="hz-ledger-panel-soft min-w-0 rounded-md p-3"
             >
-              <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-text-muted">{{ card.label }}</div>
-              <div class="mt-2 text-2xl font-black text-horizon-white">{{ card.value }}</div>
-              <div class="mt-2 text-sm text-text-secondary">{{ card.detail }}</div>
+              <dt class="text-xs font-semibold text-text-secondary">{{ card.label }}</dt>
+              <dd class="mt-1 break-words text-xl font-black tabular-nums text-horizon-white">{{ card.value }}</dd>
+              <dd class="mt-1 break-words text-xs text-text-secondary">{{ card.detail }}</dd>
             </div>
-          </div>
+          </dl>
         </div>
 
-        <div class="hz-ledger-panel rounded-[1.75rem] p-5">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Profit / Loss By Cycle</div>
-              <div class="mt-1 text-sm text-text-secondary">Which cycles pulled the most weight in this view.</div>
-            </div>
-            <div class="rounded-full border border-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
+        <div class="hz-ledger-panel min-w-0 rounded-md p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-horizon-white">Profit / Loss By Cycle</h3>
+            <div class="rounded-md border border-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
               {{ profitLossReportRows.length }} cycles
             </div>
           </div>
 
-          <div v-if="profitLossReportRows.length" class="mt-5 grid gap-5 lg:grid-cols-[minmax(0,1.25fr)_18rem]">
-            <div class="hz-ledger-panel-soft rounded-[1.5rem] p-4">
-              <div class="flex h-56 items-end gap-3">
-                <div
-                  v-for="row in profitLossReportRows"
-                  :key="`profit-chart-${row.label}`"
-                  class="flex min-w-0 flex-1 flex-col justify-end"
-                >
-                  <div class="px-1 pb-2 text-center text-[11px] font-bold tracking-[0.04em]" :class="row.value >= 0 ? 'text-emerald-200' : 'text-rose-200'">
-                    {{ formatCompactMoney(Math.abs(row.value)) }}
-                  </div>
-                  <div
-                    class="w-full rounded-t-[1rem] transition-all"
-                    :style="{
-                      height: buildBarHeight(row.value, Math.max(...profitLossReportRows.map((entry) => Math.abs(entry.value)), 1)),
-                      background: row.value >= 0
-                        ? 'linear-gradient(180deg, rgba(52, 211, 153, 0.95), rgba(16, 185, 129, 0.6))'
-                        : 'linear-gradient(180deg, rgba(251, 113, 133, 0.92), rgba(244, 63, 94, 0.55))',
-                    }"
-                  />
-                  <div class="mt-3 text-center text-[11px] font-bold uppercase tracking-[0.14em] text-text-muted">
-                    {{ row.label }}
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="space-y-3">
+          <div v-if="profitLossReportRows.length" class="mt-3 divide-y divide-white/[0.08]">
               <div
-                v-for="row in profitLossReportRows"
-                :key="`profit-list-${row.label}`"
-                class="hz-ledger-panel-soft rounded-[1.25rem] px-4 py-3"
+                v-for="(row, index) in profitLossReportRows"
+                :key="index"
+                class="py-2.5"
               >
-                <div class="flex items-center justify-between gap-3">
-                  <div class="text-sm font-bold text-horizon-white">{{ row.label }}</div>
-                  <div class="text-sm font-semibold" :class="row.value >= 0 ? 'text-emerald-200' : 'text-rose-200'">
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="min-w-0 break-words text-sm font-bold text-horizon-white">{{ row.label }}</div>
+                  <div class="text-sm font-semibold tabular-nums" :class="moneyTone(row.value)">
                     {{ formatSignedMoney(row.value) }}
                   </div>
                 </div>
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/6">
-                  <div
-                    class="h-full rounded-full"
-                    :style="{
-                      width: buildBarWidth(row.share),
-                      background: row.value >= 0 ? 'rgba(52, 211, 153, 0.88)' : 'rgba(251, 113, 133, 0.88)',
-                    }"
-                  />
+                <div class="mt-2 grid h-2 grid-cols-2 divide-x divide-white/30 overflow-hidden rounded-md bg-white/6" aria-hidden="true">
+                  <div class="flex justify-end">
+                    <div v-if="row.value < 0" class="rounded-md bg-rose-400/80" :style="{ width: buildBarWidth(-row.value / maxCycleResult) }" />
+                  </div>
+                  <div>
+                    <div v-if="row.value > 0" class="h-full rounded-md bg-emerald-400/80" :style="{ width: buildBarWidth(row.value / maxCycleResult) }" />
+                  </div>
                 </div>
               </div>
-            </div>
           </div>
 
-          <div v-else class="mt-5 hz-ledger-panel-soft rounded-[1.5rem] px-4 py-8 text-sm text-text-secondary">
+          <div v-else class="mt-5 hz-ledger-panel-soft rounded-md px-4 py-8 text-sm text-text-secondary">
             No cycle profit history is available for this ledger view yet.
           </div>
         </div>
 
-        <div class="hz-ledger-panel rounded-[1.75rem] p-5">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Income By Source</div>
-              <div class="mt-1 text-sm text-text-secondary">Where your logged inflow is actually coming from.</div>
-            </div>
-            <div class="rounded-full border border-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
+        <div class="hz-ledger-panel min-w-0 rounded-md p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-horizon-white">Income By Source</h3>
+            <div class="rounded-md border border-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
               {{ formatMoney(sumReportValues(incomeSourceReportRows)) }}
             </div>
           </div>
 
-          <div v-if="incomeSourceReportRows.length" class="mt-5 grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-center">
+          <div v-if="incomeSourceReportRows.length" class="mt-3 grid gap-3">
             <div class="flex items-center justify-center">
-              <div class="relative flex h-44 w-44 items-center justify-center rounded-full border border-white/8 p-3">
-                <div class="absolute inset-3 rounded-full" :style="buildDonutStyle(incomeSourceReportRows)" />
-                <div class="absolute inset-[2.35rem] rounded-full bg-[#07111f]/95 ring-1 ring-white/5" />
+              <div class="relative flex h-44 w-44 items-center justify-center rounded-md border border-white/8 p-3">
+                <div class="absolute inset-3 rounded-md" :style="buildDonutStyle(incomeSourceReportRows)" />
+                <div class="absolute inset-[2.35rem] rounded-md bg-[#07111f]/95 ring-1 ring-white/5" />
                 <div class="relative text-center">
                   <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-text-muted">Income</div>
                   <div class="mt-2 text-2xl font-black text-horizon-white">{{ formatCompactMoney(sumReportValues(incomeSourceReportRows)) }}</div>
@@ -4105,17 +4067,17 @@ function closeTransferHelpDialog() {
               <div
                 v-for="row in incomeSourceReportRows"
                 :key="`income-${row.label}`"
-                class="hz-ledger-panel-soft rounded-[1.25rem] px-4 py-3"
+                class="hz-ledger-panel-soft rounded-md px-4 py-3"
               >
-                <div class="flex items-center justify-between gap-3">
-                  <div class="flex items-center gap-3">
-                    <span class="h-3 w-3 rounded-full" :style="{ backgroundColor: row.color }" />
-                    <div class="text-sm font-bold text-horizon-white">{{ row.label }}</div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="size-3 shrink-0 rounded-md" :style="{ backgroundColor: row.color }" />
+                    <div class="break-words text-sm font-bold text-horizon-white">{{ row.label }}</div>
                   </div>
                   <div class="text-sm text-text-secondary">{{ formatMoney(row.value) }}</div>
                 </div>
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/6">
-                  <div class="h-full rounded-full" :style="{ width: buildBarWidth(row.share), backgroundColor: row.color }" />
+                <div class="mt-2 h-2 overflow-hidden rounded-md bg-white/6">
+                  <div class="h-full rounded-md" :style="{ width: buildBarWidth(row.share), backgroundColor: row.color }" />
                 </div>
                 <div class="mt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-text-muted">
                   {{ Math.round(row.share * 100) }}% of tracked income
@@ -4124,19 +4086,16 @@ function closeTransferHelpDialog() {
             </div>
           </div>
 
-          <div v-else class="mt-5 hz-ledger-panel-soft rounded-[1.5rem] px-4 py-8 text-sm text-text-secondary">
+          <div v-else class="mt-5 hz-ledger-panel-soft rounded-md px-4 py-8 text-sm text-text-secondary">
             No income-source breakdown exists for this view yet.
           </div>
         </div>
 
-        <div class="hz-ledger-panel rounded-[1.75rem] p-5">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Trade Profit By Commodity</div>
-              <div class="mt-1 text-sm text-text-secondary">The cargo that is actually paying off right now.</div>
-            </div>
-            <div class="rounded-full border border-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
-              {{ formatMoney(sumReportValues(tradeCommodityReportRows)) }}
+        <div class="hz-ledger-panel min-w-0 rounded-md p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-horizon-white">Trade Profit By Commodity</h3>
+            <div class="rounded-md border border-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
+              {{ formatSignedMoney(sumReportValues(tradeCommodityReportRows)) }}
             </div>
           </div>
 
@@ -4144,49 +4103,41 @@ function closeTransferHelpDialog() {
             <div
               v-for="row in tradeCommodityReportRows"
               :key="`commodity-${row.label}`"
-              class="hz-ledger-panel-soft rounded-[1.25rem] px-4 py-4"
+              class="hz-ledger-panel-soft rounded-md px-4 py-4"
             >
-              <div class="flex items-center justify-between gap-3">
-                <div class="text-sm font-bold text-horizon-white">{{ row.label }}</div>
-                <div class="text-sm text-cyan-100">{{ formatMoney(row.value) }}</div>
+              <div class="flex flex-wrap items-center justify-between gap-2">
+                <div class="min-w-0 break-words text-sm font-bold text-horizon-white">{{ row.label }}</div>
+                <div class="text-sm font-semibold tabular-nums" :class="moneyTone(row.value)">{{ formatSignedMoney(row.value) }}</div>
               </div>
-              <div class="mt-3 h-3 overflow-hidden rounded-full bg-white/6">
-                <div
-                  class="h-full rounded-full"
-                  :style="{
-                    width: buildBarWidth(row.share),
-                    background: `linear-gradient(90deg, ${row.color}, rgba(255, 255, 255, 0.65))`,
-                  }"
-                />
-              </div>
-              <div class="mt-2 flex items-center justify-between text-[11px] font-bold uppercase tracking-[0.14em] text-text-muted">
-                <span>{{ Math.round(row.share * 100) }}% of commodity profit</span>
-                <span>{{ formatCompactMoney(row.value) }} aUEC</span>
+              <div class="mt-2 grid h-2 grid-cols-2 divide-x divide-white/30 overflow-hidden rounded-md bg-white/6" aria-hidden="true">
+                <div class="flex justify-end">
+                  <div v-if="row.value < 0" class="rounded-md bg-rose-400/80" :style="{ width: buildBarWidth(-row.value / maxCommodityResult) }" />
+                </div>
+                <div>
+                  <div v-if="row.value > 0" class="h-full rounded-md bg-emerald-400/80" :style="{ width: buildBarWidth(row.value / maxCommodityResult) }" />
+                </div>
               </div>
             </div>
           </div>
 
-          <div v-else class="mt-5 hz-ledger-panel-soft rounded-[1.5rem] px-4 py-8 text-sm text-text-secondary">
+          <div v-else class="mt-5 hz-ledger-panel-soft rounded-md px-4 py-8 text-sm text-text-secondary">
             No trade-profit breakout is available for this view yet.
           </div>
         </div>
 
-        <div class="hz-ledger-panel rounded-[1.75rem] p-5">
-          <div class="flex items-center justify-between gap-3">
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Inventory Value By Category</div>
-              <div class="mt-1 text-sm text-text-secondary">A quick feel for where your stored value is sitting.</div>
-            </div>
-            <div class="rounded-full border border-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
+        <div class="hz-ledger-panel min-w-0 rounded-md p-4">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <h3 class="text-base font-bold text-horizon-white">Inventory Value By Category</h3>
+            <div class="rounded-md border border-white/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
               {{ formatMoney(sumReportValues(inventoryCategoryReportRows)) }}
             </div>
           </div>
 
-          <div v-if="inventoryCategoryReportRows.length" class="mt-5 grid gap-5 lg:grid-cols-[15rem_minmax(0,1fr)] lg:items-center">
+          <div v-if="inventoryCategoryReportRows.length" class="mt-3 grid gap-3">
             <div class="flex items-center justify-center">
-              <div class="relative flex h-44 w-44 items-center justify-center rounded-full border border-white/8 p-3">
-                <div class="absolute inset-3 rounded-full" :style="buildDonutStyle(inventoryCategoryReportRows)" />
-                <div class="absolute inset-[2.35rem] rounded-full bg-[#07111f]/95 ring-1 ring-white/5" />
+              <div class="relative flex h-44 w-44 items-center justify-center rounded-md border border-white/8 p-3">
+                <div class="absolute inset-3 rounded-md" :style="buildDonutStyle(inventoryCategoryReportRows)" />
+                <div class="absolute inset-[2.35rem] rounded-md bg-[#07111f]/95 ring-1 ring-white/5" />
                 <div class="relative text-center">
                   <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-text-muted">Inventory</div>
                   <div class="mt-2 text-2xl font-black text-horizon-white">{{ formatCompactMoney(sumReportValues(inventoryCategoryReportRows)) }}</div>
@@ -4199,17 +4150,17 @@ function closeTransferHelpDialog() {
               <div
                 v-for="row in inventoryCategoryReportRows"
                 :key="`inventory-${row.label}`"
-                class="hz-ledger-panel-soft rounded-[1.25rem] px-4 py-3"
+                class="hz-ledger-panel-soft rounded-md px-4 py-3"
               >
-                <div class="flex items-center justify-between gap-3">
-                  <div class="flex items-center gap-3">
-                    <span class="h-3 w-3 rounded-full" :style="{ backgroundColor: row.color }" />
-                    <div class="text-sm font-bold text-horizon-white">{{ row.label }}</div>
+                <div class="flex flex-wrap items-center justify-between gap-2">
+                  <div class="flex min-w-0 items-center gap-2">
+                    <span class="size-3 shrink-0 rounded-md" :style="{ backgroundColor: row.color }" />
+                    <div class="break-words text-sm font-bold text-horizon-white">{{ row.label }}</div>
                   </div>
                   <div class="text-sm text-text-secondary">{{ formatMoney(row.value) }}</div>
                 </div>
-                <div class="mt-2 h-2 overflow-hidden rounded-full bg-white/6">
-                  <div class="h-full rounded-full" :style="{ width: buildBarWidth(row.share), backgroundColor: row.color }" />
+                <div class="mt-2 h-2 overflow-hidden rounded-md bg-white/6">
+                  <div class="h-full rounded-md" :style="{ width: buildBarWidth(row.share), backgroundColor: row.color }" />
                 </div>
                 <div class="mt-2 text-[11px] font-bold uppercase tracking-[0.14em] text-text-muted">
                   {{ Math.round(row.share * 100) }}% of valued inventory
@@ -4218,11 +4169,23 @@ function closeTransferHelpDialog() {
             </div>
           </div>
 
-          <div v-else class="mt-5 hz-ledger-panel-soft rounded-[1.5rem] px-4 py-8 text-sm text-text-secondary">
+          <div v-else class="mt-5 hz-ledger-panel-soft rounded-md px-4 py-8 text-sm text-text-secondary">
             No inventory valuation breakdown is available for this view yet.
           </div>
         </div>
       </section>
+
+      <nav v-if="activeLedgerPageCount > 1" aria-label="Ledger pagination" class="hz-ledger-panel flex flex-wrap items-center justify-between gap-2 rounded-md px-4 py-2">
+        <p class="text-sm tabular-nums text-text-secondary">Page {{ activeLedgerPage }} of {{ activeLedgerPageCount }}</p>
+        <div class="flex flex-wrap gap-2">
+          <HorizonButton type="button" size="sm" variant="ghost" :disabled="activeLedgerPage === 1" @click="changeLedgerPage(-1)">
+            Previous
+          </HorizonButton>
+          <HorizonButton type="button" size="sm" variant="ghost" :disabled="activeLedgerPage === activeLedgerPageCount" @click="changeLedgerPage(1)">
+            Next
+          </HorizonButton>
+        </div>
+      </nav>
 
         </div>
       </section>

@@ -46,6 +46,7 @@ class ArchiveVisibilityTest extends TestCase
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Archive/Topic')
                 ->where('topic.title', 'Regulations')
+                ->where('category.href', route('archive.category', 'test'))
                 ->where('entries.0.title', 'Basic Rules')
                 ->missing('entries.1')
             );
@@ -246,6 +247,56 @@ class ArchiveVisibilityTest extends TestCase
                 ->where('category.name', 'Black Vault')
                 ->where('entries.0.title', 'Public Notice')
                 ->missing('entries.1')
+            );
+    }
+
+    public function test_direct_documents_keep_the_category_used_to_open_them(): void
+    {
+        $member = $this->verifiedUser(rankLevel: 1);
+        $primary = $this->archiveCategory(['name' => 'Primary', 'slug' => 'primary', 'sort_order' => 0]);
+        $secondary = $this->archiveCategory(['name' => 'Secondary', 'slug' => 'secondary', 'sort_order' => 1]);
+        $document = $this->directCategoryEntry($primary, ['title' => 'Shared Document', 'slug' => 'shared']);
+        $related = $this->directCategoryEntry($primary, ['title' => 'Related Document', 'slug' => 'related']);
+        $document->categories()->attach($secondary);
+        $related->categories()->attach($secondary);
+
+        $this->actingAs($member)
+            ->get(route('archive.category', $secondary))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('entries.1.href', route('archive.category.entry', [$secondary, $document]))
+            );
+
+        $this->get(route('archive.category.entry', [$secondary, $document]))
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('category.href', route('archive.category', $secondary))
+                ->where('relatedEntries.0.href', route('archive.category.entry', [$secondary, $related]))
+            );
+    }
+
+    public function test_archive_search_only_matches_the_document_or_its_own_taxonomy(): void
+    {
+        $member = $this->verifiedUser(rankLevel: 1);
+        $category = $this->archiveCategory(['name' => 'Flight Manuals', 'slug' => 'flight-manuals']);
+        $topic = $this->archiveTopic(['archive_category_id' => $category->id, 'slug' => 'regulations']);
+        $this->archiveEntry($topic, ['title' => 'Basic Rules', 'slug' => 'basic-rules']);
+        $unrelated = $this->archiveCategory(['name' => 'Unrelated Manuals', 'slug' => 'unrelated-manuals']);
+        $this->directCategoryEntry($unrelated, ['title' => 'Separate Document', 'slug' => 'separate']);
+
+        $this->actingAs($member)->get('/archive?search=Unrelated+Manuals')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('entries', 1)
+                ->where('entries.0.title', 'Separate Document')
+            );
+
+        $this->get('/archive/regulations?search=Unrelated+Manuals')
+            ->assertInertia(fn (Assert $page) => $page->has('entries', 0));
+
+        $this->get('/archive/regulations?search=Flight+Manuals')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('entries', 1)
+                ->where('entries.0.title', 'Basic Rules')
             );
     }
 

@@ -23,7 +23,7 @@
 
     <div class="relative flex-1 overflow-y-auto p-5">
         <div class="space-y-5">
-          <section class="hz-surface-welcome relative z-30 rounded-[1.5rem] border border-[color:var(--horizon-sunset-blue)]/20 p-4">
+          <section class="hz-surface-welcome relative z-30 rounded-md border border-[color:var(--horizon-sunset-blue)]/20 p-4">
             <div class="mb-4">
               <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
                 Upload Target
@@ -42,7 +42,7 @@
             />
           </section>
 
-          <section class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+          <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
             <div class="mb-4">
               <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
                 File Metadata
@@ -80,7 +80,7 @@
 
           <section
             v-if="uploadPreviewUrl"
-            class="hz-surface-welcome overflow-hidden rounded-[1.5rem] border border-white/[0.055]"
+            class="hz-surface-welcome overflow-hidden rounded-md border border-white/[0.055]"
           >
             <img
               :src="uploadPreviewUrl"
@@ -95,7 +95,7 @@
 
           <div
             v-if="uploadError"
-            class="rounded-[1.25rem] border border-red-300/25 bg-red-300/10 p-4 text-sm font-semibold text-red-100"
+            class="rounded-md border border-red-300/25 bg-red-300/10 p-4 text-sm font-semibold text-red-100"
           >
             {{ uploadError }}
           </div>

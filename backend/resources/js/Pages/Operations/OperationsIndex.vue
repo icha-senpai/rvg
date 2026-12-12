@@ -7,6 +7,7 @@ import { Ziggy } from '../../ziggy'
 import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonConfirmDialog from '@/Components/HorizonConfirmDialog.vue'
 import HorizonContainer from '@/Components/HorizonContainer.vue'
+import HorizonBadge from '@/Components/HorizonBadge.vue'
 import OperationAccordion from '@/Pages/Operations/Components/OperationAccordion.vue'
 import OperationDrawer from '@/Pages/Operations/Components/OperationDrawer.vue'
 import OperationModal from '@/Pages/Operations/Components/OperationModal.vue'
@@ -23,6 +24,7 @@ const props = defineProps({
 })
 
 const page = usePage()
+const showingMySignups = computed(() => new URLSearchParams(page.url.split('?')[1]?.split('#')[0]).get('view') === 'mine')
 
 const user = computed(() => page.props.auth?.user ?? null)
 const activeOperation = computed(() => page.props?.activeOperation ?? null)
@@ -76,29 +78,22 @@ const todayLabel = computed(() => {
   })
 })
 
-const sortedOperations = computed(() => {
-  const now = new Date()
+const boardGroups = computed(() => {
+  const now = Date.now()
+  const groups = [
+    { title: 'Underway', tone: 'success', rows: [] },
+    { title: 'Coming Up', tone: 'info', rows: [] },
+    { title: 'Awaiting Start', tone: 'warning', rows: [] },
+    { title: 'Unscheduled', tone: 'muted', rows: [] },
+  ]
 
-  return [...(operationsList.value ?? [])].sort((a, b) => {
-    const aDate = parseDate(a.starts_at)
-    const bDate = parseDate(b.starts_at)
+  for (const operation of operationsList.value) {
+    const start = parseDate(operation.starts_at)?.getTime()
+    const group = operation.status === 'in_progress' ? 0 : start == null ? 3 : start > now ? 1 : 2
+    groups[group].rows.push(operation)
+  }
 
-    if (!aDate && !bDate) return 0
-    if (!aDate) return 1
-    if (!bDate) return -1
-
-    const aIsUpcoming = aDate.getTime() >= now.getTime()
-    const bIsUpcoming = bDate.getTime() >= now.getTime()
-
-    if (aIsUpcoming && !bIsUpcoming) return -1
-    if (!aIsUpcoming && bIsUpcoming) return 1
-
-    if (aIsUpcoming && bIsUpcoming) {
-      return aDate.getTime() - bDate.getTime()
-    }
-
-    return bDate.getTime() - aDate.getTime()
-  })
+  return groups.filter(group => group.rows.length)
 })
 
 const transitionProcessingIds = ref(new Set())
@@ -200,6 +195,16 @@ function visitMemberPage(query, only = ['operations', 'activeOperation', 'editin
     preserveScroll: true,
     preserveState: true,
   })
+}
+
+function selectMemberView(onlyJoined) {
+  if (onlyJoined === showingMySignups.value) return
+
+  const query = getCurrentQueryParams()
+  delete query.page
+  if (onlyJoined) query.view = 'mine'
+  else delete query.view
+  visitMemberPage(query, ['operations'])
 }
 
 function openCreateDrawer() {
@@ -432,72 +437,47 @@ function submitCompleteOperation(outcome) {
 
 <template>
   <HorizonContainer class="py-8 md:py-10">
-    <div class="mx-auto max-w-7xl space-y-6">
-      <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055]">
-        <div class="pointer-events-none absolute inset-0 opacity-40">
-          <div class="absolute left-8 top-0 h-px w-48 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
-          <div class="absolute bottom-0 right-10 h-px w-64 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
-        </div>
-
-        <div class="relative p-6">
-          <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
-            <div class="pt-4 md:pt-5">
-              <div class="text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--horizon-text-secondary)]">
-                Horizon Operations Command
-              </div>
-
-              <h1 class="mt-2 text-3xl font-black tracking-tight text-horizon-white md:text-5xl">
-                Operations
-              </h1>
-
-              <p class="mt-3 max-w-3xl text-sm text-text-secondary md:text-base">
-                Review active briefings, upcoming missions, squadron trainings, meetings, and field operations.
-              </p>
-            </div>
-
-            <div class="flex flex-col items-start gap-3 lg:items-end">
-              <div class="rounded-2xl border border-white/[0.055] bg-white/[0.035] px-4 py-3 text-right">
-                <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-                  Today
-                </div>
-                <div class="mt-1 text-sm font-semibold text-horizon-white">
-                  {{ todayLabel }}
-                </div>
-              </div>
-
-              <HorizonButton
-                v-if="canUseOfficerCommands"
-                variant="primary"
-                size="md"
-                class="w-full sm:w-auto sm:min-w-[12rem]"
-                @click="openCreateDrawer"
-              >
-                Create Operation
-              </HorizonButton>
-            </div>
+    <div class="mx-auto max-w-7xl space-y-5">
+      <header class="hz-surface-welcome relative rounded-md border border-white/[0.08]">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-x-5 top-0 h-px bg-gradient-to-r from-[color:var(--horizon-sunset-blue)]/45 via-[color:var(--horizon-sunset-magenta)]/20 to-transparent"></div>
+        <div class="flex flex-wrap items-center justify-between gap-3 p-4 md:p-5">
+          <div>
+            <h1 class="hz-page-title">Operations</h1>
+            <p class="mt-1 text-xs text-text-muted">{{ todayLabel }}</p>
           </div>
+          <HorizonButton v-if="canUseOfficerCommands" size="sm" @click="openCreateDrawer">Create Operation</HorizonButton>
         </div>
+        <nav aria-label="Member operation views" class="flex flex-wrap gap-1 border-t border-white/[0.08] p-3 md:px-5">
+          <HorizonButton size="sm" :variant="showingMySignups ? 'ghost' : 'primary'" :aria-pressed="!showingMySignups" @click="selectMemberView(false)">All Operations</HorizonButton>
+          <HorizonButton size="sm" :variant="showingMySignups ? 'primary' : 'ghost'" :aria-pressed="showingMySignups" @click="selectMemberView(true)">My Sign-ups</HorizonButton>
+        </nav>
+      </header>
 
-        <div class="relative border-t border-white/[0.055] p-4 md:p-5">
-          <div v-if="sortedOperations.length" class="space-y-4">
+      <section aria-label="Member Operations board" class="space-y-4">
+        <section v-for="group in boardGroups" :key="group.title" :aria-label="group.title" class="hz-surface-welcome rounded-md border border-white/[0.08]">
+          <header class="flex items-center gap-2 border-b border-white/[0.08] px-4 py-3 md:px-5">
+            <h2 class="text-base font-bold text-horizon-white">{{ group.title }}</h2>
+            <HorizonBadge :variant="group.tone" size="xs">{{ group.rows.length }}</HorizonBadge>
+          </header>
+          <div class="divide-y divide-white/[0.08]">
             <OperationAccordion
-              v-for="op in sortedOperations"
+              v-for="op in group.rows"
               :key="op.id"
               :operation="op"
               @view="openViewModal"
             />
           </div>
+        </section>
 
           <div
-            v-else
-            class="hz-surface-welcome rounded-[1.5rem] border border-dashed border-white/[0.075] p-8 text-center"
+            v-if="!operationsList.length"
+            class="hz-surface-welcome rounded-md border border-dashed border-white/[0.075] p-8 text-center"
           >
-            <div class="text-sm font-bold uppercase tracking-[0.22em] text-text-muted">
-              No Operations Found
-            </div>
+            <h2 class="text-base font-bold text-horizon-white">{{ showingMySignups ? 'No Active Sign-ups' : 'No Operations Available' }}</h2>
             <p class="mx-auto mt-2 max-w-xl text-sm text-text-secondary">
-              There are no operations in this view yet. Once missions are published, they will appear here.
+              {{ showingMySignups ? 'Operations you sign up for appear here while they are scheduled or underway.' : 'Published operations you can access will appear here.' }}
             </p>
+            <HorizonButton v-if="showingMySignups" variant="ghost" size="sm" class="mt-3" @click="selectMemberView(false)">Browse Operations</HorizonButton>
           </div>
 
           <div
@@ -526,7 +506,6 @@ function submitCompleteOperation(outcome) {
               Next
             </HorizonButton>
           </div>
-        </div>
       </section>
 
       <OperationDrawer
@@ -535,13 +514,13 @@ function submitCompleteOperation(outcome) {
       >
         <template #header>
           <div>
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-              {{ editingMission ? 'Edit Operation' : 'New Operation' }}
+            <div v-if="editingMission" class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
+              Edit Operation
             </div>
 
-            <div class="mt-1 text-2xl font-black text-horizon-white">
+            <h1 class="break-words text-xl font-black text-horizon-white md:text-2xl" :class="editingMission ? 'mt-1' : ''">
               {{ editingMission ? editingMission.title : 'Create Operation' }}
-            </div>
+            </h1>
           </div>
         </template>
 
@@ -565,7 +544,7 @@ function submitCompleteOperation(outcome) {
               {{ operationKindLabel(modalHeaderOperation?.operation_type ?? modalHeaderOperation?.operation_kind) }}
             </div>
 
-            <div class="mt-1 truncate text-2xl font-black text-horizon-white">
+            <div class="mt-1 break-words text-xl font-black text-horizon-white sm:text-2xl">
               {{ operationDisplayTitle(modalHeaderOperation) }}
             </div>
           </div>

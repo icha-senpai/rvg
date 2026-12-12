@@ -83,8 +83,8 @@ function goBack() {
     <div class="w-full max-w-3xl">
       <div class="hz-popover-surface relative overflow-hidden rounded-3xl shadow-xl">
         <div class="absolute inset-0 pointer-events-none opacity-[0.22]">
-          <div class="absolute -top-48 left-1/2 -translate-x-1/2 w-[90%] h-[520px] rounded-full blur-[160px] bg-[var(--horizon-sunset-blue)]"></div>
-          <div class="absolute -bottom-48 left-1/2 -translate-x-1/2 w-[90%] h-[520px] rounded-full blur-[180px] bg-[var(--horizon-sunset-pink)] opacity-70"></div>
+          <div class="absolute -top-48 left-1/2 -translate-x-1/2 w-[90%] h-[520px] rounded-md blur-[160px] bg-[var(--horizon-sunset-blue)]"></div>
+          <div class="absolute -bottom-48 left-1/2 -translate-x-1/2 w-[90%] h-[520px] rounded-md blur-[180px] bg-[var(--horizon-sunset-pink)] opacity-70"></div>
         </div>
 
         <div class="relative p-8 sm:p-10">

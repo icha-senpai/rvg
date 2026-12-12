@@ -48,7 +48,7 @@ const localSelectedName = ref('')
 
 const displayName = computed(() => props.selectedName || localSelectedName.value || props.placeholder)
 const rootClasses = computed(() => [
-  'hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4',
+  'hz-surface-welcome rounded-md border border-white/[0.055] p-4',
   props.disabled ? 'opacity-60' : '',
   props.panelClass,
   attrs.class,

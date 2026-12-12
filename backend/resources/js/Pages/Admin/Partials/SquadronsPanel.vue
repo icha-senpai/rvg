@@ -1,38 +1,22 @@
 <template>
-  <div class="mx-auto max-w-7xl space-y-6">
+  <div class="space-y-4">
     <!-- Squadron admin header -->
-    <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055] p-5 ">
+    <section class="hz-surface-welcome relative overflow-hidden rounded-md border border-white/[0.055] p-5 ">
       <div class="pointer-events-none absolute inset-0 opacity-40">
         <div class="absolute left-8 top-0 h-px w-48 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
         <div class="absolute bottom-0 right-10 h-px w-64 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
       </div>
 
-      <div class="relative flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+      <div class="relative flex flex-wrap items-center justify-between gap-3">
         <div>
-          <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-            Squadron Administration
-          </div>
-
-          <h2 class="mt-1 text-2xl font-black text-horizon-white">
+          <h2 class="text-xl font-black text-horizon-white">
             Squadron Registry
           </h2>
 
-          <p class="mt-2 max-w-3xl text-sm text-text-secondary">
-            Create, edit, assign leaders, and retire Horizon squadron records.
-          </p>
+          <p class="mt-1 text-sm text-text-secondary">{{ squadrons.length }} {{ squadrons.length === 1 ? 'squadron' : 'squadrons' }}</p>
         </div>
 
         <div class="flex flex-wrap items-center gap-2">
-          <div class="rounded-2xl border border-white/[0.055] bg-white/[0.042] px-4 py-3">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-              Total
-            </div>
-
-            <div class="mt-1 text-sm font-semibold text-horizon-white">
-              {{ squadrons.length }} Squadrons
-            </div>
-          </div>
-
           <HorizonButton
             size="sm"
             variant="ghost"
@@ -53,46 +37,20 @@
       </div>
     </section>
 
-    <!-- Squadron cards -->
-    <section class="hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-4  md:p-5">
-      <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-            Unit Records
-          </div>
-
-          <h3 class="mt-1 text-xl font-black text-horizon-white">
-            {{ squadrons.length }} Registered Units
-          </h3>
-
-          <p class="mt-1 text-sm text-text-secondary">
-            Manage squadron identity, branch alignment, division, status, and assigned command.
-          </p>
-
-          <p class="mt-2 text-xs text-text-muted">
-            Use each squadron card to manage that squadron's channel access. Use the header repair action for the org-wide shared Squadron role.
-          </p>
-        </div>
-      </div>
-
+    <section aria-label="Registered squadrons">
       <div
         v-if="squadrons.length"
-        class="grid gap-4"
+        class="grid gap-3"
       >
         <article
           v-for="sq in squadrons"
           :key="sq.id"
-          class="hz-surface-welcome group relative rounded-[1.75rem] border border-white/10 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-white/[0.055]"
+          class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5"
         >
-          <div class="pointer-events-none absolute inset-0 opacity-0 transition duration-200 group-hover:opacity-100">
-            <div class="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
-            <div class="absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
-          </div>
-
-          <div class="relative grid gap-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-3 sm:gap-4">
             <div
               v-if="sq?.emblem_url"
-              class="flex h-24 w-24 shrink-0 items-center justify-center overflow-hidden rounded-2xl border border-white/[0.055] bg-black/20 "
+              class="grid size-12 shrink-0 place-items-center overflow-hidden rounded-md border border-white/[0.055] bg-black/20 sm:size-16"
             >
               <img
                 :src="sq?.emblem?.thumbnail_url || sq?.emblem?.medium_url || sq?.emblem?.url || sq?.emblem_url"
@@ -104,7 +62,7 @@
 
             <div
               v-else
-              class="flex h-24 w-24 shrink-0 items-center justify-center rounded-2xl border border-white/[0.055] bg-white/[0.04] text-3xl font-black text-horizon-white "
+              class="grid size-12 shrink-0 place-items-center rounded-md border border-white/[0.055] bg-white/[0.04] text-xl font-black text-horizon-white sm:size-16"
             >
               {{ String(sq.name || 'S').slice(0, 1).toUpperCase() }}
             </div>
@@ -115,9 +73,9 @@
                   Squadron Record #{{ sq.id }}
                 </div>
 
-                <div class="mt-1 truncate text-2xl font-black tracking-tight text-horizon-white">
+                <h3 class="mt-1 break-words text-lg font-black text-horizon-white">
                   {{ sq.name }}
-                </div>
+                </h3>
 
                 <div class="mt-1 text-sm text-text-secondary">
                   Slug:
@@ -127,7 +85,7 @@
 
               <div class="flex flex-wrap gap-2">
                 <span
-                  class="rounded-full border px-3 py-1 text-xs font-semibold"
+                  class="rounded-md border px-3 py-1 text-xs font-semibold"
                   :class="sq.status === 'active'
                     ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-100'
                     : sq.status === 'disbanded'
@@ -137,21 +95,17 @@
                   {{ formatTitle(sq.status) }}
                 </span>
 
-                <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+                <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
                   {{ sq.branch ? formatTitle(sq.branch) : 'No Branch' }}
                 </span>
 
-                <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+                <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
                   {{ sq.division ? formatTitle(sq.division) : 'No Division' }}
                 </span>
               </div>
 
-              <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-3">
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                  Squadron Leader
-                </div>
-
-                <div class="mt-1 text-sm text-text-secondary">
+              <div class="break-words text-sm text-text-secondary">
+                  <span class="mr-1 text-xs font-bold text-text-muted">Leader</span>
                   <span
                     v-if="sq.leader"
                     class="font-semibold"
@@ -163,7 +117,6 @@
                   <span v-else>
                     No leader assigned.
                   </span>
-                </div>
               </div>
 
               <div
@@ -183,14 +136,14 @@
                 </div>
               </div>
 
-              <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-3">
+              <div class="rounded-md border border-white/[0.055] p-3">
                 <div class="flex flex-wrap items-center justify-between gap-2">
                   <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
                     Discord Channel
                   </div>
 
                   <span
-                    class="rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]"
+                    class="rounded-md border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]"
                     :class="discordStatusClasses(sq.discord_sync_status)"
                   >
                     {{ discordStatusLabel(sq.discord_sync_status) }}
@@ -227,7 +180,7 @@
               </div>
             </div>
 
-            <div class="flex flex-wrap gap-2 lg:justify-end">
+            <div class="col-span-full flex flex-wrap gap-2 border-t border-white/[0.08] pt-3 sm:col-span-1 sm:col-start-2">
               <HorizonButton
                 v-if="sq.roster_status === 'repair_needed'"
                 size="sm"
@@ -280,7 +233,7 @@
 
       <div
         v-else
-        class="hz-surface-welcome rounded-[1.5rem] border border-dashed border-white/15 p-10 text-center"
+        class="hz-surface-welcome rounded-md border border-dashed border-white/15 p-10 text-center"
       >
         <div class="text-2xl font-black text-horizon-white">
           No Squadrons Found
@@ -317,7 +270,7 @@
       </template>
 
       <div class="space-y-5">
-        <section class="hz-surface-welcome rounded-[1.5rem] border border-[color:var(--horizon-sunset-blue)]/20 p-4">
+        <section class="hz-surface-welcome rounded-md border border-[color:var(--horizon-sunset-blue)]/20 p-4">
           <div class="mb-4">
             <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
               Identity
@@ -351,7 +304,7 @@
           </div>
         </section>
 
-        <section class="hz-surface-welcome relative z-30 rounded-[1.5rem] border border-white/[0.055] p-4">
+        <section class="hz-surface-welcome relative z-30 rounded-md border border-white/[0.055] p-4">
           <div class="mb-4">
             <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
               Organization
@@ -390,7 +343,7 @@
           </div>
         </section>
 
-        <section class="hz-surface-welcome relative z-20 rounded-[1.5rem] border border-white/[0.055] p-4">
+        <section class="hz-surface-welcome relative z-20 rounded-md border border-white/[0.055] p-4">
           <div class="mb-4">
             <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
               Leadership
@@ -440,7 +393,7 @@
           />
         </section>
 
-        <section class="hz-surface-welcome relative z-10 rounded-[1.5rem] border border-white/[0.055] p-4">
+        <section class="hz-surface-welcome relative z-10 rounded-md border border-white/[0.055] p-4">
           <div class="mb-4">
             <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
               Discord
@@ -476,7 +429,7 @@
                 </div>
 
                 <span
-                  class="rounded-full border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]"
+                  class="rounded-md border px-3 py-1 text-[11px] font-semibold uppercase tracking-[0.16em]"
                   :class="discordStatusClasses(editingSquadron?.discord_sync_status)"
                 >
                   {{ discordStatusLabel(editingSquadron?.discord_sync_status) }}

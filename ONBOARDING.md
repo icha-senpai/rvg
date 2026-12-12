@@ -5,7 +5,7 @@ This repo is a monorepo for the **Horizon Interstellar Organization Platform**.
 ## Repo layout
 
 - **`backend/`**
-  - Laravel 12 app
+  - Laravel 13 app
   - REST API under `/api/v1`
   - Inertia + Vue 3 frontend (served by Laravel)
 - **`bots/horizon-bot/`**
@@ -17,7 +17,7 @@ Note: `contributing.md` references a `/frontend` folder, but the current fronten
 
 ## Tech stack (what you’re actually running)
 
-- **Backend:** Laravel 12 (PHP)
+- **Backend:** Laravel 13 (PHP)
 - **Frontend:** Vue 3 + Inertia.js + Ziggy
 - **Styling:** Tailwind CSS v4 + Horizon UI tokens/components in `backend/resources/css/app.css`
 - **Auth:**
@@ -36,7 +36,7 @@ Note: `contributing.md` references a `/frontend` folder, but the current fronten
 
 ### Prereqs
 
-- PHP (project README mentions PHP 8.4; `backend/composer.json` currently requires `php: ^8.2`)
+- PHP 8.4 or 8.5 (use the latest patch release)
 - Node 20+
 - Composer
 - Laragon is recommended on Windows
@@ -54,7 +54,18 @@ php artisan migrate
 npm install
 ```
 
-Run the dev stack (recommended):
+On native Windows, replace `composer install` with:
+
+```powershell
+composer install --ignore-platform-req=ext-pcntl --ignore-platform-req=ext-posix
+```
+
+This skips only the extension checks for Laravel Horizon. Do not run
+`php artisan horizon` on native Windows; use `php artisan queue:work` locally
+when you need to process jobs. Linux and WSL installs still require both
+extensions and should not use these flags.
+
+Run the dev stack on Linux or WSL:
 
 ```bash
 composer run dev
@@ -67,13 +78,17 @@ That runs, in parallel:
 - `php artisan pail --timeout=0` (logs)
 - `npm run dev` (Vite)
 
+On native Windows, start the Laravel app (if not using a local web server)
+and Vite separately with `php artisan serve` and `npm run dev`. The bundled
+`composer run dev` command also starts Pail, which requires `pcntl`.
+
 For the ServBay setup, point `dev.horizoninterstellar.com` at
 `backend/public` and set `APP_URL=https://dev.horizoninterstellar.com`.
 Development browser tests use this address by default. Discord OAuth in
 development requires `https://dev.horizoninterstellar.com/auth/discord/callback`
 to be registered in the Discord application.
 
-Optional one-shot bootstrap:
+Optional one-shot bootstrap for Linux or WSL:
 
 ```bash
 composer run setup

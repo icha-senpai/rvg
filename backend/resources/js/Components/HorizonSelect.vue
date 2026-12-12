@@ -12,11 +12,16 @@
     </label>
 
     <HorizonButton
+      ref="trigger"
       type="button"
       variant="ghost"
-      size="md"
+      :size="size"
+      :disabled="disabled"
+      :aria-label="ariaLabel || (label ? `${label}: ${selectedLabel}` : undefined)"
+      :aria-expanded="open"
       class="hz-select-button flex w-full items-center justify-between rounded-lg px-3 py-2 font-normal text-[var(--color-text-primary)] transition hover:border-[color:var(--color-divider-subtle)] focus:outline-none focus:ring-2 focus:ring-[rgba(42,120,200,0.25)]"
       @click="toggle"
+      @keydown.esc="handleEscape"
     >
       <span class="truncate">
         {{ selectedLabel }}
@@ -37,6 +42,7 @@
         v-if="open"
         class="hz-popover-surface absolute left-0 z-[10060] max-h-64 w-full overflow-y-auto rounded-lg"
         :class="menuOpensUpward ? 'bottom-full mb-1' : 'top-full mt-1'"
+        @keydown.esc.stop="closeAndFocus"
       >
         <div
           v-if="searchable"
@@ -48,20 +54,22 @@
             type="text"
             class="hz-input"
             :placeholder="searchPlaceholder"
-            @keydown.esc.stop="open = false"
           />
         </div>
 
         <ul>
-        <li
-          v-for="opt in filteredOptions"
-          :key="opt.value"
-          class="cursor-pointer px-3 py-2 text-[var(--color-text-primary)] hover:bg-[color:var(--color-hover-frost)]"
-          :class="{ 'bg-[color:var(--color-panel-active)]': isSelected(opt.value) }"
-          @click="choose(opt.value)"
-        >
-          {{ opt.label }}
-        </li>
+          <li v-for="opt in filteredOptions" :key="opt.value">
+            <button
+              type="button"
+              :disabled="disabled || opt.disabled"
+              class="w-full rounded-md px-3 py-2 text-left text-[var(--color-text-primary)] enabled:cursor-pointer enabled:hover:bg-[color:var(--color-hover-frost)] disabled:opacity-50"
+              :class="{ 'bg-[color:var(--color-panel-active)]': isSelected(opt.value) }"
+              :style="opt.style"
+              @click="choose(opt)"
+            >
+              {{ opt.label }}
+            </button>
+          </li>
           <li
             v-if="!filteredOptions.length"
             class="px-3 py-3 text-sm text-[var(--color-text-soft)]"
@@ -75,13 +83,16 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount, nextTick } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount, nextTick, watch } from 'vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
 
 const props = defineProps({
   modelValue: [String, Number, Array, null],
   options: { type: Array, required: true },
   label: { type: String, default: '' },
+  ariaLabel: { type: String, default: '' },
+  disabled: { type: Boolean, default: false },
+  size: { type: String, default: 'md' },
   multiple: { type: Boolean, default: false },
   placeholder: { type: String, default: 'Select...' },
   searchable: { type: Boolean, default: false },
@@ -93,6 +104,7 @@ const emit = defineEmits(['update:modelValue'])
 
 const open = ref(false)
 const container = ref(null)
+const trigger = ref(null)
 const menuOpensUpward = ref(false)
 const searchInput = ref(null)
 const searchQuery = ref('')
@@ -163,6 +175,7 @@ function updateMenuDirection() {
 }
 
 async function toggle() {
+  if (props.disabled) return
   open.value = !open.value
 
   if (open.value) {
@@ -178,7 +191,21 @@ async function toggle() {
   }
 }
 
-function choose(value) {
+function closeAndFocus() {
+  open.value = false
+  searchQuery.value = ''
+  trigger.value?.$el?.focus()
+}
+
+function handleEscape(event) {
+  if (!open.value) return
+  event.stopPropagation()
+  closeAndFocus()
+}
+
+function choose(option) {
+  if (props.disabled || option.disabled) return
+  const { value } = option
   if (props.multiple) {
     const current = Array.isArray(model.value) ? [...model.value] : []
     const index = current.indexOf(value)
@@ -193,10 +220,11 @@ function choose(value) {
     return
   }
 
+  closeAndFocus()
   model.value = value
-  open.value = false
-  searchQuery.value = ''
 }
+
+watch(() => props.disabled, disabled => { if (disabled) open.value = false })
 
 function handleViewportChange() {
   if (!open.value) return
@@ -237,7 +265,4 @@ onBeforeUnmount(() => {
   transform: scale(0.98);
 }
 </style>
-
-
-
 

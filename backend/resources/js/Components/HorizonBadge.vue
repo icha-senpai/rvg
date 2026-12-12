@@ -33,7 +33,7 @@ const variantClasses = {
 }
 
 const classes = computed(() => [
-  'inline-flex items-center rounded-full font-semibold',
+  'inline-flex items-center rounded-md font-semibold',
   props.uppercase ? 'uppercase tracking-[0.16em]' : '',
   sizeClasses[props.size] ?? sizeClasses.sm,
   variantClasses[props.variant] ?? variantClasses.neutral,

@@ -2,6 +2,9 @@
 import { computed, defineAsyncComponent, nextTick, onBeforeUnmount, onMounted, onUnmounted, ref, watch } from 'vue'
 import { route } from 'ziggy-js'
 import HorizonButton from '@/Components/HorizonButton.vue'
+import HorizonInput from '@/Components/HorizonInput.vue'
+import HorizonModal from '@/Components/HorizonModal.vue'
+import HorizonSelect from '@/Components/HorizonSelect.vue'
 import { Node, mergeAttributes } from '@tiptap/core'
 import { Editor, EditorContent } from '@tiptap/vue-3'
 import { BubbleMenu } from '@tiptap/vue-3/menus'
@@ -238,6 +241,9 @@ const isResizingImage = ref(false)
 const isColorPickerOpen = ref(false)
 const isColorPickerAdvancedOpen = ref(false)
 const isBubbleBlockMenuOpen = ref(false)
+const urlEditor = ref(null)
+const urlDraft = ref('')
+const imageAltDraft = ref('')
 const colorPickerTarget = ref('')
 const colorPickerHexValue = ref('')
 const colorPickerInitialHex = ref('')
@@ -267,15 +273,15 @@ function rememberSelection() {
   }
 }
 
-function restoreSelection() {
-  if (!editor || !lastSelection.value) return
+function restoreSelection(selection = lastSelection.value) {
+  if (!editor || !selection) return
 
-  if (lastSelection.value.type === 'node') {
-    editor.commands.setNodeSelection(lastSelection.value.from)
+  if (selection.type === 'node') {
+    editor.commands.setNodeSelection(selection.from)
     return
   }
 
-  editor.commands.setTextSelection(lastSelection.value)
+  editor.commands.setTextSelection(selection)
 }
 
 const isBoldActive = computed(() => {
@@ -333,6 +339,10 @@ const currentHeadingLevel = computed(() => {
 })
 
 const blockTypeValue = computed(() => currentHeadingLevel.value ? `h${currentHeadingLevel.value}` : 'p')
+const blockTypeOptions = [
+  { value: 'p', label: 'Paragraph' },
+  ...Array.from({ length: 6 }, (_, index) => ({ value: `h${index + 1}`, label: `Heading ${index + 1}` })),
+]
 const currentBubbleBlockLabel = computed(() => {
   if (isBulletListActive.value) return 'Bulleted List'
   if (isOrderedListActive.value) return 'Numbered List'
@@ -1375,9 +1385,9 @@ isEditorEmpty.value = editor.isEmpty
 const minHeightPx = computed(() => Math.max(120, props.rows * 22 + 20))
 const showPlaceholder = computed(() => Boolean(props.placeholder) && !props.disabled && !isFocused.value && isEditorEmpty.value)
 
-function focusAndRestoreSelection() {
+function focusAndRestoreSelection(selection = lastSelection.value) {
   editor.chain().focus().run()
-  restoreSelection()
+  restoreSelection(selection)
 }
 
 function toggleBold() { focusAndRestoreSelection(); editor.chain().toggleBold().run() }
@@ -1592,8 +1602,8 @@ function addTableRow() { focusAndRestoreSelection(); editor.chain().addRowAfter(
 function addTableColumn() { focusAndRestoreSelection(); editor.chain().addColumnAfter().run() }
 function deleteTable() { focusAndRestoreSelection(); editor.chain().deleteTable().run() }
 
-function insertImageWithAttributes(src, alt = '', align = 'center', widthPercent = defaultImageWidthForAlign(align)) {
-  focusAndRestoreSelection()
+function insertImageWithAttributes(src, alt = '', align = 'center', widthPercent = defaultImageWidthForAlign(align), selection) {
+  focusAndRestoreSelection(selection)
   editor.chain().setImage({
     src,
     alt,
@@ -1606,10 +1616,9 @@ function insertImageWithAttributes(src, alt = '', align = 'center', widthPercent
 
 function insertImage(align = 'center') {
   rememberSelection()
-  const url = window.prompt('Image URL')
-  if (!url) return
-  const alt = window.prompt('Alt text (optional)')
-  insertImageWithAttributes(url, alt || '', align)
+  urlDraft.value = ''
+  imageAltDraft.value = ''
+  urlEditor.value = { type: 'image', align, selection: lastSelection.value }
 }
 
 function setImageAlign(align) {
@@ -1700,12 +1709,23 @@ async function uploadImage(event) {
 
 function insertLink() {
   rememberSelection()
-  const currentHref = editor.getAttributes('link')?.href || ''
-  const url = window.prompt('Link URL', currentHref)
-  if (url === null) return
+  urlDraft.value = editor.getAttributes('link')?.href || ''
+  urlEditor.value = { type: 'link', selection: lastSelection.value }
+}
 
-  focusAndRestoreSelection()
-  if (url.trim() === '') {
+function applyEditorUrl() {
+  if (!urlEditor.value || props.disabled) return
+  const { type, align, selection } = urlEditor.value
+  const url = urlDraft.value.trim()
+  if (type === 'image' && !url) return
+  urlEditor.value = null
+
+  if (type === 'image') {
+    insertImageWithAttributes(url, imageAltDraft.value, align, undefined, selection)
+    return
+  }
+  focusAndRestoreSelection(selection)
+  if (!url) {
     editor.chain().focus().extendMarkRange('link').unsetLink().run()
     return
   }
@@ -1776,20 +1796,12 @@ onBeforeUnmount(() => editor?.destroy())
   <div class="hz-stack gap-2 rich-editor-shell">
     <input ref="uploadInput" type="file" accept="image/*" class="hidden" @change="uploadImage" />
 
-    <div class="hz-surface-welcome rich-editor-toolbar" :class="{ 'rich-editor-toolbar--compact-open': isCompactToolbarExpanded }" :style="toolbarSurfaceStyle">
+    <div class="hz-surface-welcome rich-editor-toolbar relative z-10" :class="{ 'rich-editor-toolbar--compact-open': isCompactToolbarExpanded }" :style="toolbarSurfaceStyle">
       <div class="rich-editor-toolbar-group rich-editor-toolbar-primary">
         <div class="rich-editor-toolbar-scroller">
           <div class="rich-editor-toolbar-section rich-editor-toolbar-section--select">
             <div class="rich-editor-tooltip" data-tooltip="Block style">
-              <select class="hz-input rich-editor-toolbar-select rich-editor-toolbar-select--block" :disabled="disabled" :value="blockTypeValue" @mousedown.stop @change="applyBlockType($event.target.value)">
-                <option value="p">Paragraph</option>
-                <option value="h1">Heading 1</option>
-                <option value="h2">Heading 2</option>
-                <option value="h3">Heading 3</option>
-                <option value="h4">Heading 4</option>
-                <option value="h5">Heading 5</option>
-                <option value="h6">Heading 6</option>
-              </select>
+              <HorizonSelect class="rich-editor-toolbar-select--block" size="sm" aria-label="Block style" :disabled="disabled" :model-value="blockTypeValue" :options="blockTypeOptions" @mousedown.prevent @update:model-value="applyBlockType" />
             </div>
           </div>
 
@@ -1848,24 +1860,15 @@ onBeforeUnmount(() => editor?.destroy())
       <div v-if="showAdvancedToolbar" class="rich-editor-toolbar-group rich-editor-toolbar-secondary">
         <div class="rich-editor-toolbar-section rich-editor-toolbar-section--select">
           <div class="rich-editor-tooltip" data-tooltip="Text alignment">
-            <select class="hz-input rich-editor-toolbar-select rich-editor-toolbar-select--align" :disabled="disabled" :value="currentTextAlign" @mousedown.stop @change="setTextAlign($event.target.value)">
-              <option value="left">Align Left</option>
-              <option value="center">Align Center</option>
-              <option value="right">Align Right</option>
-              <option value="justify">Justify</option>
-            </select>
+            <HorizonSelect class="rich-editor-toolbar-select--align" size="sm" aria-label="Text alignment" :disabled="disabled" :model-value="currentTextAlign" :options="textAlignOptions" @mousedown.prevent @update:model-value="setTextAlign" />
           </div>
 
           <div class="rich-editor-tooltip" data-tooltip="Font family">
-            <select class="hz-input rich-editor-toolbar-select rich-editor-toolbar-select--font" :disabled="disabled" :value="currentFontFamily" :style="{ fontFamily: currentFontFamilyPreview }" @mousedown.stop @change="applyFontFamily($event.target.value)">
-              <option v-for="opt in fontFamilyOptions" :key="opt.value || '__default'" :value="opt.value" :style="{ fontFamily: opt.preview }">{{ opt.label }}</option>
-            </select>
+            <HorizonSelect class="rich-editor-toolbar-select--font" size="sm" aria-label="Font family" :disabled="disabled" :model-value="currentFontFamily" :options="fontFamilyOptions.map(opt => ({ ...opt, style: { fontFamily: opt.preview } }))" :style="{ fontFamily: currentFontFamilyPreview }" @mousedown.prevent @update:model-value="applyFontFamily" />
           </div>
 
           <div class="rich-editor-tooltip" data-tooltip="Font size">
-            <select class="hz-input rich-editor-toolbar-select rich-editor-toolbar-select--size" :disabled="disabled" :value="currentFontSize" @mousedown.stop @change="applyFontSize($event.target.value)">
-              <option v-for="opt in fontSizeOptions" :key="opt.value || '__default'" :value="opt.value">{{ opt.label }}</option>
-            </select>
+            <HorizonSelect class="rich-editor-toolbar-select--size" size="sm" aria-label="Font size" :disabled="disabled" :model-value="currentFontSize" :options="fontSizeOptions" @mousedown.prevent @update:model-value="applyFontSize" />
           </div>
         </div>
 
@@ -1933,11 +1936,17 @@ onBeforeUnmount(() => editor?.destroy())
             <HorizonButton type="button" size="xs" :variant="isImageActive && currentImageAlign === 'right' ? 'primary' : 'ghost'" :disabled="disabled" @mousedown.prevent @click="setImageAlign('right')">Img Right</HorizonButton>
           </div>
           <div class="rich-editor-tooltip" data-tooltip="Image size preset">
-            <select class="hz-input rich-editor-toolbar-select rich-editor-toolbar-select--image" :disabled="disabled || !isImageActive" :value="currentImageWidthSelectValue" @mousedown.stop @change="applyImageWidthPreset($event.target.value)">
-              <option value="" disabled>Image Size</option>
-              <option v-if="currentImageWidthSelectValue === '__custom'" value="__custom" disabled>Image: Custom ({{ currentImageWidthPercent }}%)</option>
-              <option v-for="option in imageWidthPresetOptions" :key="option.value" :value="String(option.value)">{{ option.label }}</option>
-            </select>
+            <HorizonSelect
+              class="rich-editor-toolbar-select--image"
+              size="sm"
+              aria-label="Image size"
+              :disabled="disabled || !isImageActive"
+              :model-value="currentImageWidthSelectValue"
+              :options="imageWidthPresetOptions"
+              :placeholder="currentImageWidthSelectValue === '__custom' ? `Image: Custom (${currentImageWidthPercent}%)` : 'Image Size'"
+              @mousedown.prevent
+              @update:model-value="applyImageWidthPreset"
+            />
           </div>
         </div>
 
@@ -1966,6 +1975,31 @@ onBeforeUnmount(() => editor?.destroy())
       @close="isMediaPickerOpen = false"
       @selected="handleMediaPickerSelection"
     />
+
+    <Teleport v-if="urlEditor" to="body">
+      <HorizonModal
+        max-width-class="max-w-md"
+        role="dialog"
+        aria-modal="true"
+        :aria-label="urlEditor.type === 'image' ? 'Insert Image' : 'Edit Link'"
+        @close="urlEditor = null"
+      >
+        <template #header>
+          <h2 class="hz-title-md">{{ urlEditor.type === 'image' ? 'Insert Image' : 'Edit Link' }}</h2>
+        </template>
+        <form class="space-y-3" @submit.prevent="applyEditorUrl">
+          <HorizonInput v-model="urlDraft" label="URL" aria-label="URL" />
+          <HorizonInput v-if="urlEditor.type === 'image'" v-model="imageAltDraft" label="Alt text (optional)" aria-label="Alt text" />
+          <p v-else class="text-xs text-text-secondary">Leave the URL blank to remove the link.</p>
+          <div class="flex justify-end gap-2">
+            <HorizonButton type="button" variant="ghost" @click="urlEditor = null">Cancel</HorizonButton>
+            <HorizonButton type="submit" :disabled="urlEditor.type === 'image' && !urlDraft.trim()">
+              {{ urlEditor.type === 'image' ? 'Insert Image' : 'Apply Link' }}
+            </HorizonButton>
+          </div>
+        </form>
+      </HorizonModal>
+    </Teleport>
 
     <Teleport to="body">
       <div
@@ -2161,47 +2195,40 @@ onBeforeUnmount(() => editor?.destroy())
 
           <div class="rich-editor-bubble-row rich-editor-bubble-select-row">
             <div class="rich-editor-bubble-select-wrap rich-editor-bubble-tooltip" :data-tooltip="bubbleTooltipTextList('Text alignment', ['Mod-Shift-l', 'Mod-Shift-e', 'Mod-Shift-r', 'Mod-Shift-j'])">
-              <select
-                class="rich-editor-bubble-select"
+              <HorizonSelect
+                size="xs"
+                aria-label="Selection alignment"
                 :disabled="disabled"
-                :value="currentTextAlign"
-                @mousedown.stop="closeBubbleBlockMenu"
-                @change="setBubbleTextAlign($event.target.value)"
-              >
-                <option v-for="opt in textAlignOptions" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
-              </select>
+                :model-value="currentTextAlign"
+                :options="textAlignOptions"
+                @mousedown.prevent.stop="closeBubbleBlockMenu"
+                @update:model-value="setBubbleTextAlign"
+              />
             </div>
 
             <div class="rich-editor-bubble-select-wrap rich-editor-bubble-select-wrap-font rich-editor-bubble-tooltip" :data-tooltip="bubbleTooltipText('Font family')">
-              <select
-                class="rich-editor-bubble-select"
+              <HorizonSelect
+                size="xs"
+                aria-label="Selection font family"
                 :disabled="disabled"
-                :value="currentFontFamily"
+                :model-value="currentFontFamily"
+                :options="fontFamilyOptions.map(opt => ({ ...opt, label: opt.shortLabel, style: { fontFamily: opt.preview } }))"
                 :style="{ fontFamily: currentFontFamilyPreview }"
-                @mousedown.stop="closeBubbleBlockMenu"
-                @change="applyBubbleFontFamily($event.target.value)"
-              >
-                <option
-                  v-for="opt in fontFamilyOptions"
-                  :key="opt.value || '__default'"
-                  :value="opt.value"
-                  :style="{ fontFamily: opt.preview }"
-                >
-                  {{ opt.shortLabel }}
-                </option>
-              </select>
+                @mousedown.prevent.stop="closeBubbleBlockMenu"
+                @update:model-value="applyBubbleFontFamily"
+              />
             </div>
 
             <div class="rich-editor-bubble-select-wrap rich-editor-bubble-tooltip" :data-tooltip="bubbleTooltipText('Font size')">
-              <select
-                class="rich-editor-bubble-select"
+              <HorizonSelect
+                size="xs"
+                aria-label="Selection font size"
                 :disabled="disabled"
-                :value="currentFontSize"
-                @mousedown.stop="closeBubbleBlockMenu"
-                @change="applyBubbleFontSize($event.target.value)"
-              >
-                <option v-for="opt in fontSizeOptions" :key="opt.value || '__default'" :value="opt.value">{{ opt.shortLabel }}</option>
-              </select>
+                :model-value="currentFontSize"
+                :options="fontSizeOptions.map(opt => ({ ...opt, label: opt.shortLabel }))"
+                @mousedown.prevent.stop="closeBubbleBlockMenu"
+                @update:model-value="applyBubbleFontSize"
+              />
             </div>
           </div>
 
@@ -2517,11 +2544,11 @@ onBeforeUnmount(() => editor?.destroy())
 <style scoped>
 .rich-editor-shell {
   position: relative;
-  --rich-editor-surface-base: rgb(10 18 34 / 0.97);
-  --rich-editor-surface-base-strong: rgb(8 14 28 / 0.985);
+  --rich-editor-surface-base: rgb(10 18 34);
+  --rich-editor-surface-base-strong: rgb(8 14 28);
   --rich-editor-surface: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-accent) 58%, var(--rich-editor-surface-base) 42%), color-mix(in srgb, var(--color-surface-accent) 42%, var(--rich-editor-surface-base-strong) 58%));
   --rich-editor-surface-strong: linear-gradient(180deg, color-mix(in srgb, var(--color-surface-accent) 48%, var(--rich-editor-surface-base) 52%), color-mix(in srgb, var(--color-surface-accent) 34%, var(--rich-editor-surface-base-strong) 66%));
-  --rich-editor-surface-soft: color-mix(in srgb, var(--color-surface-soft) 55%, rgb(10 18 34 / 0.95) 45%);
+  --rich-editor-surface-soft: color-mix(in srgb, var(--color-surface-soft) 55%, var(--rich-editor-surface-base));
   --rich-editor-surface-active: color-mix(in srgb, var(--horizon-sunset-blue) 18%, var(--color-surface-accent));
   --rich-editor-border: color-mix(in srgb, var(--horizon-sunset-blue) 24%, rgb(255 255 255 / 0.055));
   --rich-editor-border-soft: color-mix(in srgb, var(--color-surface-border) 80%, transparent);
@@ -2547,7 +2574,7 @@ onBeforeUnmount(() => editor?.destroy())
   min-width: 18rem;
   padding: 0.35rem;
   border: 1px solid var(--rich-editor-border);
-  border-radius: 0.95rem;
+  border-radius: var(--radius-md);
   background-color: var(--rich-editor-surface-base-strong);
   background-image: var(--rich-editor-surface-strong);
   box-shadow:
@@ -2574,7 +2601,7 @@ onBeforeUnmount(() => editor?.destroy())
   gap: 0.6rem;
   padding: 0.42rem 0.55rem;
   border: 0;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--rich-editor-text);
   font-size: 0.82rem;
@@ -2644,7 +2671,7 @@ onBeforeUnmount(() => editor?.destroy())
   appearance: none;
   padding: 0.48rem 1.45rem 0.48rem 0.55rem;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-md);
   background: var(--rich-editor-surface-soft);
   color: var(--rich-editor-text);
   font-size: 0.74rem;
@@ -2685,7 +2712,7 @@ onBeforeUnmount(() => editor?.destroy())
   justify-content: center;
   padding: 0 0.45rem;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--rich-editor-text-soft);
   font-size: 0.84rem;
@@ -2723,7 +2750,7 @@ onBeforeUnmount(() => editor?.destroy())
   gap: 0.45rem;
   padding: 0.48rem 0.55rem;
   border: 0;
-  border-radius: 0.6rem;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--rich-editor-text-soft);
   font-size: 0.76rem;
@@ -2740,7 +2767,7 @@ onBeforeUnmount(() => editor?.destroy())
   height: 0.8rem;
   flex: 0 0 0.8rem;
   border: 1px solid rgb(255 255 255 / 0.14);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
 }
 
@@ -2759,7 +2786,7 @@ onBeforeUnmount(() => editor?.destroy())
   justify-content: center;
   padding: 0.36rem 0.45rem;
   border: 0;
-  border-radius: 0.55rem;
+  border-radius: var(--radius-md);
   background: var(--rich-editor-surface-soft);
   color: var(--rich-editor-text-soft);
   font-size: 0.68rem;
@@ -2786,7 +2813,7 @@ onBeforeUnmount(() => editor?.destroy())
   justify-content: center;
   padding: 0.42rem 0.52rem;
   border: 0;
-  border-radius: 0.58rem;
+  border-radius: var(--radius-md);
   background: var(--rich-editor-surface-soft);
   color: var(--rich-editor-text-soft);
   font-size: 0.7rem;
@@ -2817,7 +2844,7 @@ onBeforeUnmount(() => editor?.destroy())
   gap: 0.08rem;
   padding: 0.35rem;
   border: 1px solid var(--rich-editor-border);
-  border-radius: 0.95rem;
+  border-radius: var(--radius-md);
   background-color: var(--rich-editor-surface-base-strong);
   background-image: var(--rich-editor-surface-strong);
   box-shadow:
@@ -2833,7 +2860,7 @@ onBeforeUnmount(() => editor?.destroy())
   justify-content: flex-start;
   padding: 0.5rem 0.62rem;
   border: 0;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-md);
   background: transparent;
   color: var(--rich-editor-text);
   font-size: 0.82rem;
@@ -2890,7 +2917,7 @@ onBeforeUnmount(() => editor?.destroy())
   gap: 0.65rem;
   padding: 0.8rem;
   border: 1px solid var(--rich-editor-border);
-  border-radius: 1.05rem;
+  border-radius: var(--radius-md);
   background-color: var(--rich-editor-surface-base);
   background-image: var(--rich-editor-surface);
   box-shadow:
@@ -2934,7 +2961,7 @@ onBeforeUnmount(() => editor?.destroy())
   gap: 0.35rem;
   padding: 0.34rem;
   border: 1px solid var(--rich-editor-border-soft);
-  border-radius: 0.95rem;
+  border-radius: var(--radius-md);
   background: var(--rich-editor-surface-soft);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03);
 }
@@ -2952,7 +2979,7 @@ onBeforeUnmount(() => editor?.destroy())
   min-height: 2.2rem;
   padding: 0.35rem 0.62rem;
   border-color: var(--rich-editor-border-soft);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-md);
   background: var(--rich-editor-surface-soft);
   color: var(--rich-editor-text);
   box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.03);
@@ -2990,7 +3017,7 @@ onBeforeUnmount(() => editor?.destroy())
 
 .rich-editor-toolbar :deep(.hz-btn) {
   min-height: 2.2rem;
-  border-radius: 0.8rem;
+  border-radius: var(--radius-md);
 }
 
 .rich-editor-tooltip::before,
@@ -3031,7 +3058,7 @@ onBeforeUnmount(() => editor?.destroy())
   max-width: 13rem;
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--rich-editor-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   background-color: var(--rich-editor-surface-base-strong);
   background-image: var(--rich-editor-surface-strong);
   color: var(--rich-editor-text);
@@ -3051,7 +3078,7 @@ onBeforeUnmount(() => editor?.destroy())
   max-width: 14rem;
   padding: 0.45rem 0.6rem;
   border: 1px solid var(--rich-editor-border);
-  border-radius: 0.75rem;
+  border-radius: var(--radius-md);
   background-color: var(--rich-editor-surface-base-strong);
   background-image: var(--rich-editor-surface-strong);
   color: var(--rich-editor-text);
@@ -3086,7 +3113,7 @@ onBeforeUnmount(() => editor?.destroy())
   min-height: 2.2rem;
   padding: 0.35rem 0.7rem;
   border: 1px solid var(--color-surface-border);
-  border-radius: 0.8rem;
+  border-radius: var(--radius-md);
   background: var(--color-panel-surface);
   color: var(--color-text-primary);
   font-size: 0.78rem;
@@ -3108,7 +3135,7 @@ onBeforeUnmount(() => editor?.destroy())
   width: 1rem;
   height: 1rem;
   border: 1px solid rgb(255 255 255 / 0.16);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.18);
 }
 
@@ -3139,7 +3166,7 @@ onBeforeUnmount(() => editor?.destroy())
   width: 100%;
   aspect-ratio: 1;
   border: 1px solid var(--color-surface-border);
-  border-radius: 0.65rem;
+  border-radius: var(--radius-md);
   background: var(--color-panel-deep-surface);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
   transition: transform 140ms ease, border-color 140ms ease, box-shadow 140ms ease;
@@ -3165,7 +3192,7 @@ onBeforeUnmount(() => editor?.destroy())
   right: 0.28rem;
   width: 0.52rem;
   height: 0.52rem;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: rgb(255 255 255 / 0.96);
   box-shadow:
     0 0 0 2px color-mix(in srgb, var(--horizon-sunset-blue) 82%, transparent),
@@ -3176,14 +3203,14 @@ onBeforeUnmount(() => editor?.destroy())
   position: absolute;
   inset: 0.32rem;
   border: 1px dashed color-mix(in srgb, var(--color-text-secondary) 45%, transparent);
-  border-radius: 0.45rem;
+  border-radius: var(--radius-md);
 }
 
 .rich-editor-color-field {
   position: relative;
   min-height: 10rem;
   border: 1px solid var(--color-surface-border);
-  border-radius: 1rem;
+  border-radius: var(--radius-md);
   overflow: hidden;
   cursor: crosshair;
 }
@@ -3192,7 +3219,7 @@ onBeforeUnmount(() => editor?.destroy())
   position: relative;
   min-height: 10rem;
   border: 1px solid var(--color-surface-border);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: linear-gradient(
     to bottom,
     #ff0000 0%,
@@ -3217,7 +3244,7 @@ onBeforeUnmount(() => editor?.destroy())
   width: 1rem;
   height: 1rem;
   border: 2px solid rgb(255 255 255 / 0.95);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3);
   transform: translate(-50%, -50%);
 }
@@ -3227,7 +3254,7 @@ onBeforeUnmount(() => editor?.destroy())
   width: calc(100% + 0.4rem);
   height: 0.55rem;
   border: 2px solid rgb(255 255 255 / 0.95);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   box-shadow: 0 0 0 1px rgb(0 0 0 / 0.3);
   transform: translate(-50%, -50%);
 }
@@ -3241,14 +3268,14 @@ onBeforeUnmount(() => editor?.destroy())
 .rich-editor-color-preview-chip {
   height: 3rem;
   border: 1px solid var(--color-surface-border);
-  border-radius: 0.85rem;
+  border-radius: var(--radius-md);
   box-shadow: inset 0 0 0 1px rgb(0 0 0 / 0.12);
 }
 
 .rich-editor-color-preview-chip--small {
   width: 2rem;
   height: 2rem;
-  border-radius: 0.65rem;
+  border-radius: var(--radius-md);
 }
 
 .rich-editor-color-hex-input {
@@ -3290,7 +3317,7 @@ onBeforeUnmount(() => editor?.destroy())
     top: 0.5rem;
     gap: 0.55rem;
     padding: 0.55rem;
-    border-radius: 0.9rem;
+    border-radius: var(--radius-md);
   }
 
   .rich-editor-toolbar-primary {
@@ -3458,7 +3485,7 @@ onBeforeUnmount(() => editor?.destroy())
 .rich-editor-image-frame {
   position: absolute;
   border: 1px solid rgb(96 165 250 / 0.85);
-  border-radius: 1rem;
+  border-radius: var(--radius-md);
   box-shadow: 0 0 0 1px rgb(15 23 42 / 0.7), 0 12px 26px rgb(2 6 23 / 0.22);
   pointer-events: none;
   z-index: 15;
@@ -3470,7 +3497,7 @@ onBeforeUnmount(() => editor?.destroy())
   left: 0.65rem;
   padding: 0.22rem 0.45rem;
   border: 1px solid var(--rich-editor-border);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background-color: var(--rich-editor-surface-base-strong);
   background-image: var(--rich-editor-surface-strong);
   color: var(--rich-editor-text);
@@ -3535,7 +3562,7 @@ onBeforeUnmount(() => editor?.destroy())
 .rich-editor-image-handle-bottom-left {
   width: 1.45rem;
   height: 1.45rem;
-  border-radius: 999px;
+  border-radius: var(--radius-md);
 }
 
 .rich-editor-image-handle-top-left {
@@ -3563,7 +3590,7 @@ onBeforeUnmount(() => editor?.destroy())
   width: 1.2rem;
   height: 1.2rem;
   border: 1px solid rgb(255 255 255 / 0.12);
-  border-radius: 999px;
+  border-radius: var(--radius-md);
   background: linear-gradient(135deg, rgb(96 165 250 / 1), rgb(59 130 246 / 0.92));
   box-shadow: 0 4px 14px rgb(37 99 235 / 0.45);
   cursor: ew-resize;

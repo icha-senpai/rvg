@@ -13,10 +13,30 @@ class OperationSummaryListQuery
 {
     public function paginate(string $status = 'active', string $search = '', int $perPage = 12)
     {
+        return $this->paginateList($status, $search, $perPage, false);
+    }
+
+    public function paginateDashboard(string $status, string $search, int $perPage): array
+    {
+        return $this->paginateList($status, $search, $perPage, true);
+    }
+
+    protected function paginateList(string $status, string $search, int $perPage, bool $prioritizeActive): array
+    {
         [$status, $search] = $this->normalizeFilters($status, $search);
         $now = now();
+        $query = $this->buildQuery($status, $search);
 
-        $operations = $this->buildQuery($status, $search)
+        if ($prioritizeActive) {
+            $query->orderByRaw('CASE WHEN status = ? THEN 0 WHEN status = ? AND starts_at >= ? THEN 1 WHEN status = ? THEN 2 ELSE 3 END', [
+                OperationStatus::InProgress->value,
+                OperationStatus::Published->value,
+                $now,
+                OperationStatus::Published->value,
+            ]);
+        }
+
+        $operations = $query
             ->orderByRaw('CASE WHEN starts_at IS NULL THEN 2 WHEN starts_at >= ? THEN 0 ELSE 1 END', [$now])
             ->orderByRaw('CASE WHEN starts_at >= ? THEN starts_at END ASC', [$now])
             ->orderByRaw('CASE WHEN starts_at < ? THEN starts_at END DESC', [$now])

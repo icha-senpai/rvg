@@ -1,7 +1,8 @@
 <script setup>
 import { computed } from 'vue'
 
-import ProgressPill from '@/Components/ProgressPill.vue'
+import HorizonBadge from '@/Components/HorizonBadge.vue'
+import HorizonButton from '@/Components/HorizonButton.vue'
 import { getHighestOrgRoleSlug, getOrgRoleColor } from '@/roleColors'
 
 const emit = defineEmits(['view'])
@@ -22,10 +23,6 @@ const displayTitle = computed(() => {
   const prefix = operationTitlePrefix(operationKind.value)
 
   return prefix ? `${prefix}: ${title}` : title
-})
-
-const statusLabel = computed(() => {
-  return formatTitle(props.operation?.status ?? 'published')
 })
 
 const isJoinedByMe = computed(() => {
@@ -82,79 +79,14 @@ const branchLogoSrc = computed(() => {
   }
 })
 
-const branchLogoAlt = computed(() => {
-  const branch = props.operation?.branch ?? ''
-  return branch ? `${branchLabel(branch)} branch logo` : ''
-})
-
 const startsAt = computed(() => toDate(props.operation?.starts_at))
 
-const isUpcoming = computed(() => {
-  if (!startsAt.value) return false
-  return startsAt.value.getTime() >= Date.now()
-})
-
-const timingBadgeLabel = computed(() => {
-  if (!startsAt.value) return 'Unscheduled'
-  return isUpcoming.value ? 'Upcoming' : 'Past'
-})
-
-const collapsedMetaParts = computed(() => {
-  const op = props.operation
-  if (!op) return []
-
-  const parts = []
-
-  parts.push(formatLocal(op.starts_at))
-  parts.push(`${joinedCount.value} joined`)
-
-  if (op.visibility) {
-    parts.push(formatTitle(op.visibility))
-  }
-
-  return parts
-    .filter((part) => part && String(part).trim() !== '')
-    .map((part) => String(part))
-})
-
-const operationAccentClass = computed(() => {
-  switch (operationKind.value) {
-    case 'squadron_training':
-      return {
-        border: 'border-[color:var(--horizon-sunset-blue)]/35',
-        chip: 'border-white/[0.055] bg-white/[0.042]',
-      }
-
-    case 'wing_training':
-      return {
-        border: 'border-white/[0.055]',
-        chip: 'border-white/[0.055] bg-white/[0.042]',
-      }
-
-    case 'roleplay':
-      return {
-        border: 'border-white/[0.055]',
-        chip: 'border-white/[0.055] bg-white/[0.042]',
-      }
-
-    case 'meeting':
-      return {
-        border: 'border-white/15',
-        chip: 'border-white/15 bg-white/[0.04]',
-      }
-
-    case 'event':
-      return {
-        border: 'border-[color:var(--horizon-sunset-pink)]/35',
-        chip: 'border-[color:var(--horizon-sunset-pink)]/30 bg-[color:var(--horizon-sunset-pink)]/10',
-      }
-
-    default:
-      return {
-        border: 'border-[color:var(--horizon-sunset-blue)]/35',
-        chip: 'border-white/[0.055] bg-white/[0.042]',
-      }
-  }
+const deadline = computed(() => toDate(props.operation.rsvp_deadline))
+const signupsClosed = computed(() => {
+  const now = Date.now()
+  return props.operation.status !== 'published'
+    || (startsAt.value && startsAt.value.getTime() <= now)
+    || (deadline.value && deadline.value.getTime() <= now)
 })
 
 function viewOperation() {
@@ -253,137 +185,46 @@ function toDate(value) {
 </script>
 
 <template>
-  <article
-    class="hz-surface-welcome group rounded-[1.75rem] border transition duration-200 hover:-translate-y-0.5 hover:border-white/[0.12] hover:shadow-[0_10px_28px_rgb(0_0_0/0.22)]"
-    :class="operationAccentClass.border"
-  >
-    <div class="pointer-events-none absolute inset-0 opacity-0 transition duration-200 group-hover:opacity-100">
-      <div class="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
-      <div class="absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
+  <article class="grid gap-3 px-4 py-3.5 md:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(11rem,0.55fr)_auto] lg:items-center">
+    <div class="min-w-0">
+      <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
+        <span>{{ operationKindLabel(operationKind) }}</span>
+        <span v-if="operation.branch" class="inline-flex items-center gap-1">
+          <img v-if="branchLogoSrc" :src="branchLogoSrc" alt="" class="size-4 object-contain" loading="lazy" />
+          {{ branchLabel(operation.branch) }}
+        </span>
+        <HorizonBadge v-if="operation.visibility && operation.visibility !== 'open'" size="xs" variant="muted">
+          {{ formatTitle(operation.visibility) }}
+        </HorizonBadge>
+      </div>
+      <h3 class="mt-1 break-words text-base font-bold text-horizon-white">{{ displayTitle }}</h3>
+      <p v-if="operation.description" class="mt-1 line-clamp-2 break-words text-xs leading-relaxed text-text-secondary">{{ operation.description }}</p>
     </div>
 
-    <button
-      type="button"
-      class="relative block w-full cursor-pointer p-5 text-left group md:p-6"
-      @click="viewOperation"
-    >
-      <div class="flex flex-col gap-5 lg:flex-row lg:items-start lg:justify-between">
-        <div class="min-w-0 flex-1">
-          <div class="flex flex-wrap items-center gap-2">
-            <span
-              class="rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[color:var(--horizon-text-primary)]"
-              :class="operationAccentClass.chip"
-            >
-              {{ operationKindLabel(operationKind) }}
-            </span>
+    <div class="min-w-0 space-y-1 text-xs text-text-secondary">
+      <p v-if="startsAt" class="font-semibold text-horizon-white">
+        <template v-if="operation.status === 'in_progress'">Scheduled: </template><time :datetime="startsAt.toISOString()">{{ formatLocal(operation.starts_at) }}</time>
+      </p>
+      <p v-else>Start time not set</p>
+      <p v-if="deadline && !signupsClosed">
+        Sign-ups close <time :datetime="deadline.toISOString()">{{ formatLocal(operation.rsvp_deadline) }}</time>
+      </p>
+      <p class="flex flex-wrap items-center gap-1.5">
+        <img v-if="creatorAvatar" :src="creatorAvatar" alt="" class="size-5 shrink-0 rounded-md object-cover" loading="lazy" />
+        <span v-else aria-hidden="true" class="grid size-5 shrink-0 place-items-center rounded-md bg-white/[0.06] text-[10px] font-bold">{{ creatorInitial }}</span>
+        <span class="break-words" :style="{ color: creatorColor }">{{ creatorName }}</span>
+        <span>&middot; {{ joinedCount }} joined</span>
+      </p>
+    </div>
 
-            <span
-              class="rounded-full border px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em]"
-              :class="isUpcoming
-                ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-100'
-                : 'border-transparent bg-white/[0.042] shadow-none text-text-secondary'"
-            >
-              {{ timingBadgeLabel }}
-            </span>
-
-            <span class="rounded-full border-transparent bg-white/[0.042] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-text-muted shadow-none">
-              {{ statusLabel }}
-            </span>
-
-            <ProgressPill v-if="isJoinedByMe" variant="green">
-              Joined
-            </ProgressPill>
-          </div>
-
-          <h3 class="mt-4 text-2xl font-black tracking-tight text-horizon-white md:text-3xl">
-            {{ displayTitle }}
-          </h3>
-
-          <p
-            v-if="operation.description"
-            class="mt-2 line-clamp-2 max-w-3xl text-sm leading-6 text-text-secondary"
-          >
-            {{ operation.description }}
-          </p>
-
-          <div class="mt-4 flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-text-secondary">
-            <span
-              v-if="operation.branch"
-              class="inline-flex items-center gap-2"
-            >
-              <img
-                v-if="branchLogoSrc"
-                :src="branchLogoSrc"
-                :alt="branchLogoAlt"
-                class="h-5 w-5 rounded-full border-transparent object-contain"
-                loading="lazy"
-              />
-              <span>{{ branchLabel(operation.branch) }}</span>
-            </span>
-
-            <span
-              v-if="operation.branch && collapsedMetaParts.length"
-              class="text-text-muted"
-            >
-              •
-            </span>
-
-            <template
-              v-for="(part, idx) in collapsedMetaParts"
-              :key="`${operation?.id ?? 'op'}_meta_${idx}`"
-            >
-              <span>{{ part }}</span>
-              <span
-                v-if="idx < collapsedMetaParts.length - 1"
-                class="text-text-muted"
-              >
-                •
-              </span>
-            </template>
-
-            <span
-              v-if="collapsedMetaParts.length"
-              class="text-text-muted"
-            >
-              •
-            </span>
-
-            <span class="inline-flex items-center gap-2">
-              <img
-                v-if="creatorAvatar"
-                :src="creatorAvatar"
-                alt=""
-                class="h-5 w-5 rounded-full border-transparent object-cover"
-                loading="lazy"
-              />
-
-              <span
-                v-else
-                class="flex h-5 w-5 items-center justify-center rounded-full border-transparent bg-white/[0.042] text-[10px] font-black text-horizon-white shadow-none"
-              >
-                {{ creatorInitial }}
-              </span>
-
-              <span :style="creatorColor ? { color: creatorColor } : undefined">
-                {{ creatorName }}
-              </span>
-            </span>
-          </div>
-        </div>
-
-        <div class="flex shrink-0 items-center gap-3">
-          <div class="hz-surface-welcome rounded-xl border border-white/[0.055] px-4 py-2 text-sm font-semibold text-text-secondary transition group-hover:border-white/[0.12] group-hover:text-horizon-white">
-            View
-          </div>
-        </div>
-      </div>
-    </button>
-
-    <div
-      v-if="$slots.actions"
-      class="relative border-t border-white/10 px-5 pb-5 pt-4 md:px-6 md:pb-6"
-    >
-      <slot name="actions" :operation="operation" />
+    <div class="flex flex-wrap items-center gap-2 lg:justify-end">
+      <HorizonBadge v-if="isJoinedByMe" variant="success" size="xs">You're Signed Up</HorizonBadge>
+      <HorizonBadge v-else :variant="signupsClosed ? 'muted' : 'info'" size="xs">
+        {{ signupsClosed ? 'Sign-ups Closed' : 'Sign-ups Open' }}
+      </HorizonBadge>
+      <HorizonButton size="sm" :variant="signupsClosed && !isJoinedByMe ? 'ghost' : 'primary'" @click="viewOperation">
+        {{ isJoinedByMe && !signupsClosed ? 'View Sign-up' : 'View Operation' }}
+      </HorizonButton>
     </div>
   </article>
 </template>

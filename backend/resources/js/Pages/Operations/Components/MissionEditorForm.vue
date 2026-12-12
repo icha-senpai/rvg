@@ -1,15 +1,14 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { router, useForm, usePage } from '@inertiajs/vue3'
 import { route } from 'ziggy-js'
 import { Ziggy } from '../../../ziggy'
 
 // Horizon Components
-import HorizonContainer from '@/Components/HorizonContainer.vue'
+import HorizonBadge from '@/Components/HorizonBadge.vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonConfirmDialog from '@/Components/HorizonConfirmDialog.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
-import HorizonSection from '@/Components/HorizonSection.vue'
 import HorizonSelect from '@/Components/HorizonSelect.vue'
 import HorizonDateTimePicker from '@/Components/HorizonDateTimePicker.vue'
 import MediaPickerModal from '@/Components/MediaPickerModal.vue'
@@ -546,18 +545,44 @@ function handleTemplateMutationSuccess(visitPage, eventName, fallbackTemplateId 
 // MODE
 // ----------------------
 const isEdit = computed(() => props.mission !== null)
+const isDraft = computed(() => !isEdit.value || (props.mission?.status ?? 'draft') === 'draft')
+const editorRoot = ref(null)
+const editorSections = [
+  { id: 'templates', label: 'Templates', fields: [] },
+  { id: 'details', label: 'Details', fields: ['title', 'operation_type', 'branch', 'gameplay_type', 'squadron_id', 'squadron_name', 'visibility', 'operation_strictness'] },
+  { id: 'schedule', label: 'Schedule', fields: ['schedule', 'starts_at', 'ends_at', 'rsvp_deadline', 'start_date', 'start_time', 'end_date', 'end_time', 'rsvp_date', 'rsvp_time'] },
+  { id: 'locations', label: 'Locations', fields: ['start_location', 'operation_location'] },
+  { id: 'briefing', label: 'Briefing', fields: ['description', 'extended_description'] },
+  { id: 'media', label: 'Image', fields: ['media_id', 'image_url'] },
+  { id: 'roles', label: 'Roles', fields: ['roles', 'slots'] },
+]
 
-const slotWarningOpen = ref(false)
+function goToEditorSection(id) {
+  const section = editorRoot.value?.querySelector(`[data-editor-section="${id}"]`)
+  section?.focus({ preventScroll: true })
+  section?.scrollIntoView({ block: 'start' })
+}
+
+function sectionsForErrors(errors) {
+  const fields = Object.keys(errors ?? {}).map(field => field.split('.')[0])
+  return editorSections.filter(section => section.fields.some(field => fields.includes(field)))
+}
+
+async function revealEditorError(errors) {
+  const [section] = sectionsForErrors(errors)
+  if (!section) return false
+
+  await nextTick()
+  goToEditorSection(section.id)
+  return true
+}
+
+const slotWarningDialog = ref(null)
 const slotWarningMessage = ref('')
 
 function openSlotWarning(message) {
   slotWarningMessage.value = message
-  slotWarningOpen.value = true
-}
-
-function closeSlotWarning() {
-  slotWarningOpen.value = false
-  slotWarningMessage.value = ''
+  slotWarningDialog.value?.show()
 }
 
 // ----------------------
@@ -601,6 +626,8 @@ const form = useForm({
   squadron_name: props.mission?.squadron_name ?? '',
   media_id: props.mission?.media_image?.id ?? null,
 })
+const editorSectionsWithErrors = computed(() => new Set(sectionsForErrors(form.errors).map(section => section.id)))
+const roleError = computed(() => Object.entries(form.errors).find(([field]) => /^(roles|slots)(\.|$)/.test(field))?.[1])
 
 watch(
   () => props.prefillTemplateId,
@@ -808,6 +835,8 @@ function removeSlot(index) {
 // SUBMIT HANDLER
 // ----------------------
 async function submit(mode) {
+  if (form.processing) return
+
   const ownershipSquadronId = currentOwnershipSquadronId.value
 
   form.squadron_name = normalizeSquadronName(selectedSquadronNames.value)
@@ -834,9 +863,11 @@ async function submit(mode) {
   })
 
   if (scheduleValidationMessage) {
-    notifyError({ message: scheduleValidationMessage })
+    form.setError('schedule', scheduleValidationMessage)
+    goToEditorSection('schedule')
     return
   }
+  form.clearErrors('schedule')
 
   if (Array.isArray(form.roles) && form.roles.length) {
     const {
@@ -846,6 +877,7 @@ async function submit(mode) {
     } = normalizeOperationRoles(form.roles)
 
     if (invalidIndexes.length) {
+      goToEditorSection('roles')
       openSlotWarning(
         `Role slots can’t be empty. Please fill or remove role(s): ${invalidIndexes.join(', ')}`
       )
@@ -853,6 +885,7 @@ async function submit(mode) {
     }
 
     if (invalidCapacityIndexes.length) {
+      goToEditorSection('roles')
       openSlotWarning(
         `Role amounts must be whole numbers of 0 or more. Fix role(s): ${invalidCapacityIndexes.join(', ')}`
       )
@@ -870,9 +903,11 @@ async function submit(mode) {
     form.processing = true
     form.clearErrors()
 
-    const onEmbeddedError = (errors) => {
+    let publishingDraft = false
+    const onEmbeddedError = async (errors) => {
+      form.processing = false
       form.setError(errors)
-      notifyErrorFromErrors(errors)
+      if (!await revealEditorError(errors)) notifyErrorFromErrors(errors)
     }
 
     if (isEdit.value) {
@@ -888,6 +923,7 @@ async function submit(mode) {
           only: ['operations', 'activeOperation', 'editingOperation', 'flash'],
           onSuccess: () => {
             if (shouldPublishTransition && currentStatus === 'draft') {
+              publishingDraft = true
               router.post(
                 route('operations.publish', props.mission.id, Ziggy),
                 {
@@ -920,7 +956,7 @@ async function submit(mode) {
           },
           onError: onEmbeddedError,
           onFinish: () => {
-            if (!(shouldPublishTransition && currentStatus === 'draft')) {
+            if (!publishingDraft) {
               form.processing = false
             }
           },
@@ -988,8 +1024,8 @@ async function submit(mode) {
             mode: 'edit',
           })
         },
-        onError: (errors) => {
-          notifyErrorFromErrors(errors, 'Failed to update operation.')
+        onError: async (errors) => {
+          if (!await revealEditorError(errors)) notifyErrorFromErrors(errors, 'Failed to update operation.')
         },
       }
     )
@@ -1005,8 +1041,8 @@ async function submit(mode) {
 
     const response = await form.post(storeUrl, {
       preserveScroll: true,
-      onError: (errors) => {
-        notifyErrorFromErrors(errors, 'Failed to create operation.')
+      onError: async (errors) => {
+        if (!await revealEditorError(errors)) notifyErrorFromErrors(errors, 'Failed to create operation.')
       },
     })
 
@@ -1057,167 +1093,51 @@ function confirmDestroyOperation({ close, text }) {
 </script>
 
 <template>
-  <HorizonContainer class="py-0">
-    <div class="mx-auto max-w-5xl space-y-6">
-      <!-- Editor command hero -->
-      <section class="hz-surface-welcome relative z-30 overflow-visible rounded-[2rem] border border-white/[0.055] p-6">
-        <div class="pointer-events-none absolute inset-0 opacity-20">
-          <div class="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
-          <div class="absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
-        </div>
+  <div ref="editorRoot" class="mx-auto min-w-0 max-w-5xl">
+    <h1 v-if="!embedded" class="hz-page-title mb-4">{{ isEdit ? 'Edit Operation' : 'Create Operation' }}</h1>
 
-        <div class="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-          <div class="min-w-0">
-            <div class="text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--horizon-text-secondary)]">
-              {{ isEdit ? 'Operation Edit Console' : 'Operation Creation Console' }}
-            </div>
+    <nav aria-label="Operation editor sections" class="sticky top-0 z-[51] flex items-center gap-1 overflow-x-auto rounded-t-md border border-white/[0.055] bg-[color:var(--horizon-void-900)] px-2 py-2 md:px-3">
+      <HorizonButton
+        v-for="section in editorSections"
+        :key="section.id"
+        type="button"
+        variant="ghost"
+        size="xs"
+        class="shrink-0"
+        @click="goToEditorSection(section.id)"
+      >
+        {{ section.label }}
+        <span v-if="editorSectionsWithErrors.has(section.id)" class="ml-1 text-red-300">
+          <span aria-hidden="true">!</span><span class="sr-only"> has errors</span>
+        </span>
+      </HorizonButton>
+    </nav>
 
-            <h1 class="mt-2 text-3xl font-black tracking-tight text-horizon-white md:text-5xl">
-              {{ isEdit ? 'Edit Operation' : 'Create Operation' }}
-            </h1>
-
-            <p class="mt-3 max-w-3xl text-sm text-text-secondary md:text-base">
-              Build the mission identity, schedule, briefing, media, role slots, and template payload from one command surface.
-            </p>
-
-            <div class="mt-4 flex flex-wrap gap-2">
-              <span class="rounded-full border-transparent bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)] shadow-none">
-                {{ isEdit ? 'Editing Existing Operation' : 'New Draft' }}
-              </span>
-
-              <span class="rounded-full border-transparent bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)] shadow-none">
-                UTC Schedule Engine
-              </span>
-
-              <span
-                v-if="selectedTemplate"
-                class="rounded-full border-transparent bg-white/[0.042] px-3 py-1 text-xs font-semibold text-text-secondary shadow-none"
-              >
-                Template: {{ selectedTemplate.name }}
-              </span>
-            </div>
-          </div>
-
-          <div class="flex flex-col gap-2 lg:min-w-40">
-            <HorizonButton
-              variant="ghost"
-              class="w-full"
-              @click="embedded ? emit('cancel') : $inertia.visit(route('operations.index'))"
-            >
-              Cancel
-            </HorizonButton>
-          </div>
-        </div>
-      </section>
-
-      <section class="hz-surface-welcome overflow-hidden rounded-[2rem] border border-white/[0.055] divide-y divide-white/[0.055]">
-        <!-- Editor status strip -->
-        <div class="grid overflow-hidden md:grid-cols-3">
-          <div class="border-l border-white/[0.055] p-5 first:border-l-0">
-          <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-            Mode
-          </div>
-
-          <div class="mt-2 text-2xl font-black text-horizon-white">
-            {{ isEdit ? 'Update' : 'Create' }}
-          </div>
-
-          <div class="mt-1 text-sm text-text-secondary">
-            {{ isEdit ? 'Saving changes to an existing operation.' : 'Building a new operation draft.' }}
-          </div>
-          </div>
-
-          <div class="border-l border-white/[0.055] p-5 first:border-l-0">
-          <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-            Sign-up Close Logic
-          </div>
-
-          <div class="mt-2 text-2xl font-black text-horizon-white">
-            {{ rsvpAuto ? 'Auto' : 'Manual' }}
-          </div>
-
-          <div class="mt-1 text-sm text-text-secondary">
-            Sign-ups close 30 minutes before start unless manually overridden.
-          </div>
-          </div>
-
-          <div class="border-l border-white/[0.055] p-5 first:border-l-0">
-          <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-            Templates
-          </div>
-
-          <div class="mt-2 text-2xl font-black text-horizon-white">
-            {{ templates.length }}
-          </div>
-
-          <div class="mt-1 text-sm text-text-secondary">
-            Available operation templates.
-          </div>
-          </div>
-        </div>
-
-        <!-- UTC warning -->
-        <section class="p-5">
-          <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-              Time Handling
-            </div>
-
-            <p class="mt-1 text-sm text-text-secondary">
-              This editor uses UTC for saved operation calculations. Operation cards and dossiers convert the schedule to the viewer’s local time.
-            </p>
-          </div>
-
-          <div class="shrink-0 rounded-full border-transparent bg-white/[0.042] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-[color:var(--horizon-text-primary)] shadow-none">
-            UTC Source of Truth
-          </div>
-          </div>
-        </section>
-
+    <div class="hz-surface-welcome divide-y divide-white/[0.055] border-x border-white/[0.055]">
         <!-- Templates command section -->
-        <section class="relative z-40 overflow-visible p-5">
+        <section data-editor-section="templates" tabindex="-1" class="relative z-40 scroll-mt-16 overflow-visible px-4 py-3 md:px-5">
           <button
             type="button"
-            class="flex w-full flex-col gap-3 text-left lg:flex-row lg:items-start lg:justify-between"
+            class="flex w-full items-center justify-between gap-3 rounded-md text-left"
+            :aria-expanded="templateConsoleOpen"
             @click="toggleTemplateConsole"
           >
             <div class="min-w-0">
-              <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                Template Console
-              </div>
-
-              <h2 class="mt-1 text-xl font-black text-horizon-white">
+              <span class="block text-sm font-bold text-horizon-white">
                 Operation Templates
-              </h2>
-
-              <p class="mt-1 text-sm text-text-secondary">
-                Load reusable mission structures, update saved templates, or save this operation setup for later.
-              </p>
-            </div>
-
-            <div class="flex items-center gap-3 self-start lg:self-auto">
-              <div
-                v-if="selectedTemplate"
-                class="hz-surface-welcome rounded-2xl border border-white/[0.055] px-4 py-3"
-              >
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                  Selected
-                </div>
-
-                <div class="mt-1 max-w-60 truncate text-sm font-semibold text-horizon-white">
-                  {{ selectedTemplate.name }}
-                </div>
-              </div>
-
-              <span class="flex h-10 w-10 items-center justify-center rounded-full border border-white/[0.055] bg-white/[0.03] text-lg font-bold text-horizon-white">
-                {{ templateConsoleOpen ? '−' : '+' }}
+              </span>
+              <span class="mt-1 block break-words text-xs text-text-secondary">
+                {{ selectedTemplate ? `Selected: ${selectedTemplate.name}` : `${templates.length} available` }}
               </span>
             </div>
+
+            <span aria-hidden="true" class="flex h-8 w-8 shrink-0 items-center justify-center rounded-md border border-white/[0.055] bg-white/[0.03] text-lg font-bold text-horizon-white">
+              {{ templateConsoleOpen ? '−' : '+' }}
+            </span>
           </button>
 
           <div v-if="templateConsoleOpen" class="mt-5 space-y-5 border-t border-white/[0.055] pt-5">
-            <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-start">
+            <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start">
             <div class="relative z-[9999] min-w-0">
               <HorizonSelect
                 label="Load Template"
@@ -1226,7 +1146,7 @@ function confirmDestroyOperation({ close, text }) {
               />
             </div>
 
-            <div class="grid gap-2 sm:grid-cols-2 lg:min-w-[26rem]">
+            <div class="grid grid-cols-2 gap-2 xl:min-w-64">
               <HorizonButton
                 size="sm"
                 variant="primary"
@@ -1269,7 +1189,7 @@ function confirmDestroyOperation({ close, text }) {
             </div>
             </div>
 
-            <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+            <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
               <div class="mb-3">
                 <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
                   Save Current Setup
@@ -1315,39 +1235,19 @@ function confirmDestroyOperation({ close, text }) {
         </section>
 
                 <!-- Operation Details -->
-        <section class="relative z-30 overflow-visible p-5">
-          <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                Operation Identity
-              </div>
-
-              <h2 class="mt-1 text-xl font-black text-horizon-white">
-                Core Mission Details
-              </h2>
-
-              <p class="mt-1 text-sm text-text-secondary">
-                Define what this operation is, who it belongs to, and how it should appear across Horizon.
-              </p>
-            </div>
-
-            <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] px-4 py-3">
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                Current Status
-              </div>
-
-              <div class="mt-1 text-sm font-semibold text-horizon-white">
-                {{ form.status ? form.status.replace(/[_-]+/g, ' ') : 'draft' }}
-              </div>
-            </div>
+        <section data-editor-section="details" tabindex="-1" class="relative z-30 scroll-mt-16 overflow-visible p-4 md:p-5">
+          <div class="mb-4 flex flex-wrap items-center justify-between gap-2">
+            <h2 class="hz-title-lg">Operation Details</h2>
+            <HorizonBadge class="capitalize" variant="muted">{{ (mission?.status ?? 'draft').replace(/[_-]+/g, ' ') }}</HorizonBadge>
           </div>
 
           <div class="space-y-5">
-            <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+            <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
               <HorizonInput
                 v-model="form.title"
                 label="Title"
                 placeholder="Operation name..."
+                :aria-invalid="Boolean(form.errors.title)"
               />
 
               <p
@@ -1359,7 +1259,7 @@ function confirmDestroyOperation({ close, text }) {
             </div>
 
             <div class="grid gap-4 lg:grid-cols-2">
-              <div class="hz-surface-welcome relative z-[9999] rounded-[1.5rem] border border-white/[0.055] p-4">
+              <div class="hz-surface-welcome relative z-[9999] rounded-md border border-white/[0.055] p-4">
                 <HorizonSelect
                   v-model="form.operation_type"
                   label="Operation Type"
@@ -1381,7 +1281,7 @@ function confirmDestroyOperation({ close, text }) {
                 </p>
               </div>
 
-              <div class="hz-surface-welcome relative z-[9998] rounded-[1.5rem] border border-white/[0.055] p-4">
+              <div class="hz-surface-welcome relative z-[9998] rounded-md border border-white/[0.055] p-4">
                 <HorizonSelect
                   v-model="form.branch"
                   label="Branch"
@@ -1404,7 +1304,7 @@ function confirmDestroyOperation({ close, text }) {
             </div>
 
             <div class="grid gap-4 lg:grid-cols-3">
-              <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+              <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
                 <HorizonInput
                   v-model="form.gameplay_type"
                   label="Gameplay Type"
@@ -1419,7 +1319,7 @@ function confirmDestroyOperation({ close, text }) {
                 </p>
               </div>
 
-              <div class="hz-surface-welcome relative z-[9997] rounded-[1.5rem] border border-white/[0.055] p-4">
+              <div class="hz-surface-welcome relative z-[9997] rounded-md border border-white/[0.055] p-4">
                 <template v-if="!isEdit">
                   <HorizonSelect
                     v-model="selectedOwnershipSquadronId"
@@ -1442,7 +1342,7 @@ function confirmDestroyOperation({ close, text }) {
                 </template>
               </div>
 
-              <div class="hz-surface-welcome relative z-[9997] rounded-[1.5rem] border border-white/[0.055] p-4">
+              <div class="hz-surface-welcome relative z-[9997] rounded-md border border-white/[0.055] p-4">
                 <HorizonSelect
                   v-model="selectedSquadronNames"
                   label="Displayed Squadrons"
@@ -1471,7 +1371,7 @@ function confirmDestroyOperation({ close, text }) {
             </div>
 
             <div class="grid gap-4 lg:grid-cols-3">
-              <div class="hz-surface-welcome relative z-[9996] rounded-[1.5rem] border border-white/[0.055] p-4">
+              <div class="hz-surface-welcome relative z-[9996] rounded-md border border-white/[0.055] p-4">
                 <HorizonSelect
                   v-model="form.visibility"
                   label="Visibility"
@@ -1489,7 +1389,7 @@ function confirmDestroyOperation({ close, text }) {
                 </p>
               </div>
 
-              <div class="hz-surface-welcome relative z-[9995] rounded-[1.5rem] border border-white/[0.055] p-4">
+              <div class="hz-surface-welcome relative z-[9995] rounded-md border border-white/[0.055] p-4">
                 <HorizonSelect
                   v-model="form.operation_strictness"
                   label="Comms Strictness"
@@ -1511,31 +1411,31 @@ function confirmDestroyOperation({ close, text }) {
 
               </div>
 
-            <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+            <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
               <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
                 Identity Preview
               </div>
 
               <div class="mt-3 flex flex-wrap gap-2">
-                <span class="rounded-full border-transparent bg-white/[0.042] shadow-none px-3 py-1 text-xs font-semibold text-text-secondary">
+                <span class="rounded-md border-transparent bg-white/[0.042] shadow-none px-3 py-1 text-xs font-semibold text-text-secondary">
                   {{ form.operation_type ? form.operation_type.replace(/[_-]+/g, ' ') : 'operation' }}
                 </span>
 
-                <span class="rounded-full border-transparent bg-white/[0.042] shadow-none px-3 py-1 text-xs font-semibold text-text-secondary">
+                <span class="rounded-md border-transparent bg-white/[0.042] shadow-none px-3 py-1 text-xs font-semibold text-text-secondary">
                   {{ form.branch ? form.branch.replace(/[_-]+/g, ' ') : 'general' }}
                 </span>
 
-                <span class="rounded-full border-transparent bg-white/[0.042] shadow-none px-3 py-1 text-xs font-semibold text-text-secondary">
+                <span class="rounded-md border-transparent bg-white/[0.042] shadow-none px-3 py-1 text-xs font-semibold text-text-secondary">
                   {{ form.visibility ? form.visibility.replace(/[_-]+/g, ' ') : 'open' }}
                 </span>
 
-                <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+                <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
                   {{ ownershipLabel }}
                 </span>
 
                 <span
                   v-if="form.gameplay_type"
-                  class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]"
+                  class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]"
                 >
                   {{ form.gameplay_type }}
                 </span>
@@ -1545,19 +1445,12 @@ function confirmDestroyOperation({ close, text }) {
         </section>
 
                 <!-- Schedule -->
-        <section class="relative z-20 overflow-visible p-5">
+        <section data-editor-section="schedule" tabindex="-1" class="relative z-20 scroll-mt-16 overflow-visible p-4 md:p-5">
           <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                Schedule Engine
-              </div>
-
-              <h2 class="mt-1 text-xl font-black text-horizon-white">
-                Time Windows
-              </h2>
-
+              <h2 class="hz-title-lg">Schedule</h2>
               <p class="mt-1 text-sm text-text-secondary">
-                Set the operation start, optional end window, and when sign-ups close. Saved values are calculated in UTC.
+                Times are saved in UTC and displayed in each viewer's local time.
               </p>
             </div>
 
@@ -1577,8 +1470,9 @@ function confirmDestroyOperation({ close, text }) {
             </div>
           </div>
 
+          <p v-if="form.errors.schedule" class="mb-3 text-sm text-red-300" role="alert">{{ form.errors.schedule }}</p>
           <div class="grid gap-4 lg:grid-cols-3">
-            <div class="hz-surface-welcome relative z-[9999] rounded-[1.5rem] border border-white/[0.055] p-4">
+            <div class="hz-surface-welcome relative z-[9999] rounded-md border border-white/[0.055] p-4">
               <HorizonDateTimePicker
                 v-model="startDateTime"
                 label="Start Time"
@@ -1597,7 +1491,7 @@ function confirmDestroyOperation({ close, text }) {
               </p>
             </div>
 
-            <div class="hz-surface-welcome relative z-[9998] rounded-[1.5rem] border border-white/[0.055] p-4">
+            <div class="hz-surface-welcome relative z-[9998] rounded-md border border-white/[0.055] p-4">
               <HorizonDateTimePicker
                 v-model="endDateTime"
                 label="End Time"
@@ -1616,7 +1510,7 @@ function confirmDestroyOperation({ close, text }) {
               </p>
             </div>
 
-            <div class="hz-surface-welcome relative z-[9997] rounded-[1.5rem] border border-white/[0.055] p-4">
+            <div class="hz-surface-welcome relative z-[9997] rounded-md border border-white/[0.055] p-4">
               <HorizonDateTimePicker
                 v-model="rsvpDateTime"
                 label="Sign-ups Close"
@@ -1636,54 +1530,12 @@ function confirmDestroyOperation({ close, text }) {
             </div>
           </div>
 
-          <div class="hz-surface-welcome mt-5 rounded-[1.5rem] border border-white/[0.055] p-4">
-            <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-              Schedule Notes
-            </div>
-
-            <div class="mt-3 grid gap-3 md:grid-cols-3">
-              <div class="rounded-xl border border-white/10 bg-black/10 p-3">
-                <div class="text-xs uppercase tracking-wide text-text-muted">
-                  Start
-                </div>
-                <div class="mt-1 truncate text-sm font-semibold text-horizon-white">
-                  {{ startDateTime || 'Not set' }}
-                </div>
-              </div>
-
-              <div class="rounded-xl border border-white/10 bg-black/10 p-3">
-                <div class="text-xs uppercase tracking-wide text-text-muted">
-                  End
-                </div>
-                <div class="mt-1 truncate text-sm font-semibold text-horizon-white">
-                  {{ endDateTime || 'Optional' }}
-                </div>
-              </div>
-
-              <div class="rounded-xl border border-white/10 bg-black/10 p-3">
-                <div class="text-xs uppercase tracking-wide text-text-muted">
-                  Sign-ups Close
-                </div>
-                <div class="mt-1 truncate text-sm font-semibold text-horizon-white">
-                  {{ signUpCloseSummary }}
-                </div>
-                <div class="mt-1 truncate text-xs text-text-secondary">
-                  {{ rsvpDateTime || 'Not set' }}
-                </div>
-              </div>
-            </div>
-          </div>
+          <p v-if="rsvpDateTime" class="mt-3 text-xs text-text-secondary">{{ signUpCloseSummary }}</p>
         </section>
                 <!-- Locations -->
-        <section class="relative z-10 overflow-visible p-5">
+        <section data-editor-section="locations" tabindex="-1" class="relative z-10 scroll-mt-16 overflow-visible p-4 md:p-5">
           <div class="mb-5">
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-              Deployment Geography
-            </div>
-
-            <h2 class="mt-1 text-xl font-black text-horizon-white">
-              Start + Operation Locations
-            </h2>
+            <h2 class="hz-title-lg">Locations</h2>
 
             <p class="mt-1 text-sm text-text-secondary">
               Define where members should gather and where the actual operation takes place.
@@ -1691,7 +1543,7 @@ function confirmDestroyOperation({ close, text }) {
           </div>
 
           <div class="grid gap-4 lg:grid-cols-2">
-            <div class="hz-surface-welcome relative z-[9996] rounded-[1.5rem] border border-white/[0.055] p-4">
+            <div class="hz-surface-welcome relative z-[9996] rounded-md border border-white/[0.055] p-4">
               <HorizonSelect
                 v-model="form.start_location"
                 label="Start Location"
@@ -1713,7 +1565,7 @@ function confirmDestroyOperation({ close, text }) {
               </p>
             </div>
 
-            <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+            <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
               <HorizonInput
                 v-model="form.operation_location"
                 label="Operation Location"
@@ -1733,7 +1585,7 @@ function confirmDestroyOperation({ close, text }) {
             </div>
           </div>
 
-          <div class="hz-surface-welcome mt-5 rounded-[1.5rem] border border-white/[0.055] p-4">
+          <div class="hz-surface-welcome mt-5 rounded-md border border-white/[0.055] p-4">
             <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
               Location Preview
             </div>
@@ -1762,23 +1614,13 @@ function confirmDestroyOperation({ close, text }) {
           </div>
         </section>
                 <!-- Briefings -->
-        <section class="p-5">
+        <section data-editor-section="briefing" tabindex="-1" class="scroll-mt-16 p-4 md:p-5">
           <div class="mb-5">
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-              Mission Writing
-            </div>
-
-            <h2 class="mt-1 text-xl font-black text-horizon-white">
-              Briefing Text
-            </h2>
-
-            <p class="mt-1 text-sm text-text-secondary">
-              Write the visible mission summary and optional extended briefing notes.
-            </p>
+            <h2 class="hz-title-lg">Briefing</h2>
           </div>
 
           <div class="grid gap-4 lg:grid-cols-2">
-            <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+            <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
               <label class="mb-2 block text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
                 Public Briefing
               </label>
@@ -1803,7 +1645,7 @@ function confirmDestroyOperation({ close, text }) {
               </p>
             </div>
 
-            <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+            <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
               <label class="mb-2 block text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
                 Extended Briefing
               </label>
@@ -1830,16 +1672,10 @@ function confirmDestroyOperation({ close, text }) {
           </div>
         </section>
                 <!-- Media -->
-        <section class="p-5">
+        <section data-editor-section="media" tabindex="-1" class="scroll-mt-16 p-4 md:p-5">
           <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                Mission Visual
-              </div>
-
-              <h2 class="mt-1 text-xl font-black text-horizon-white">
-                Operation Image
-              </h2>
+              <h2 class="hz-title-lg">Operation Image</h2>
 
               <p class="mt-1 text-sm text-text-secondary">
                 Attach an operation image from the media library for cards, modals, and dossiers.
@@ -1869,7 +1705,7 @@ function confirmDestroyOperation({ close, text }) {
 
           <div
             v-if="selectedMedia"
-            class="hz-surface-welcome overflow-hidden rounded-[1.5rem] border border-white/[0.055]"
+            class="hz-surface-welcome overflow-hidden rounded-md border border-white/[0.055]"
           >
             <img
               :src="selectedMedia.medium_url || selectedMedia.url"
@@ -1891,7 +1727,7 @@ function confirmDestroyOperation({ close, text }) {
 
           <div
             v-else
-            class="hz-surface-welcome rounded-[1.5rem] border border-dashed border-white/15 p-8 text-center"
+            class="hz-surface-welcome rounded-md border border-dashed border-white/15 p-8 text-center"
           >
             <div class="text-sm font-bold uppercase tracking-[0.22em] text-text-muted">
               No Image Selected
@@ -1921,16 +1757,10 @@ function confirmDestroyOperation({ close, text }) {
         </section>
 
                <!-- Role Slots -->
-        <section class="p-5">
+        <section data-editor-section="roles" tabindex="-1" class="scroll-mt-16 p-4 md:p-5">
           <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
             <div>
-              <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                Deployment Roles
-              </div>
-
-              <h2 class="mt-1 text-xl font-black text-horizon-white">
-                Role Slots
-              </h2>
+              <h2 class="hz-title-lg">Role Slots</h2>
 
               <p class="mt-1 text-sm text-text-secondary">
                 Define optional sign-up roles such as Pilot, Security, Medic, Scout, Cargo, or Lead.
@@ -1950,7 +1780,7 @@ function confirmDestroyOperation({ close, text }) {
             <div
               v-for="(role, index) in form.roles"
               :key="index"
-              class="hz-surface-welcome grid gap-3 rounded-[1.25rem] border border-white/[0.055] p-3 md:grid-cols-[minmax(0,1fr)_12rem_auto] md:items-end"
+              class="hz-surface-welcome grid gap-3 rounded-md border border-white/[0.055] p-3 md:grid-cols-[minmax(0,1fr)_12rem_auto] md:items-end"
             >
               <HorizonInput
                 v-model="form.roles[index].role_display_name"
@@ -1979,7 +1809,7 @@ function confirmDestroyOperation({ close, text }) {
 
           <div
             v-else
-            class="hz-surface-welcome rounded-[1.5rem] border border-dashed border-white/15 p-6 text-center"
+            class="hz-surface-welcome rounded-md border border-dashed border-white/15 p-6 text-center"
           >
             <div class="text-sm font-bold uppercase tracking-[0.22em] text-text-muted">
               No Role Slots
@@ -1991,47 +1821,44 @@ function confirmDestroyOperation({ close, text }) {
           </div>
 
           <p
-            v-if="form.errors.slots || form.errors.roles"
+            v-if="roleError"
             class="mt-2 text-sm text-red-300"
           >
-            {{ form.errors.roles ?? form.errors.slots }}
+            {{ roleError }}
           </p>
         </section>
 
 
                <!-- Form Actions -->
-        <section class="static z-30 bg-[rgba(11,13,20,0.92)] p-4 shadow-[0_-12px_48px_rgba(0,0,0,0.35)] backdrop-blur-sm md:sticky md:bottom-0 md:p-5">
-          <div class="flex flex-col gap-4 lg:flex-row lg:items-center lg:justify-between">
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                Finalize Operation
-              </div>
-
-              <p class="mt-1 text-sm text-text-secondary">
-                Save as draft, publish to the operation board, or cancel editing.
-              </p>
-            </div>
-
-            <div class="flex flex-wrap gap-2">
+    </div>
+    <section aria-label="Finalize Operation" class="sticky bottom-0 z-[50] rounded-b-md border border-white/[0.08] bg-[color:var(--horizon-void-900)] px-3 py-2 shadow-[0_-8px_28px_rgba(0,0,0,0.25)] md:px-5">
+          <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+            <span class="sr-only">Finalize Operation</span>
+            <div class="flex flex-wrap items-center gap-1">
               <HorizonButton
                 variant="ghost"
+                size="sm"
                 :disabled="form.processing"
                 @click="embedded ? emit('cancel') : $inertia.visit(route('operations.index'))"
               >
-                Cancel
+                Close
               </HorizonButton>
 
               <HorizonButton
                 v-if="isEdit"
-                variant="danger"
+                variant="ghostDanger"
+                size="sm"
                 :disabled="form.processing"
                 @click="askDestroyOperation"
               >
                 Cancel Operation
               </HorizonButton>
-
+            </div>
+            <div class="ml-auto flex flex-wrap gap-1">
               <HorizonButton
+                v-if="isDraft"
                 variant="ghost"
+                size="sm"
                 :disabled="form.processing"
                 @click="submit('draft')"
               >
@@ -2040,42 +1867,27 @@ function confirmDestroyOperation({ close, text }) {
 
               <HorizonButton
                 variant="primary"
+                size="sm"
                 :disabled="form.processing"
                 @click="submit('published')"
               >
-                {{ form.processing ? 'Publishing…' : (isEdit ? 'Save / Publish' : 'Publish Operation') }}
+                {{ form.processing ? 'Saving...' : (isDraft ? 'Publish Operation' : 'Save Changes') }}
               </HorizonButton>
             </div>
           </div>
         </section>
-      </section>
-    </div>
 
-    <div
-      v-if="slotWarningOpen"
-      class="hz-overlay flex items-center justify-center"
-      @click.self="closeSlotWarning"
-    >
-      <div class="hz-modal hz-stack max-h-[85vh] overflow-y-auto hz-animate-pop">
-        <div class="hz-row-between">
-          <div class="hz-title-lg">Missing Role</div>
-          <HorizonButton variant="primary" size="sm" @click="closeSlotWarning">
-            ✕
-          </HorizonButton>
-        </div>
-
-        <div class="hz-text-soft">{{ slotWarningMessage }}</div>
-
-        <div class="hz-row-between pt-2">
-          <div></div>
-          <HorizonButton variant="primary" size="sm" @click="closeSlotWarning">
-            OK
-          </HorizonButton>
-        </div>
-      </div>
-    </div>
-
-  </HorizonContainer>
+  </div>
+  <Teleport to="body">
+    <HorizonConfirmDialog
+      ref="slotWarningDialog"
+      title="Check Role Slots"
+      :message="slotWarningMessage"
+      confirm-label="OK"
+      cancel-label=""
+      variant="warning"
+    />
+  </Teleport>
   <MediaPickerModal
     :open="mediaPickerOpen"
     collection="operation_image"

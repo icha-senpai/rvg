@@ -135,19 +135,15 @@ function confirmDeleteEntry({ close }) {
 <template>
   <HorizonContainer class="py-8 md:py-10">
     <div class="mx-auto max-w-7xl space-y-8">
-      <section class="hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-6 md:p-8">
+      <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-6 md:p-8">
         <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">Archive Entries</div>
-            <h1 class="mt-2 text-3xl font-black text-horizon-white md:text-5xl">{{ topic.title }}</h1>
-            <p class="mt-3 max-w-3xl text-sm leading-6 text-text-secondary md:text-base">
-              Manage the visible documents inside this archive topic. Draft and rank-gated entries stay hidden from members until published and permitted.
-            </p>
+            <h1 class="hz-page-title">{{ topic.title }}</h1>
             <div class="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-text-muted">
-              <span class="rounded-full border border-white/10 px-3 py-1">{{ topic.category_label || 'Archive' }}</span>
-              <span class="rounded-full border border-white/10 px-3 py-1">{{ topic.minimum_rank_label }}</span>
-              <span class="rounded-full border border-white/10 px-3 py-1">{{ topic.is_published ? 'Topic published' : 'Topic draft' }}</span>
-              <span class="rounded-full border px-3 py-1" :class="topic.preview_visible ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200' : 'border-red-300/25 bg-red-300/10 text-red-200'">
+              <span class="rounded-md border border-white/10 px-3 py-1">{{ topic.category_label || 'Archive' }}</span>
+              <span class="rounded-md border border-white/10 px-3 py-1">{{ topic.minimum_rank_label }}</span>
+              <span class="rounded-md border border-white/10 px-3 py-1">{{ topic.is_published ? 'Topic published' : 'Topic draft' }}</span>
+              <span class="rounded-md border px-3 py-1" :class="topic.preview_visible ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200' : 'border-red-300/25 bg-red-300/10 text-red-200'">
                 {{ topic.preview_visible ? 'Topic visible in preview' : 'Topic hidden in preview' }}
               </span>
             </div>
@@ -191,10 +187,10 @@ function confirmDeleteEntry({ close }) {
             <div class="grid gap-4 lg:grid-cols-[minmax(0,1fr)_auto]">
               <div>
                 <div class="flex flex-wrap gap-2">
-                  <span class="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">{{ entry.minimum_rank_label }}</span>
-                  <span class="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold" :class="entry.is_published ? 'text-emerald-300' : 'text-red-300'">{{ entry.is_published ? 'Published' : 'Draft' }}</span>
-                  <span class="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">Sort {{ entry.sort_order }}</span>
-                  <span class="rounded-full border px-3 py-1 text-xs font-semibold" :class="entry.preview_visible ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200' : 'border-red-300/25 bg-red-300/10 text-red-200'">
+                  <span class="rounded-md border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">{{ entry.minimum_rank_label }}</span>
+                  <span class="rounded-md border border-white/10 px-3 py-1 text-xs font-semibold" :class="entry.is_published ? 'text-emerald-300' : 'text-red-300'">{{ entry.is_published ? 'Published' : 'Draft' }}</span>
+                  <span class="rounded-md border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">Sort {{ entry.sort_order }}</span>
+                  <span class="rounded-md border px-3 py-1 text-xs font-semibold" :class="entry.preview_visible ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-200' : 'border-red-300/25 bg-red-300/10 text-red-200'">
                     {{ entry.preview_visible ? 'Visible in preview' : 'Hidden in preview' }}
                   </span>
                 </div>
@@ -203,7 +199,7 @@ function confirmDeleteEntry({ close }) {
                 <p class="mt-2 text-sm leading-6 text-text-secondary">{{ entry.excerpt || 'No excerpt yet.' }}</p>
 
                 <div v-if="entry.tags?.length" class="mt-3 flex flex-wrap gap-2">
-                  <span v-for="tag in entry.tags" :key="`tag-${tag.id}`" class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-sunset-magenta)]">#{{ tag.name }}</span>
+                  <span v-for="tag in entry.tags" :key="`tag-${tag.id}`" class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-sunset-magenta)]">#{{ tag.name }}</span>
                 </div>
 
                 <div class="mt-3 text-xs text-text-muted">/{{ topic.slug }}/{{ entry.slug }}</div>
@@ -298,7 +294,6 @@ function confirmDeleteEntry({ close }) {
     </div>
   </HorizonContainer>
 </template>
-
 
 
 

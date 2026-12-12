@@ -1,6 +1,7 @@
 <script setup>
 import { computed, nextTick, onMounted, ref } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
+import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
 
 const props = defineProps({
@@ -85,12 +86,6 @@ function statusClass(status) {
     default:
       return 'hz-surface-welcome border-white/[0.055] text-text-secondary'
   }
-}
-
-function sectionClass(section) {
-  return activeSection.value === section
-    ? 'border-amber-300/35 bg-amber-300/10 text-horizon-white'
-    : 'hz-surface-welcome border-white/[0.055] text-text-secondary hover:bg-[color:var(--color-hover-frost)] hover:text-horizon-white'
 }
 
 function focusViewerSearchInput() {
@@ -218,67 +213,52 @@ onMounted(() => {
 
 <template>
   <div class="space-y-5">
-    <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
-      <div>
-        <h3 class="text-xl font-black text-horizon-white">
-          UEX Sync
-        </h3>
-
-        <p class="mt-1 max-w-3xl text-sm text-text-secondary">
-          The site reads from local UEX snapshot tables. Use this area to refresh and inspect the data without leaving the dashboard.
-        </p>
-
+    <header class="hz-surface-welcome space-y-3 rounded-md border border-white/[0.08] p-4 sm:p-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-xl font-black text-horizon-white">UEX Data</h2>
+        <p class="text-sm tabular-nums text-text-secondary">{{ uex.total_rows ?? 0 }} local rows</p>
+      </div>
         <div
           v-if="dashboardFlash.success || dashboardFlash.error"
-          class="mt-4 rounded-[1rem] border px-4 py-3 text-sm"
+          class="rounded-md border px-4 py-3 text-sm"
+          role="status"
           :class="dashboardFlash.error
             ? 'border-red-300/25 bg-red-300/10 text-red-100'
             : 'border-emerald-300/25 bg-emerald-300/10 text-emerald-100'"
         >
           {{ dashboardFlash.error || dashboardFlash.success }}
         </div>
+      <div role="group" aria-label="UEX sections" class="flex flex-wrap gap-2">
+        <HorizonButton
+          type="button"
+          size="sm"
+          :variant="activeSection === 'overview' ? 'secondary' : 'ghost'"
+          :aria-pressed="activeSection === 'overview'"
+          @click="setActiveSection('overview')"
+        >
+          Sync Status
+        </HorizonButton>
+        <HorizonButton
+          type="button"
+          size="sm"
+          :variant="activeSection === 'browser' ? 'secondary' : 'ghost'"
+          :aria-pressed="activeSection === 'browser'"
+          @click="setActiveSection('browser')"
+        >
+          Data Browser
+        </HorizonButton>
       </div>
-
-      <div class="hz-surface-welcome rounded-[1.25rem] px-4 py-3 text-right">
-        <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
-          Local Rows
-        </div>
-
-        <div class="mt-1 text-2xl font-black text-horizon-white">
-          {{ uex.total_rows ?? 0 }}
-        </div>
-      </div>
-    </div>
-
-    <section class="flex flex-wrap gap-2">
-      <button
-        type="button"
-        class="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition"
-        :class="sectionClass('overview')"
-        @click="setActiveSection('overview')"
-      >
-        Overview
-      </button>
-
-      <button
-        type="button"
-        class="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition"
-        :class="sectionClass('browser')"
-        @click="setActiveSection('browser')"
-      >
-        Data Browser
-      </button>
-    </section>
+    </header>
 
     <template v-if="activeSection === 'overview'">
       <section class="grid gap-4 md:grid-cols-2 xl:grid-cols-4">
-        <div class="hz-surface-welcome rounded-[1.25rem] p-4">
+        <div class="hz-surface-welcome rounded-md p-4">
           <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Last Run</div>
           <div class="mt-2 text-lg font-black text-horizon-white">#{{ uex.last_run?.id ?? '—' }}</div>
           <div class="mt-1 text-sm text-text-secondary">{{ formatDate(uex.last_run?.finished_at ?? uex.last_run?.started_at) }}</div>
         </div>
 
-        <div class="hz-surface-welcome rounded-[1.25rem] p-4">
+        <div class="hz-surface-welcome rounded-md p-4">
           <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Scope</div>
           <div class="mt-2 text-lg font-black text-horizon-white">{{ formatScope(uex.last_run?.scope ?? 'all') }}</div>
           <div class="mt-1 text-sm text-text-secondary">
@@ -286,14 +266,14 @@ onMounted(() => {
           </div>
         </div>
 
-        <div class="hz-surface-welcome rounded-[1.25rem] p-4">
+        <div class="hz-surface-welcome rounded-md p-4">
           <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Processed</div>
           <div class="mt-2 text-lg font-black text-horizon-white">{{ uex.last_run?.total_records ?? 0 }}</div>
           <div class="mt-1 text-sm text-text-secondary">Rows touched in the latest sync run.</div>
         </div>
 
         <div
-          class="rounded-[1.25rem] border p-4"
+          class="rounded-md border p-4"
           :class="statusClass(uex.last_run?.status)"
         >
           <div class="text-xs font-bold uppercase tracking-[0.16em]">
@@ -310,7 +290,7 @@ onMounted(() => {
         </div>
       </section>
 
-      <section class="hz-surface-welcome rounded-[1.75rem] p-5">
+      <section class="hz-surface-welcome rounded-md p-5">
         <div class="flex flex-col gap-2 md:flex-row md:items-center md:justify-between">
           <div>
             <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Recommended Commands</div>
@@ -326,10 +306,10 @@ onMounted(() => {
           <div
             v-for="(command, key) in uex.commands"
             :key="key"
-            class="hz-surface-welcome rounded-[1.25rem] p-4"
+            class="hz-surface-welcome rounded-md p-4"
           >
-            <div class="flex items-start justify-between gap-3">
-              <div>
+            <div class="flex flex-wrap items-start justify-between gap-3">
+              <div class="min-w-0">
                 <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
                   {{ String(key).replace(/_/g, ' ') }}
                 </div>
@@ -339,23 +319,27 @@ onMounted(() => {
                 </code>
               </div>
 
-              <button
+              <div class="flex flex-wrap gap-2">
+              <HorizonButton
                 v-if="syncActions[key]"
                 type="button"
-                class="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-amber-100 transition hover:bg-amber-300/16 disabled:cursor-not-allowed disabled:opacity-60"
+                size="xs"
+                variant="secondary"
                 :disabled="runningSyncKey !== null"
                 @click="runSync(key)"
               >
                 {{ runningSyncKey === key ? 'Syncing' : 'Run Sync' }}
-              </button>
+              </HorizonButton>
 
-              <button
+              <HorizonButton
                 type="button"
-                class="rounded-full border border-white/[0.08] bg-white/[0.03] px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary transition hover:bg-white/[0.06] hover:text-horizon-white"
+                size="xs"
+                variant="ghost"
                 @click="copyCommand(key, command)"
               >
                 {{ copiedCommandKey === key ? 'Copied' : 'Copy' }}
-              </button>
+              </HorizonButton>
+              </div>
             </div>
           </div>
         </div>
@@ -365,7 +349,7 @@ onMounted(() => {
         <article
           v-for="group in uex.groups ?? []"
           :key="group.key"
-          class="hz-surface-welcome rounded-[1.75rem] p-5"
+          class="hz-surface-welcome rounded-md p-5"
         >
           <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
@@ -378,7 +362,7 @@ onMounted(() => {
               </h4>
             </div>
 
-            <div class="rounded-full border border-white/[0.055] bg-white/[0.03] px-3 py-1 text-xs font-bold text-horizon-white">
+            <div class="rounded-md border border-white/[0.055] bg-white/[0.03] px-3 py-1 text-xs font-bold text-horizon-white">
               {{ group.resource_count }} resources
             </div>
           </div>
@@ -387,7 +371,7 @@ onMounted(() => {
             <div
               v-for="resource in group.resources"
               :key="resource.resource"
-              class="hz-surface-welcome rounded-[1rem] px-4 py-3"
+              class="hz-surface-welcome rounded-md px-4 py-3"
             >
               <div class="text-xs font-bold uppercase tracking-[0.14em] text-text-muted">
                 {{ resource.label }}
@@ -407,7 +391,7 @@ onMounted(() => {
 
       <section
         v-if="uex.last_run?.resource_results?.length"
-        class="hz-surface-welcome rounded-[1.75rem] p-5"
+        class="hz-surface-welcome rounded-md p-5"
       >
         <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Latest Run Detail</div>
         <h4 class="mt-1 text-xl font-black text-horizon-white">Per-Resource Results</h4>
@@ -416,7 +400,7 @@ onMounted(() => {
           <article
             v-for="result in uex.last_run.resource_results"
             :key="`${result.resource}-${result.started_at}`"
-            class="rounded-[1.25rem] border p-4"
+            class="rounded-md border p-4"
             :class="statusClass(result.status)"
           >
             <div class="flex items-center justify-between gap-3">
@@ -450,14 +434,14 @@ onMounted(() => {
 
     <template v-else>
       <section class="grid gap-5 xl:grid-cols-[18rem_minmax(0,1fr)]">
-        <aside class="hz-surface-welcome rounded-[1.75rem] p-4">
+        <aside class="hz-surface-welcome rounded-md p-4">
           <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">UEX Groups</div>
           <div class="mt-4 space-y-3">
             <button
               v-for="group in uex.groups ?? []"
               :key="group.key"
               type="button"
-              class="w-full rounded-[1.25rem] border p-4 text-left transition"
+              class="w-full rounded-md border p-4 text-left transition"
                 :class="activeGroup === group.key
                 ? 'border-amber-300/35 bg-amber-300/10'
                 : 'hz-surface-welcome border-white/[0.055] hover:bg-[color:var(--color-hover-frost)]'"
@@ -471,7 +455,7 @@ onMounted(() => {
         </aside>
 
         <section class="space-y-5">
-          <div class="hz-surface-welcome rounded-[1.75rem] p-5">
+          <div class="hz-surface-welcome rounded-md p-5">
             <div class="flex flex-col gap-4 xl:flex-row xl:items-end xl:justify-between">
               <div>
                 <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
@@ -512,7 +496,7 @@ onMounted(() => {
 
                     <button
                       type="submit"
-                      class="hz-surface-welcome rounded-full border border-white/[0.08] px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary transition hover:bg-white/[0.06] hover:text-horizon-white disabled:cursor-not-allowed disabled:opacity-40"
+                      class="hz-surface-welcome rounded-md border border-white/[0.08] px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary transition hover:bg-white/[0.06] hover:text-horizon-white disabled:cursor-not-allowed disabled:opacity-40"
                       :disabled="viewerLoading"
                     >
                       Search
@@ -520,7 +504,7 @@ onMounted(() => {
 
                     <button
                       type="button"
-                      class="hz-surface-welcome rounded-full border border-white/[0.08] px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary transition hover:bg-white/[0.06] hover:text-horizon-white disabled:cursor-not-allowed disabled:opacity-40"
+                      class="hz-surface-welcome rounded-md border border-white/[0.08] px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary transition hover:bg-white/[0.06] hover:text-horizon-white disabled:cursor-not-allowed disabled:opacity-40"
                       :disabled="viewerLoading || (!viewerSearch && !lastAppliedSearch)"
                       @click="clearViewerSearch"
                     >
@@ -536,7 +520,7 @@ onMounted(() => {
                 v-for="resource in activeResources"
                 :key="resource.resource"
                 type="button"
-                class="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] transition"
+                class="rounded-md border px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] transition"
                 :class="selectedResource === resource.resource
                   ? 'border-amber-300/35 bg-amber-300/10 text-horizon-white'
                   : 'hz-surface-welcome border-white/[0.055] text-text-secondary hover:bg-[color:var(--color-hover-frost)] hover:text-horizon-white'"
@@ -554,7 +538,7 @@ onMounted(() => {
             </div>
           </div>
 
-          <section class="hz-surface-welcome rounded-[1.75rem] p-5">
+          <section class="hz-surface-welcome rounded-md p-5">
             <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
               <div>
                 <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
@@ -573,7 +557,7 @@ onMounted(() => {
 
               <div
                 v-if="viewerLoading"
-                class="rounded-full border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-amber-100"
+                class="rounded-md border border-amber-300/30 bg-amber-300/10 px-3 py-1 text-xs font-bold uppercase tracking-[0.14em] text-amber-100"
               >
                 Loading
               </div>
@@ -581,14 +565,14 @@ onMounted(() => {
 
             <div
               v-if="viewerError"
-              class="mt-4 rounded-[1.25rem] border border-red-300/25 bg-red-300/10 px-4 py-3 text-sm text-red-100"
+              class="mt-4 rounded-md border border-red-300/25 bg-red-300/10 px-4 py-3 text-sm text-red-100"
             >
               {{ viewerError }}
             </div>
 
             <div
               v-else-if="!visibleRows.length && !viewerLoading"
-              class="hz-surface-welcome mt-4 rounded-[1.25rem] border border-dashed border-white/15 p-8 text-center"
+              class="hz-surface-welcome mt-4 rounded-md border border-dashed border-white/15 p-8 text-center"
             >
               <div class="text-sm font-bold uppercase tracking-[0.18em] text-text-muted">No Rows Found</div>
               <p class="mt-2 text-sm text-text-secondary">
@@ -598,7 +582,7 @@ onMounted(() => {
 
             <div
               v-else
-              class="mt-4 overflow-hidden rounded-[1.25rem] border border-white/[0.055]"
+              class="mt-4 overflow-hidden rounded-md border border-white/[0.055]"
             >
               <div class="overflow-x-auto">
                 <table class="min-w-full divide-y divide-white/[0.055]">
@@ -645,7 +629,7 @@ onMounted(() => {
               <div class="flex gap-2">
                 <button
                   type="button"
-                  class="hz-surface-welcome rounded-full border border-white/[0.08] px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary transition hover:bg-white/[0.06] hover:text-horizon-white disabled:cursor-not-allowed disabled:opacity-40"
+                  class="hz-surface-welcome rounded-md border border-white/[0.08] px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary transition hover:bg-white/[0.06] hover:text-horizon-white disabled:cursor-not-allowed disabled:opacity-40"
                   :disabled="viewerData.rows.current_page <= 1 || viewerLoading"
                   @click="loadViewerData(viewerData.rows.current_page - 1)"
                 >
@@ -654,7 +638,7 @@ onMounted(() => {
 
                 <button
                   type="button"
-                  class="hz-surface-welcome rounded-full border border-white/[0.08] px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary transition hover:bg-white/[0.06] hover:text-horizon-white disabled:cursor-not-allowed disabled:opacity-40"
+                  class="hz-surface-welcome rounded-md border border-white/[0.08] px-4 py-2 text-xs font-bold uppercase tracking-[0.14em] text-text-secondary transition hover:bg-white/[0.06] hover:text-horizon-white disabled:cursor-not-allowed disabled:opacity-40"
                   :disabled="viewerData.rows.current_page >= viewerData.rows.last_page || viewerLoading"
                   @click="loadViewerData(viewerData.rows.current_page + 1)"
                 >

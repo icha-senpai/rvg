@@ -8,6 +8,7 @@ import HorizonBadge from '@/Components/HorizonBadge.vue'
 import HorizonContainer from '@/Components/HorizonContainer.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
 import HorizonSelect from '@/Components/HorizonSelect.vue'
+import ArchiveDocumentList from './Components/ArchiveDocumentList.vue'
 
 const props = defineProps({
   categories: { type: Array, default: () => [] },
@@ -153,33 +154,22 @@ watch(search, value => {
 <template>
   <HorizonContainer class="py-8 md:py-10">
     <div class="mx-auto max-w-7xl space-y-8">
-      <section class="hz-surface-welcome relative overflow-visible rounded-[2rem] border border-white/[0.055] p-6  md:p-8">
-        <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-[2rem] opacity-40">
+      <section class="hz-surface-welcome relative rounded-md border border-white/[0.055] p-4 sm:p-6 md:p-8">
+        <div class="pointer-events-none absolute inset-0 overflow-hidden rounded-md opacity-40">
           <div class="absolute left-8 top-0 h-px w-48 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
           <div class="absolute bottom-0 right-10 h-px w-64 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
         </div>
 
-        <div class="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_28rem] lg:items-end">
-          <div class="min-w-0">
-            <div class="text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--horizon-text-secondary)]">Horizon Internal Knowledge Library</div>
-            <h1 class="mt-2 text-3xl font-black tracking-tight text-horizon-white md:text-5xl">Archive</h1>
-            <p class="mt-3 max-w-3xl text-sm text-text-secondary md:text-base">
-              Browse doctrine, records, policies, organizational history, and curated Horizon knowledge from one structured command archive.
-            </p>
-
-            <div class="mt-4 flex flex-wrap gap-2">
-              <HorizonBadge variant="neutral">{{ categoryCount }} Visible Categories</HorizonBadge>
-              <HorizonBadge variant="neutral">{{ topicCount }} Visible Topics</HorizonBadge>
-              <HorizonBadge v-if="hasSearch" variant="neutral">{{ resultCount }} Matching Entries</HorizonBadge>
-              <HorizonBadge variant="muted">Rank-filtered</HorizonBadge>
-            </div>
+        <div class="relative space-y-5">
+          <div class="flex flex-wrap items-end justify-between gap-2">
+            <h1 class="hz-page-title">Horizon Archive</h1>
+            <p class="text-sm tabular-nums text-text-secondary">{{ categoryCount }} categories &middot; {{ topicCount }} topics</p>
           </div>
 
-          <!-- Search -->
-          <form class="hz-surface-welcome rounded-xl border border-white/[0.055] p-3" @submit.prevent="applySearch">
-            <div class="flex flex-col gap-2 md:flex-row md:items-end">
-              <HorizonInput v-model="search" type="search" placeholder="Search archive..." class="md:flex-1" />
-              <HorizonSelect v-model="sort" :options="sortOptions" placeholder="Sort" @update:model-value="applySort" class="min-w-[8rem]" />
+          <form role="search" aria-label="Search the Archive" class="border-t border-white/[0.08] pt-4" @submit.prevent="applySearch">
+            <div class="flex flex-col gap-2 sm:flex-row sm:items-center">
+              <HorizonInput v-model="search" type="search" aria-label="Search archive documents" placeholder="Search archive documents..." class="sm:min-w-0 sm:flex-1" />
+              <HorizonSelect v-if="hasSearch" v-model="sort" :options="sortOptions" placeholder="Sort" :aria-label="`Sort search results: ${sortOptions.find(option => option.value === sort)?.label ?? 'Recently updated'}`" @update:model-value="applySort" class="sm:w-44" />
               <div class="flex gap-2">
                 <HorizonButton type="submit" size="sm">Search</HorizonButton>
                 <HorizonButton v-if="hasSearch" type="button" variant="ghost" size="sm" @click="clearSearch">Clear</HorizonButton>
@@ -192,111 +182,69 @@ watch(search, value => {
       <section v-if="hasSearch" class="space-y-4">
         <div class="flex items-center justify-between gap-4">
           <div>
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">Search Results</div>
-            <h2 class="text-2xl font-black text-horizon-white">Visible matching entries</h2>
+            <h2 class="text-2xl font-black text-horizon-white">Search Results</h2>
+            <p class="mt-1 text-sm text-text-secondary" role="status">{{ resultCount }} {{ resultCount === 1 ? 'document matches' : 'documents match' }} <span class="break-all font-semibold text-horizon-white">&ldquo;{{ filters.search }}&rdquo;</span></p>
           </div>
         </div>
 
-        <div v-if="entries.length" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Link v-for="entry in entries" :key="entry.id" :href="entry.href" class="hz-surface-welcome group rounded-2xl border border-white/[0.055] p-5 transition hover:-translate-y-0.5 hover:border-[color:var(--horizon-sunset-blue)]/45">
-            <div class="text-xs font-bold uppercase tracking-[0.2em] text-[color:var(--horizon-sunset-blue)]">{{ entry.topic?.title ?? entry.category?.name ?? 'Archive Entry' }}</div>
-            <h3 class="mt-2 text-lg font-black text-horizon-white group-hover:text-[color:var(--horizon-sunset-blue)]">{{ entry.title }}</h3>
-            <p class="mt-2 line-clamp-3 text-sm text-text-secondary">{{ entry.excerpt || 'No excerpt has been written for this archive entry yet.' }}</p>
-            <div class="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-text-muted">
-              <HorizonBadge variant="muted" size="xs">{{ entry.minimum_rank_label }}</HorizonBadge>
-              <HorizonBadge v-if="entry.updated_label" variant="muted" size="xs">Updated {{ entry.updated_label }}</HorizonBadge>
-              <HorizonBadge v-for="tag in entry.tags" :key="`search-tag-${entry.id}-${tag.id}`" variant="accent" size="xs">#{{ tag.name }}</HorizonBadge>
-            </div>
-          </Link>
-        </div>
-
-        <div v-else class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-6 text-sm text-text-secondary">No visible archive entries matched this search.</div>
+        <ArchiveDocumentList v-if="entries.length" :entries="entries" show-location />
+        <div v-else class="hz-surface-welcome rounded-md border border-dashed border-white/15 p-5 text-sm text-text-secondary">Try a shorter phrase, a topic name, or a tag.</div>
       </section>
 
       <section class="space-y-4">
-        <div>
-
-        </div>
+        <h2 class="text-2xl font-black text-horizon-white">Browse Categories</h2>
 
         <div v-if="categoryGroups.length" class="space-y-6">
-          <section v-for="group in categoryGroups" :key="group.id" class="hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-5 md:p-6">
-            <div
-              class="flex cursor-pointer flex-col gap-3 border-b border-white/10 pb-4 md:flex-row md:items-end md:justify-between"
-              role="button"
-              tabindex="0"
-              :aria-expanded="categoryIsOpen(group.id)"
-              @click="toggleCategory(group.id)"
-              @keydown.enter.prevent="toggleCategory(group.id)"
-              @keydown.space.prevent="toggleCategory(group.id)"
-            >
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">Category</div>
-                <h3 class="mt-1 text-2xl font-black text-horizon-white">{{ group.name }}</h3>
-                <p class="mt-2 max-w-3xl text-sm leading-6 text-text-secondary">{{ group.description || '' }}</p>
-              </div>
-
-              <div class="flex flex-wrap gap-2 text-xs font-semibold text-text-muted">
-                <HorizonBadge variant="muted">{{ group.visible_topics_count }} topic{{ group.visible_topics_count === 1 ? '' : 's' }}</HorizonBadge>
-                <HorizonBadge variant="muted">{{ group.visible_direct_entries_count }} direct entr{{ group.visible_direct_entries_count === 1 ? 'y' : 'ies' }}</HorizonBadge>
-                <HorizonBadge variant="muted">{{ group.visible_entries_count }} visible entries</HorizonBadge>
-                <button
-                  type="button"
-                  class="inline-flex items-center gap-2 rounded-full border border-white/[0.055] px-3 py-1 text-horizon-white hover:bg-white/[0.05]"
-                  @click.stop="toggleCategory(group.id)"
-                >
-                  <span>{{ categoryIsOpen(group.id) ? 'Collapse' : 'Expand' }}</span>
-                  <span class="text-[10px] transition-transform duration-200" :class="categoryIsOpen(group.id) ? 'rotate-180' : ''">⌄</span>
-                </button>
-                <Link :href="group.href" class="rounded-full border border-[color:var(--horizon-sunset-blue)]/35 px-3 py-1 text-horizon-white hover:bg-[color:var(--horizon-sunset-blue)]/20" @click.stop>Go to Category</Link>
-              </div>
-            </div>
-
-            <template v-if="categoryIsOpen(group.id)">
-              <div v-if="group.direct_entries?.length" class="mt-5 space-y-3">
-                <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">Direct Entries</div>
-                <div class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-                  <Link v-for="entry in group.direct_entries" :key="`direct-entry-${entry.id}`" :href="entry.href" class="hz-surface-welcome group rounded-2xl border border-white/[0.055] p-5 transition hover:-translate-y-0.5 hover:border-[color:var(--horizon-sunset-blue)]/45">
-                    <div class="text-xs font-bold uppercase tracking-[0.2em] text-[color:var(--horizon-sunset-blue)]">Direct Category Entry</div>
-                    <h3 class="mt-2 text-lg font-black text-horizon-white group-hover:text-[color:var(--horizon-sunset-blue)]">{{ entry.title }}</h3>
-                    <p class="mt-2 line-clamp-3 text-sm text-text-secondary">{{ entry.excerpt || 'No excerpt has been written for this archive entry yet.' }}</p>
-                    <div class="mt-4 flex flex-wrap gap-2 text-xs font-semibold text-text-muted">
-                      <HorizonBadge variant="muted" size="xs">{{ entry.minimum_rank_label }}</HorizonBadge>
-                      <HorizonBadge v-if="entry.updated_label" variant="muted" size="xs">Updated {{ entry.updated_label }}</HorizonBadge>
-                      <HorizonBadge v-for="tag in entry.tags" :key="`direct-search-tag-${entry.id}-${tag.id}`" variant="accent" size="xs">#{{ tag.name }}</HorizonBadge>
-                    </div>
+          <section v-for="group in categoryGroups" :key="group.id" class="hz-surface-welcome rounded-md border border-white/[0.055] p-5 md:p-6">
+            <div class="flex flex-wrap items-start justify-between gap-4">
+              <div class="min-w-0">
+                <h3 class="break-words text-xl font-black text-horizon-white">
+                  <Link :href="group.href" class="rounded-md underline decoration-white/25 underline-offset-4 hover:text-[color:var(--horizon-sunset-blue)]">
+                    {{ group.name }}
                   </Link>
+                </h3>
+                <p v-if="group.description" class="mt-2 max-w-3xl text-sm leading-6 text-text-secondary">{{ group.description }}</p>
+                <div class="mt-3 flex flex-wrap gap-2">
+                  <HorizonBadge variant="muted">{{ group.visible_topics_count }} topic{{ group.visible_topics_count === 1 ? '' : 's' }}</HorizonBadge>
+                  <HorizonBadge variant="muted">{{ group.visible_direct_entries_count }} document{{ group.visible_direct_entries_count === 1 ? '' : 's' }}</HorizonBadge>
                 </div>
               </div>
 
-              <div v-if="group.topics?.length" class="mt-5 grid gap-5 md:grid-cols-2 xl:grid-cols-3">
-                <Link v-for="topic in group.topics" :key="topic.id" :href="topic.href" class="hz-surface-welcome group relative rounded-[1.75rem] border border-white/10 p-5 shadow-[0_18px_55px_rgba(0,0,0,0.22)] transition hover:-translate-y-1 hover:border-white/[0.055]">
-                  <div class="relative space-y-4">
-                    <div class="flex aspect-square items-center justify-center overflow-hidden rounded-2xl border border-white/10 bg-black/20 p-3">
-                      <img v-if="topic.card_image_path" :src="topic.card_image_path" :alt="topic.title" class="h-full w-full rounded-xl object-contain" />
-                      <div v-else class="px-4 text-center text-5xl text-[color:var(--horizon-sunset-blue)]/80">◫</div>
-                    </div>
+              <HorizonButton
+                type="button"
+                variant="ghost"
+                size="sm"
+                :aria-expanded="categoryIsOpen(group.id)"
+                :aria-controls="`archive-category-preview-${group.id}`"
+                :aria-label="`${categoryIsOpen(group.id) ? 'Hide preview of' : 'Preview contents of'} ${group.name}`"
+                @click="toggleCategory(group.id)"
+              >
+                {{ categoryIsOpen(group.id) ? 'Hide Preview' : 'Preview Contents' }}
+              </HorizonButton>
+            </div>
 
-                    <div>
-                      <div class="flex flex-wrap gap-2">
-                        <HorizonBadge variant="muted">{{ topic.minimum_rank_label }}</HorizonBadge>
-                      </div>
+            <div :id="`archive-category-preview-${group.id}`" :hidden="!categoryIsOpen(group.id)" class="mt-4 border-t border-white/[0.08] pt-4">
+              <div v-if="group.direct_entries?.length" class="mt-5 space-y-3">
+                <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">Documents</div>
+                <ArchiveDocumentList :entries="group.direct_entries" />
+              </div>
 
-                      <h3 class="mt-3 text-xl font-black text-horizon-white group-hover:text-white">{{ topic.title }}</h3>
-                      <p class="mt-2 line-clamp-3 text-sm leading-6 text-text-secondary">{{ topic.description }}</p>
-                    </div>
-
-                    <div class="flex items-center justify-between border-t border-white/10 pt-4 text-xs font-semibold text-text-muted">
-                      <span>{{ topic.visible_entries_count }} visible entries</span>
-                      <span>Open →</span>
-                    </div>
-                  </div>
-                </Link>
+              <div v-if="group.topics?.length" class="space-y-2" :class="group.direct_entries?.length ? 'mt-4' : ''">
+                <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">Topics</div>
+                <ul class="divide-y divide-white/[0.08]">
+                  <li v-for="topic in group.topics" :key="topic.id">
+                    <Link :href="topic.href" class="group flex min-w-0 flex-wrap items-center justify-between gap-2 rounded-md px-2 py-2 text-sm font-semibold hover:bg-white/[0.042]">
+                      <span class="min-w-0 break-words text-horizon-white group-hover:text-[color:var(--horizon-sunset-blue)]">{{ topic.title }}</span>
+                      <span class="text-xs text-text-muted">{{ topic.visible_entries_count }} {{ topic.visible_entries_count === 1 ? 'document' : 'documents' }} <span aria-hidden="true">&rarr;</span></span>
+                    </Link>
+                  </li>
+                </ul>
               </div>
 
               <div v-if="!group.topics?.length && !group.direct_entries?.length" class="hz-surface-welcome mt-5 rounded-2xl border border-white/[0.055] p-6 text-sm text-text-secondary">
                 No visible archive content is currently available in this category.
               </div>
-            </template>
+            </div>
           </section>
         </div>
 

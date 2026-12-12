@@ -208,14 +208,6 @@ function memberRegion(user) {
   return String(user?.region ?? '').trim() || 'UNASSIGNED'
 }
 
-function memberCardStyle(user) {
-  const roleColor = userNameColor(user) ?? 'var(--horizon-sunset-blue)'
-
-  return {
-    '--member-rank-color': roleColor,
-  }
-}
-
 function hasFavoriteData(user) {
   return normalizeArray(user?.favorite_ships).length > 0 || normalizeArray(user?.favorite_guns).length > 0
 }
@@ -224,7 +216,7 @@ function hasFavoriteData(user) {
 <template>
   <HorizonContainer class="py-8 md:py-10">
     <div class="mx-auto max-w-7xl">
-      <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055]">
+      <section class="hz-surface-welcome relative overflow-hidden rounded-md border border-white/[0.055]">
         <div class="pointer-events-none absolute inset-0 opacity-40">
           <div class="absolute left-8 top-0 h-px w-48 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
           <div class="absolute bottom-0 right-10 h-px w-64 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
@@ -234,17 +226,9 @@ function hasFavoriteData(user) {
           <div class="p-6">
             <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
               <div class="min-w-0">
-                <div class="text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--horizon-text-secondary)]">
+                <h1 class="hz-page-title">
                   Horizon Personnel Registry
-                </div>
-
-                <h1 class="mt-2 text-3xl font-black tracking-tight text-horizon-white md:text-5xl">
-                  Members
                 </h1>
-
-                <p class="mt-3 max-w-3xl text-sm text-text-secondary md:text-base">
-                  Browse active members.
-                </p>
               </div>
             </div>
           </div>
@@ -310,71 +294,61 @@ function hasFavoriteData(user) {
                 </p>
               </div>
 
-              <div class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
+              <div class="rounded-md border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
                 Page {{ currentPage }} of {{ lastPage }}
               </div>
             </div>
 
             <div
               v-if="members.length"
-              class="grid gap-6 xl:grid-cols-2"
+              class="grid grid-cols-1 gap-5 md:grid-cols-2 xl:grid-cols-3"
             >
-              <article
+              <Link
                 v-for="member in members"
                 :key="member.id"
-                class="hz-surface-welcome relative overflow-hidden group rounded-[1.9rem] border border-white/[0.055] transition duration-200 hover:-translate-y-0.5 hover:border-white/15"
-                :style="memberCardStyle(member)"
+                :href="profileHref(member)"
+                :aria-label="`View profile for ${displayName(member)}`"
+                class="hz-surface-welcome group relative flex min-h-full min-w-0 flex-col overflow-hidden rounded-md border border-white/[0.055] transition hover:border-white/[0.08] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[color:var(--horizon-sunset-blue)]"
               >
-                <div class="pointer-events-none absolute inset-x-9 top-[4rem] h-px bg-white/65"></div>
-
-                <Link
-                  :href="profileHref(member)"
-                  class="relative block px-6 py-5"
-                  title="View profile"
-                >
-                  <div class="grid min-h-32 grid-cols-[auto_minmax(0,1fr)] gap-5">
-                    <div class="pt-1">
-                      <img
-                        v-if="member.discord_avatar"
-                        :src="member.discord_avatar"
-                        alt=""
-                        class="h-20 w-20 rounded-full border border-white/10 object-cover shadow-[0_10px_24px_rgba(0,0,0,0.35)]"
-                      />
-
-                      <div
-                        v-else
-                        class="flex h-20 w-20 items-center justify-center rounded-full border border-white/10 bg-black/85 text-2xl font-black text-horizon-white shadow-[0_10px_24px_rgba(0,0,0,0.35)]"
-                      >
-                        {{ avatarInitial(member) }}
-                      </div>
-                    </div>
-
-                    <div class="min-w-0 pt-1">
-                      <div
-                        class="truncate pr-18 text-[1.85rem] font-semibold tracking-tight text-horizon-white"
-                      >
-                        {{ displayName(member) }}
-                      </div>
-
-                      <div
-                        class="mt-2 text-[1.15rem] font-medium italic"
-                        :style="{ color: 'var(--member-rank-color)' }"
-                      >
-                        {{ rankLabel(member) }}
-                      </div>
-                    </div>
+                <div class="relative aspect-square w-full overflow-hidden rounded-md bg-[color:var(--horizon-void-800)]">
+                  <div v-if="member.discord_avatar" class="absolute inset-5">
+                    <img
+                      :src="member.discord_avatar"
+                      alt=""
+                      class="h-full w-full rounded-md object-cover motion-safe:transition motion-safe:duration-200 motion-safe:group-hover:scale-[1.03]"
+                      loading="lazy"
+                    />
                   </div>
-
-                  <div class="absolute bottom-4 right-6 text-[1.35rem] font-medium tracking-wide text-horizon-white/90">
-                    {{ memberRegion(member) }}
+                  <div v-else aria-hidden="true" class="flex h-full items-center justify-center text-5xl font-black text-[color:var(--horizon-text-primary)]">
+                    {{ avatarInitial(member) }}
                   </div>
-                </Link>
-              </article>
+                </div>
+
+                <div class="relative flex flex-1 flex-col gap-4 p-5">
+                  <div>
+                    <h3 class="min-w-0 break-words text-xl font-black tracking-tight text-horizon-white">
+                      {{ displayName(member) }}
+                    </h3>
+                    <p class="mt-2 text-sm font-semibold" :style="{ color: userNameColor(member) ?? 'var(--horizon-sunset-blue)' }">
+                      {{ rankLabel(member) }}
+                    </p>
+                  </div>
+                  <p class="break-words text-sm text-text-secondary">
+                    <span class="text-text-muted">Region:</span> {{ memberRegion(member) }}
+                  </p>
+                  <div class="mt-auto flex items-center justify-between gap-3 border-t border-white/10 pt-4">
+                    <span class="text-xs font-semibold uppercase tracking-[0.16em] text-text-muted">View Profile</span>
+                    <span aria-hidden="true" class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-bold text-[color:var(--horizon-text-primary)]">
+                      Open &rarr;
+                    </span>
+                  </div>
+                </div>
+              </Link>
             </div>
 
             <div
               v-else
-              class="hz-surface-welcome rounded-[1.5rem] border border-dashed border-white/15 p-10 text-center"
+              class="hz-surface-welcome rounded-md border border-dashed border-white/15 p-10 text-center"
             >
               <div class="text-2xl font-black text-horizon-white">
                 No Members Found

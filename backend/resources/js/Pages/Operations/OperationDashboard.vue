@@ -5,6 +5,7 @@ import { route } from 'ziggy-js'
 import { Ziggy } from '../../ziggy'
 
 import HorizonContainer from '@/Components/HorizonContainer.vue'
+import HorizonBadge from '@/Components/HorizonBadge.vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonConfirmDialog from '@/Components/HorizonConfirmDialog.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
@@ -12,7 +13,6 @@ import HorizonSelect from '@/Components/HorizonSelect.vue'
 import OperationDrawer from '@/Pages/Operations/Components/OperationDrawer.vue'
 import OperationModal from '@/Pages/Operations/Components/OperationModal.vue'
 import { canCreateOperation as userCanCreateOperation, isDirectorLike as userIsDirectorLike } from '@/auth'
-import { getHighestOrgRoleSlug, getOrgRoleColor } from '@/roleColors'
 
 const AfterActionReportSection = defineAsyncComponent(() => import('@/Components/AfterActionReportSection.vue'))
 const OperationSettlementSection = defineAsyncComponent(() => import('@/Components/OperationSettlementSection.vue'))
@@ -55,30 +55,38 @@ const todayLabel = computed(() => {
 
 const filteredAfterActionOperations = computed(() => {
   const searchTerm = search.value.toLowerCase().trim()
+  const operationId = searchTerm.match(/^#?(\d+)$/)?.[1]
 
-  return (props.afterActionOperations ?? []).filter((operation) => {
-    const matchesSearch = !searchTerm
-      || String(operation?.id ?? '').toLowerCase().includes(searchTerm)
+  return (props.afterActionOperations ?? [])
+    .filter(operation => !searchTerm
+      || (operationId && Number(operation.id) === Number(operationId))
       || (operation?.title ?? '').toLowerCase().includes(searchTerm)
       || (operation?.description ?? '').toLowerCase().includes(searchTerm)
       || (operation?.squadron?.name ?? '').toLowerCase().includes(searchTerm)
-      || (operation?.creator?.rsi_handle ?? '').toLowerCase().includes(searchTerm)
+      || (operation?.creator?.rsi_handle ?? '').toLowerCase().includes(searchTerm))
+    .map(operation => {
+      const reportMissing = !String(operation.after_action_report ?? '').trim()
+      const settlement = operation.operation_settlement
+      const settlementOpen = settlement?.is_available && !settlement.is_finalized
 
-    if (!matchesSearch) {
-      return false
-    }
-
-    if (statusFilter.value === 'all') {
-      return true
-    }
-
-    return statusFilter.value === 'completed'
-      ? true
-      : statusFilter.value === 'active'
-        ? false
-        : false
-  })
+      return {
+        operation,
+        reportMissing,
+        settlementLabel: !settlement?.is_available
+          ? 'Settlement unavailable'
+          : settlement.is_finalized ? 'Settlement finalized' : 'Settlement open',
+        settlementVariant: settlementOpen ? 'warning' : settlement?.is_finalized ? 'success' : 'muted',
+        needsAttention: reportMissing || settlementOpen,
+      }
+    })
+    .sort((left, right) => Number(right.needsAttention) - Number(left.needsAttention))
 })
+
+const afterActionAttentionCount = computed(() => filteredAfterActionOperations.value.filter(row => row.needsAttention).length)
+const onlyNeedsAttention = ref(false)
+const visibleAfterActionRows = computed(() => onlyNeedsAttention.value
+  ? filteredAfterActionOperations.value.filter(row => row.needsAttention)
+  : filteredAfterActionOperations.value)
 
 const createDrawerOpen = ref(false)
 const createEditorSquadronId = ref(null)
@@ -479,28 +487,12 @@ function ownershipLabel(op) {
     : 'Squadron Op'
 }
 
-function creatorNameColor(op) {
-  const creator = op?.creator ?? null
-  const slug = getHighestOrgRoleSlug(creator?.roles, creator?.rank)
-
-  return getOrgRoleColor(slug)
-}
-
 function creatorName(op) {
   return op?.creator?.rsi_handle
+    ?? op?.creator?.discord_name
     ?? op?.creator?.display_name
     ?? op?.creator?.name
     ?? 'TBD'
-}
-
-function creatorAvatar(op) {
-  return op?.creator?.discord_avatar
-    ?? op?.creator?.avatar
-    ?? null
-}
-
-function creatorInitial(op) {
-  return String(creatorName(op) ?? 'C').slice(0, 1).toUpperCase()
 }
 
 /* ----------------------------------------
@@ -646,27 +638,22 @@ const statusFilters = [
 const statusFilter = ref(props.filters?.status ?? 'active')
 const search = ref(props.filters?.search ?? '')
 
-const filteredOperations = computed(() => {
-  return operationsList.value.filter(op => {
-    const matchesStatus =
-      statusFilter.value === 'all'
-        ? true
-        : statusFilter.value === 'active'
-          ? ['published', 'in_progress'].includes(op.status)
-          : op.status === statusFilter.value
-
-    const q = search.value.toLowerCase()
-
-    const matchesSearch =
-      !q ||
-      String(op.id).toLowerCase().includes(q) ||
-      (op.title ?? '').toLowerCase().includes(q) ||
-      (op.description ?? '').toLowerCase().includes(q) ||
-      (op.squadron?.name ?? '').toLowerCase().includes(q) ||
-      (op.creator?.rsi_handle ?? '').toLowerCase().includes(q)
-
-    return matchesStatus && matchesSearch
-  })
+const boardGroups = computed(() => {
+  const now = Date.now()
+  const groups = [
+    { key: 'live', title: 'Running Now', variant: 'success', rows: [] },
+    { key: 'upcoming', title: 'Coming Up', variant: 'info', rows: [] },
+    { key: 'waiting', title: 'Awaiting Start', variant: 'warning', rows: [] },
+    { key: 'other', title: 'Other Operations', variant: 'muted', rows: [] },
+  ]
+  for (const op of operationsList.value) {
+    const startsAt = toDate(op.starts_at)?.getTime()
+    const index = op.status === 'in_progress' ? 0
+      : op.status !== 'published' ? 3
+      : startsAt != null && startsAt >= now ? 1 : 2
+    groups[index].rows.push(op)
+  }
+  return groups.filter(group => group.rows.length)
 })
 
 let filterRefreshTimeout = null
@@ -684,23 +671,14 @@ function queueRefreshOperations() {
 }
 
 function selectDashboardSection(section) {
-  const nextStatus = section === 'aar' ? 'completed' : 'active'
-  if (activeDashboardSection.value === section) {
-    statusFilter.value = nextStatus
-    return
-  }
+  if (activeDashboardSection.value === section) return
 
   activeDashboardSection.value = section
-  afterActionLoading.value = section === 'aar'
-  if (afterActionLoading.value) {
+  afterActionLoading.value = section === 'aar' && props.afterActionOperations === null
+  if (section === 'aar') {
     refreshAfterAction = true
-  }
-
-  if (statusFilter.value === nextStatus) {
     clearTimeout(filterRefreshTimeout)
-    refreshOperations({ resetPage: true })
-  } else {
-    statusFilter.value = nextStatus
+    refreshOperations({ resetPage: search.value.trim() !== (getCurrentQueryParams().search ?? '') })
   }
 }
 
@@ -805,64 +783,28 @@ function formatDate(value) {
   return `${dateText} ${timeText}`
 }
 
-function statusCardClass(status) {
-  switch (status) {
-    case 'draft':
-      return 'border-white/[0.075]'
-    case 'published':
-      return 'border-white/[0.075]'
-    case 'in_progress':
-      return 'border-white/[0.075]'
-    case 'completed':
-      return 'border-white/[0.075]'
-    case 'canceled':
-      return 'border-white/[0.075]'
-    default:
-      return 'border-white/[0.075]'
-  }
-}
 </script>
 
 <template>
   <HorizonContainer class="py-8 md:py-10">
-    <div class="mx-auto max-w-7xl space-y-8">
-      <!-- Command header -->
-      <section class="hz-surface-welcome relative z-30 overflow-visible rounded-[2rem] border border-white/[0.055]">
+    <div class="mx-auto max-w-7xl space-y-5">
+      <section class="hz-surface-welcome relative z-30 rounded-md border border-white/[0.08]">
         <div class="pointer-events-none absolute inset-0 opacity-20">
           <div class="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
           <div class="absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
         </div>
 
-        <div class="relative p-6">
-          <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-start">
-            <div class="min-w-0 pt-4 md:pt-5">
-              <div class="text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--horizon-text-secondary)]">
-                Horizon Officer Command
-              </div>
-
-              <h1 class="mt-2 text-3xl font-black tracking-tight text-horizon-white md:text-5xl">
+        <div class="relative flex flex-wrap items-center justify-between gap-4 p-4 md:p-5">
+            <div class="min-w-0">
+              <h1 class="hz-page-title">
                 Operations Dashboard
               </h1>
-
-              <p class="mt-3 max-w-3xl text-sm text-text-secondary md:text-base">
-                Create, edit, start, complete, cancel, and inspect Horizon operations from one command board.
-              </p>
+              <p class="mt-1 text-xs text-text-muted">{{ todayLabel }}</p>
             </div>
 
-            <div v-if="canCreateOperation" class="flex flex-col items-start gap-3 xl:items-end">
-              <div class="rounded-2xl border border-white/[0.055] bg-white/[0.035] px-4 py-3 text-right">
-                <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-                  Today
-                </div>
-                <div class="mt-1 text-sm font-semibold text-horizon-white">
-                  {{ todayLabel }}
-                </div>
-              </div>
-
+            <div v-if="canCreateOperation" class="flex flex-wrap items-center gap-2">
               <HorizonButton
-                variant="primary"
-                size="md"
-                class="w-full sm:w-auto sm:min-w-[12rem]"
+                size="sm"
                 @click="openCreateDrawer"
               >
                 Create Operation
@@ -871,19 +813,19 @@ function statusCardClass(status) {
               <HorizonButton
                 variant="ghost"
                 size="sm"
+                :aria-expanded="templateToolsOpen"
                 @click="toggleTemplateTools"
               >
                 {{ templateToolsOpen ? 'Hide Template' : 'Use Template' }}
               </HorizonButton>
             </div>
-          </div>
         </div>
 
         <div
           v-if="canCreateOperation && templateToolsOpen"
           class="relative border-t border-white/[0.055] px-6 pb-6 pt-4"
         >
-          <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] bg-white/[0.02] p-4">
+          <div class="hz-surface-welcome rounded-md border border-white/[0.055] bg-white/[0.02] p-4">
             <div class="grid gap-3 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
               <div class="min-w-0">
                 <label class="mb-2 block text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
@@ -909,247 +851,65 @@ function statusCardClass(status) {
             </div>
           </div>
         </div>
-        <!-- Filters -->
-        <div class="relative border-t border-white/[0.055] p-3">
-        <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-          <div class="flex flex-wrap items-center gap-2">
-            <HorizonButton
-              v-for="status in statusFilters"
-              :key="status.value"
-              size="xs"
-              :variant="statusFilter === status.value ? 'primary' : 'ghost'"
-              @click="statusFilter = status.value"
-            >
-              {{ status.label }}
+        <div class="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.08] p-3 md:px-5">
+          <nav class="flex flex-wrap gap-1" aria-label="Dashboard views">
+            <HorizonButton size="sm" :variant="activeDashboardSection === 'board' ? 'primary' : 'ghost'" :aria-pressed="activeDashboardSection === 'board'" @click="selectDashboardSection('board')">
+              Command Board
             </HorizonButton>
-          </div>
-
-          <div class="w-full sm:w-auto sm:min-w-[16rem]">
-            <HorizonInput
-              v-model="search"
-              placeholder="Search operations..."
-              class="text-sm"
-            />
-          </div>
+            <HorizonButton size="sm" :variant="activeDashboardSection === 'aar' ? 'primary' : 'ghost'" :aria-pressed="activeDashboardSection === 'aar'" @click="selectDashboardSection('aar')">
+              After Action
+            </HorizonButton>
+          </nav>
+          <HorizonInput v-model="search" type="search" aria-label="Search operations" placeholder="Search operations..." class="w-full sm:w-64" />
         </div>
-        </div>
+      </section>
 
-        <div class="relative border-t border-white/[0.055] px-4 pb-0 pt-4 md:px-5">
-          <div class="flex flex-wrap gap-2">
-            <button
-              type="button"
-              class="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition"
-              :class="activeDashboardSection === 'board'
-                ? 'border-[color:var(--horizon-sunset-blue)]/40 bg-white/[0.042] text-horizon-white'
-                : 'border-white/[0.055] bg-white/[0.024] text-text-secondary hover:bg-white/[0.04] hover:text-horizon-white'"
-              @click="selectDashboardSection('board')"
-            >
-              Command Board
-            </button>
-
-            <button
-              type="button"
-              class="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition"
-              :class="activeDashboardSection === 'aar'
-                ? 'border-emerald-300/35 bg-emerald-300/10 text-horizon-white'
-                : 'border-white/[0.055] bg-white/[0.024] text-text-secondary hover:bg-white/[0.04] hover:text-horizon-white'"
-              @click="selectDashboardSection('aar')"
-            >
-              AAR
-            </button>
-          </div>
+      <section v-if="activeDashboardSection === 'board'" aria-label="Command Board" class="space-y-4">
+        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
+          <p class="text-xs text-text-muted" role="status">{{ operationsPaginator?.total ?? operationsList.length }} {{ statusFilterLabel.toLowerCase() }} operations</p>
+          <HorizonSelect v-model="statusFilter" :options="statusFilters" aria-label="Operation status filter" size="sm" class="min-w-36" />
         </div>
 
-        <!-- Operation command cards -->
-        <div
-          v-if="activeDashboardSection === 'board'"
-          class="relative border-t border-white/[0.055] p-4 md:p-5"
-        >
-        <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-          <div>
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-              Command Board
-            </div>
-
-            <h2 class="mt-1 text-xl font-black text-horizon-white">
-              {{ filteredOperations.length }} Visible Operations
-            </h2>
-          </div>
-
-          <div class="rounded-full border-transparent bg-white/[0.042] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-text-muted shadow-none">
-            {{ statusFilterLabel }}
-          </div>
-        </div>
-
-        <div v-if="filteredOperations.length" class="grid gap-4 xl:grid-cols-2">
-          <article
-            v-for="op in filteredOperations"
-            :key="op.id"
-            class="hz-surface-welcome group relative rounded-[1.75rem] border border-white/[0.075] p-5 transition duration-200 hover:-translate-y-0.5 hover:border-white/[0.12] hover:shadow-[0_10px_28px_rgb(0_0_0/0.22)]"
-            :class="statusCardClass(op.status)"
-          >
-            <div class="pointer-events-none absolute inset-0 opacity-0 transition duration-200 group-hover:opacity-100">
-              <div class="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
-              <div class="absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
-            </div>
-
-            <div class="relative space-y-5">
-              <div class="flex flex-wrap items-center gap-2">
-                <span class="rounded-full border-transparent bg-white/[0.042] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-[color:var(--horizon-text-primary)] shadow-none">
-                  #{{ op.id }}
-                </span>
-
-                <span class="rounded-full border-transparent bg-white/[0.042] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-text-secondary shadow-none">
-                  {{ operationKindLabel(op.operation_type ?? op.operation_kind) }}
-                </span>
-
-                <span class="rounded-full border-transparent bg-white/[0.042] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-text-secondary shadow-none">
-                  {{ formatEnumLabel(op.status, 'draft') }}
-                </span>
+        <section v-for="group in boardGroups" :key="group.key" :aria-label="group.title" class="hz-surface-welcome rounded-md border border-white/[0.08]">
+          <header class="flex items-center gap-2 border-b border-white/[0.08] px-4 py-3 md:px-5">
+            <span class="size-2 rounded-md" :class="group.variant === 'success' ? 'bg-emerald-300' : group.variant === 'warning' ? 'bg-amber-300' : group.variant === 'info' ? 'bg-[var(--horizon-sunset-blue)]' : 'bg-white/30'" aria-hidden="true"></span>
+            <h2 class="text-base font-bold text-horizon-white">{{ group.title }}</h2>
+            <HorizonBadge :variant="group.variant" size="xs">{{ group.rows.length }}</HorizonBadge>
+          </header>
+          <div class="divide-y divide-white/[0.08]">
+            <article v-for="op in group.rows" :key="op.id" class="grid gap-3 px-4 py-3.5 md:px-5 lg:grid-cols-[minmax(0,1fr)_minmax(11rem,0.55fr)_auto] lg:items-center">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-muted">
+                  <span class="font-mono">#{{ op.id }}</span>
+                  <span>{{ operationKindLabel(op.operation_type ?? op.operation_kind) }}</span>
+                  <HorizonBadge v-if="group.key === 'other'" variant="muted" size="xs">{{ formatEnumLabel(op.status, 'draft') }}</HorizonBadge>
+                </div>
+                <h3 class="mt-1 break-words text-base font-bold text-horizon-white">{{ operationDisplayTitle(op) }}</h3>
+                <p v-if="op.description" class="mt-1 line-clamp-1 break-words text-xs text-text-secondary">{{ op.description }}</p>
               </div>
 
-              <div>
-                <h3 class="text-2xl font-black tracking-tight text-horizon-white">
-                  {{ operationDisplayTitle(op) }}
-                </h3>
-
-                <p
-                  v-if="op.description"
-                  class="mt-2 line-clamp-2 text-sm leading-6 text-text-secondary"
-                >
-                  {{ op.description }}
+              <div class="min-w-0 space-y-1 text-xs text-text-secondary">
+                <p v-if="op.starts_at" class="font-semibold text-horizon-white">
+                  <template v-if="group.key === 'live'">Scheduled: </template><time :datetime="op.starts_at">{{ formatDate(op.starts_at) }}</time>
                 </p>
-
-                <p
-                  v-else
-                  class="mt-2 text-sm leading-6 text-text-secondary"
-                >
-                  No description provided.
-                </p>
+                <p v-else>Start time not set</p>
+                <p class="break-words">{{ ownershipLabel(op) }} &middot; {{ creatorName(op) }}</p>
               </div>
 
-              <div class="grid gap-3 md:grid-cols-2">
-                <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-3">
-                  <div class="text-xs uppercase tracking-wide text-text-muted">
-                    Starts
-                  </div>
-                  <div class="mt-1 text-sm font-semibold text-horizon-white">
-                    {{ formatDate(op.starts_at) }}
-                  </div>
-                </div>
-
-                <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-3">
-                  <div class="text-xs uppercase tracking-wide text-text-muted">
-                    Ends
-                  </div>
-                  <div class="mt-1 text-sm font-semibold text-horizon-white">
-                    {{ op.ends_at ? formatDate(op.ends_at) : 'TBD' }}
-                  </div>
-                </div>
+              <div class="flex flex-wrap gap-1.5 lg:justify-end">
+                <a v-if="canManageOperation(op) && ['published', 'in_progress'].includes(op.status)" :href="route('operations.run', op.id, Ziggy)" class="hz-btn hz-btn-sm min-h-9" :class="group.key === 'live' ? 'hz-btn-primary' : 'hz-btn-ghost'">
+                  Open Run Tool
+                </a>
+                <HorizonButton v-if="canManageOperation(op)" size="sm" :variant="op.status === 'draft' ? 'primary' : 'ghost'" @click="openEditDrawer(op)">Edit</HorizonButton>
+                <HorizonButton size="sm" :variant="canManageOperation(op) && (group.key === 'live' || op.status === 'draft') ? 'ghost' : 'primary'" @click="openViewModal(op)">View</HorizonButton>
               </div>
-
-              <div class="grid gap-3 md:grid-cols-2">
-                <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-3">
-                  <div class="text-xs uppercase tracking-wide text-text-muted">
-                    Ownership
-                  </div>
-                  <div class="mt-1 truncate text-sm font-semibold text-horizon-white">
-                    {{ ownershipLabel(op) }}
-                  </div>
-                </div>
-
-                <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-3">
-                  <div class="text-xs uppercase tracking-wide text-text-muted">
-                    Creator
-                  </div>
-
-                  <div class="mt-2 flex min-w-0 items-center gap-2">
-                    <img
-                      v-if="creatorAvatar(op)"
-                      :src="creatorAvatar(op)"
-                      alt=""
-                      class="h-7 w-7 shrink-0 rounded-lg object-cover"
-                      loading="lazy"
-                    />
-
-                    <div
-                      v-else
-                      class="flex h-7 w-7 shrink-0 items-center justify-center rounded-lg bg-white/[0.06] text-xs font-black text-horizon-white"
-                    >
-                      {{ creatorInitial(op) }}
-                    </div>
-
-                    <span
-                      class="truncate text-sm font-semibold"
-                      :style="creatorNameColor(op) ? { color: creatorNameColor(op) } : undefined"
-                    >
-                      {{ creatorName(op) }}
-                    </span>
-                  </div>
-                </div>
-              </div>
-
-              <div class="flex flex-wrap gap-2">
-                <span class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-text-secondary">
-                  {{ formatEnumLabel(op.operation_strictness, 'default') }} Comms
-                </span>
-
-                <span class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-text-secondary">
-                  {{ formatEnumLabel(op.visibility, 'open') }} Visibility
-                </span>
-              </div>
-
-              <div class="flex flex-col gap-3 border-t border-white/10 pt-4">
-                <div class="flex flex-wrap gap-2">
-                  <HorizonButton
-                    v-if="canManageOperation(op)"
-                    size="sm"
-                    variant="ghost"
-                    class="min-w-24"
-                    @click="openEditDrawer(op)"
-                  >
-                    Edit
-                  </HorizonButton>
-
-                  <HorizonButton
-                    size="sm"
-                    variant="primary"
-                    class="min-w-24"
-                    @click="openViewModal(op)"
-                  >
-                    View
-                  </HorizonButton>
-
-                  <a
-                    v-if="canManageOperation(op) && ['published', 'in_progress'].includes(op.status)"
-                  :href="route('operations.run', op.id)"
-                    class="block"
-                  >
-                    <HorizonButton
-                      size="sm"
-                      variant="primary"
-                      class="min-w-24 hover:bg-[color:var(--color-state-success)]! hover:border-[color:var(--color-state-success)]!"
-                    >
-                      Open Run Tool
-                    </HorizonButton>
-                  </a>
-                </div>
-              </div>
-            </div>
-          </article>
-        </div>
-
-        <div
-          v-else
-          class="rounded-[1.5rem] border border-dashed border-white/15 bg-white/[0.025] p-10 text-center"
-        >
-          <div class="text-2xl font-black text-horizon-white">
-            No Operations Found
+            </article>
           </div>
+        </section>
 
-          <p class="mx-auto mt-2 max-w-xl text-sm text-text-secondary">
-            Adjust the filters or create the first operation for this command view.
-          </p>
+        <div v-if="!operationsList.length" class="rounded-md border border-dashed border-white/15 p-6 text-center">
+          <h2 class="text-base font-bold text-horizon-white">No Operations Found</h2>
+          <p class="mt-1 text-sm text-text-secondary">Try a different search or status.</p>
         </div>
 
         <div
@@ -1178,132 +938,73 @@ function statusCardClass(status) {
             Next
           </HorizonButton>
         </div>
-        </div>
+      </section>
 
-        <div
-          v-else
-          class="relative border-t border-white/[0.055] p-4 md:p-5"
-        >
-          <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                After Action
-              </div>
-
-              <h2 class="mt-1 text-xl font-black text-horizon-white">
-                {{ afterActionOperations === null ? 'Completed Operations' : `${filteredAfterActionOperations.length} Completed Operations` }}
-              </h2>
-
-              <p class="mt-1 text-sm text-text-secondary">
-                Review and update completed operation reports directly from the operations dashboard.
-              </p>
-            </div>
-
-            <div class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
-              Completed Only
-            </div>
-          </div>
-
-          <div v-if="afterActionOperations === null" class="py-6 text-sm text-text-secondary" role="status">
-            <span v-if="afterActionLoading">Loading completed operations...</span>
-            <HorizonButton v-else type="button" @click="refreshOperations()">
-              Retry loading completed operations
-            </HorizonButton>
-          </div>
-
-          <div v-else-if="filteredAfterActionOperations.length" class="space-y-4">
-            <article
-              v-for="operation in filteredAfterActionOperations"
-              :key="`${operation.id}-${operation.after_action_report_updated_at ?? 'na'}`"
-              class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-4 md:p-5"
-            >
-              <div
-                class="cursor-pointer"
-                tabindex="0"
-                role="button"
-                @click="toggleAfterActionOperation(operation.id)"
-                @keydown.enter.prevent="toggleAfterActionOperation(operation.id)"
-                @keydown.space.prevent="toggleAfterActionOperation(operation.id)"
-              >
-                <div class="flex flex-col gap-4 border-b border-white/[0.055] pb-4 md:flex-row md:items-start md:justify-between">
-                  <div>
-                    <div class="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                      <span>#{{ operation.id }}</span>
-                      <span class="text-text-secondary">•</span>
-                      <span>{{ operation.completion_outcome === 'failed' ? 'Failed' : 'Success' }}</span>
-                    </div>
-
-                    <h3 class="mt-2 text-2xl font-black text-horizon-white">
-                      {{ operation.title }}
-                    </h3>
-
-                    <p v-if="operation.description" class="mt-2 line-clamp-2 max-w-3xl text-sm leading-6 text-text-secondary">
-                      {{ operation.description }}
-                    </p>
-                  </div>
-
-                  <div class="grid gap-3 sm:grid-cols-2 md:min-w-[24rem]">
-                    <div class="rounded-[1rem] border border-white/[0.055] bg-white/[0.024] px-4 py-3">
-                      <div class="text-xs uppercase tracking-[0.14em] text-text-muted">Creator</div>
-                      <div class="mt-1 text-sm font-semibold text-horizon-white">{{ operation.creator?.rsi_handle ?? operation.creator?.discord_name ?? operation.creator?.name ?? 'Unknown' }}</div>
-                    </div>
-
-                    <div class="rounded-[1rem] border border-white/[0.055] bg-white/[0.024] px-4 py-3">
-                      <div class="text-xs uppercase tracking-[0.14em] text-text-muted">Completed</div>
-                      <div class="mt-1 text-sm font-semibold text-horizon-white">{{ formatDate(operation.ends_at ?? operation.starts_at) }}</div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="mt-4 flex flex-wrap gap-2">
-                <span class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-text-secondary">
-                  {{ operation.squadron?.name ?? 'Global Operation' }}
-                </span>
-
-                <button
-                  type="button"
-                  class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-bold text-horizon-white transition hover:bg-white/[0.04]"
-                  @click.stop="toggleAfterActionOperation(operation.id)"
-                >
-                  {{ Number(openAfterActionOperationId) === Number(operation.id) ? 'Close AAR' : 'Open AAR' }}
-                </button>
-              </div>
-
-              <div v-if="Number(openAfterActionOperationId) === Number(operation.id)" class="mt-5 space-y-4">
-                <AfterActionReportSection
-                  :operation="operation"
-                  :verified-members="verifiedMembers"
-                  :can-manage="!!operation?.permissions?.can_manage_aar"
-                  :reload-only="['afterActionOperations']"
-                  :compact="true"
-                  @attendance-draft-change="updateAttendanceDraftMembers(operation.id, $event)"
-                />
-
-                <OperationSettlementSection
-                  :operation="operation"
-                  :shared-loot-options="operationSettlementLootOptions"
-                  :attendance-draft-members="attendanceDraftMembers(operation)"
-                  :reload-only="['afterActionOperations']"
-                  :compact="true"
-                />
-              </div>
-            </article>
-          </div>
-
-          <div
-            v-else
-            class="rounded-[1.5rem] border border-dashed border-white/15 bg-white/[0.025] p-10 text-center"
-          >
-            <div class="text-2xl font-black text-horizon-white">
-              No Completed Operations Found
-            </div>
-
-            <p class="mx-auto mt-2 max-w-xl text-sm text-text-secondary">
-              Completed operations with AAR access will show up here.
+      <section v-else aria-label="After Action" class="hz-surface-welcome rounded-md border border-white/[0.08]">
+        <header class="flex flex-wrap items-center justify-between gap-3 border-b border-white/[0.08] p-4 md:px-5">
+          <div>
+            <h2 class="text-base font-bold text-horizon-white">Recent Completed Operations</h2>
+            <p v-if="afterActionOperations !== null" class="mt-1 text-xs text-text-muted" role="status">
+              {{ afterActionAttentionCount }} of {{ filteredAfterActionOperations.length }} need attention
             </p>
           </div>
+          <div v-if="afterActionOperations !== null" class="flex flex-wrap gap-1">
+            <HorizonButton size="xs" :variant="!onlyNeedsAttention ? 'primary' : 'ghost'" :aria-pressed="!onlyNeedsAttention" @click="onlyNeedsAttention = false">All Recent</HorizonButton>
+            <HorizonButton size="xs" :variant="onlyNeedsAttention ? 'primary' : 'ghost'" :aria-pressed="onlyNeedsAttention" @click="onlyNeedsAttention = true">Needs Attention</HorizonButton>
+          </div>
+        </header>
+
+        <div v-if="afterActionOperations === null" class="p-5 text-sm text-text-secondary" role="status">
+          <span v-if="afterActionLoading">Loading completed operations...</span>
+          <HorizonButton v-else size="sm" @click="refreshOperations()">Retry Loading</HorizonButton>
         </div>
+
+        <div v-else-if="visibleAfterActionRows.length" class="divide-y divide-white/[0.08]">
+          <article v-for="{ operation, reportMissing, settlementLabel, settlementVariant } in visibleAfterActionRows" :key="operation.id" class="p-4 md:px-5">
+            <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+              <div class="min-w-0">
+                <div class="flex flex-wrap items-center gap-2">
+                  <span class="font-mono text-xs text-text-muted">#{{ operation.id }}</span>
+                  <HorizonBadge :variant="operation.completion_outcome === 'failed' ? 'danger' : 'success'" size="xs">
+                    {{ formatEnumLabel(operation.completion_outcome, 'completed') }}
+                  </HorizonBadge>
+                  <h3 class="min-w-0 break-words text-base font-bold text-horizon-white">{{ operation.title }}</h3>
+                </div>
+                <p class="mt-1 break-words text-xs text-text-secondary">
+                  {{ ownershipLabel(operation) }} &middot; {{ creatorName(operation) }} &middot; {{ formatDate(operation.ends_at ?? operation.starts_at) }}
+                </p>
+              </div>
+              <div class="flex flex-wrap items-center gap-2 lg:justify-end">
+                <HorizonBadge :variant="reportMissing ? 'warning' : 'muted'" size="xs">{{ reportMissing ? 'AAR missing' : 'AAR on file' }}</HorizonBadge>
+                <HorizonBadge :variant="settlementVariant" size="xs">{{ settlementLabel }}</HorizonBadge>
+                <HorizonButton size="sm" variant="ghost" :aria-expanded="openAfterActionOperationId === operation.id" @click="toggleAfterActionOperation(operation.id)">
+                  {{ openAfterActionOperationId === operation.id ? 'Close AAR' : 'Open AAR' }}
+                </HorizonButton>
+              </div>
+            </div>
+            <div v-if="openAfterActionOperationId === operation.id" class="mt-4 space-y-4">
+              <AfterActionReportSection
+                :operation="operation"
+                :verified-members="verifiedMembers"
+                :can-manage="!!operation?.permissions?.can_manage_aar"
+                :reload-only="['afterActionOperations']"
+                :compact="true"
+                @attendance-draft-change="updateAttendanceDraftMembers(operation.id, $event)"
+              />
+
+              <OperationSettlementSection
+                :operation="operation"
+                :shared-loot-options="operationSettlementLootOptions"
+                :attendance-draft-members="attendanceDraftMembers(operation)"
+                :reload-only="['afterActionOperations']"
+                :compact="true"
+              />
+            </div>
+          </article>
+        </div>
+        <p v-else class="p-5 text-sm text-text-secondary">
+          {{ onlyNeedsAttention ? 'No matching operations need attention.' : 'No recent completed operations match this search.' }}
+        </p>
       </section>
 
       <OperationDrawer
@@ -1312,13 +1013,13 @@ function statusCardClass(status) {
       >
         <template #header>
           <div>
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-              {{ editingMission ? 'Edit Operation' : 'New Operation' }}
+            <div v-if="editingMission" class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
+              Edit Operation
             </div>
 
-            <div class="mt-1 text-2xl font-black text-horizon-white">
+            <h1 class="break-words text-xl font-black text-horizon-white md:text-2xl" :class="editingMission ? 'mt-1' : ''">
               {{ editingMission ? editingMission.title : 'Create Operation' }}
-            </div>
+            </h1>
           </div>
         </template>
 
@@ -1346,7 +1047,7 @@ function statusCardClass(status) {
               {{ operationKindLabel(modalHeaderOperation?.operation_type ?? modalHeaderOperation?.operation_kind) }}
             </div>
 
-            <div class="mt-1 truncate text-2xl font-black text-horizon-white">
+            <div class="mt-1 break-words text-xl font-black text-horizon-white sm:text-2xl">
               {{ operationDisplayTitle(modalHeaderOperation) }}
             </div>
           </div>

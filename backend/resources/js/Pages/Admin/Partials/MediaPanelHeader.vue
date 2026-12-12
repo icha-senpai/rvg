@@ -1,37 +1,18 @@
 <template>
-  <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055] p-5 ">
+  <section class="hz-surface-welcome relative overflow-hidden rounded-md border border-white/[0.055] p-5 ">
     <div class="pointer-events-none absolute inset-0 opacity-40">
       <div class="absolute left-8 top-0 h-px w-48 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
       <div class="absolute bottom-0 right-10 h-px w-64 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
     </div>
 
-    <div class="relative flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
+    <div class="relative flex flex-wrap items-center justify-between gap-3">
       <div>
-        <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-          Media Administration
-        </div>
-
-        <h2 class="mt-1 text-2xl font-black text-horizon-white">
+        <h2 class="text-xl font-black text-horizon-white">
           Media Library
         </h2>
 
-        <p class="mt-2 max-w-3xl text-sm text-text-secondary">
-          Upload, inspect, rename, describe, and remove Horizon media assets.
-        </p>
-
-        <div class="mt-4 flex flex-wrap gap-2">
-          <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-            {{ totalCount }} Files
-          </span>
-
-          <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-            {{ humanTotalSize }}
-          </span>
-
-          <span class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-text-secondary">
-            R2 suggested near 8 GB
-          </span>
-        </div>
+        <p class="mt-1 text-sm tabular-nums text-text-secondary">{{ totalCount }} {{ totalCount === 1 ? 'file' : 'files' }} &middot; {{ humanTotalSize }}</p>
+        <p class="mt-1 text-xs text-text-secondary">Consider R2 storage near 8 GB.</p>
       </div>
 
       <HorizonButton
@@ -55,7 +36,6 @@ defineProps({
 
 defineEmits(['upload'])
 </script>
-
 
 
 

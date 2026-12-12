@@ -1,5 +1,7 @@
 <script setup>
 import { computed, ref, onMounted, onBeforeUnmount, watch, nextTick } from 'vue'
+import { Head, Link, usePage } from '@inertiajs/vue3'
+import { route } from 'ziggy-js'
 import HorizonContainer from '@/Components/HorizonContainer.vue'
 
 import UsersPanel from './Partials/UsersPanel.vue'
@@ -10,7 +12,7 @@ import OperationsPanel from './Partials/OperationsPanel.vue'
 import LedgerPanel from './Partials/LedgerPanel.vue'
 import UexPanel from './Partials/UexPanel.vue'
 
-const props = defineProps({
+defineProps({
   users: Object,
   squadrons: Array,
   roles: Array,
@@ -32,115 +34,32 @@ const props = defineProps({
   },
   filters: Object,
   eligibleLeaders: Array,
-  archiveStats: { type: Object, default: () => ({}) },
+    archiveStats: { type: Object, default: () => ({}) },
   ledger: { type: Object, default: () => ({}) },
   uex: { type: Object, default: () => ({}) },
 })
 
 const allowedTabs = new Set(['users', 'squadrons', 'roles', 'media', 'operations', 'ledger', 'uex'])
 const activeTabStorageKey = 'adminDashboard.activeTab'
+const page = usePage()
 
-const archiveSummary = computed(() => ({
-  topics: props.archiveStats?.topics ?? 0,
-  entries: props.archiveStats?.entries ?? 0,
-  categories: props.archiveStats?.categories ?? 0,
-  tags: props.archiveStats?.tags ?? 0,
-  trashTotal: props.archiveStats?.trash_total ?? 0,
-}))
+const tabItems = [
+  { key: 'users', label: 'Users' },
+  { key: 'squadrons', label: 'Squadrons' },
+  { key: 'roles', label: 'Roles' },
+  { key: 'operations', label: 'Operations' },
+  { key: 'media', label: 'Media' },
+  { key: 'ledger', label: 'Ledger' },
+  { key: 'uex', label: 'UEX' },
+]
 
-const tabItems = computed(() => [
-  {
-    key: 'users',
-    label: 'Users',
-    eyebrow: 'Personnel',
-    description: 'Manage verification, ranks, roles, and member access.',
-    count: props.users?.total ?? props.users?.data?.length ?? 0,
-    tone: 'blue',
-  },
-  {
-    key: 'squadrons',
-    label: 'Squadrons',
-    eyebrow: 'Units',
-    description: 'Manage squadron records, command assignments, and rosters.',
-    count: props.squadrons?.length ?? 0,
-    tone: 'indigo',
-  },
-  {
-    key: 'roles',
-    label: 'Roles',
-    eyebrow: 'Access',
-    description: 'Review and manage platform roles and permission structure.',
-    count: props.roles?.length ?? 0,
-    tone: 'magenta',
-  },
-  {
-    key: 'operations',
-    label: 'Operations',
-    eyebrow: 'Lifecycle',
-    description: 'Review completed operations, maintain After Action Reports, and inspect canceled operations with reasons.',
-    count: (props.operations?.length ?? 0) + (props.canceledOperations?.length ?? 0),
-    tone: 'emerald',
-  },
-  {
-    key: 'media',
-    label: 'Media',
-    eyebrow: 'Library',
-    description: 'Inspect uploaded media and administrative media tools.',
-    count: null,
-    tone: 'cyan',
-  },
-  {
-    key: 'ledger',
-    label: 'Ledger',
-    eyebrow: 'Economy',
-    description: 'Manage cycle controls, rollout state, and leadership ledger tools.',
-    count: props.ledger?.wipeCycles?.length ?? 0,
-    tone: 'indigo',
-  },
-  {
-    key: 'uex',
-    label: 'UEX',
-    eyebrow: 'External Data',
-    description: 'Review UEX sync status, snapshot coverage, and synced dataset tools.',
-    count: props.uex?.total_rows ?? 0,
-    tone: 'amber',
-  },
-])
-
-const currentTab = computed(() => {
-  return tabItems.value.find(tab => tab.key === activeTab.value) ?? tabItems.value[0]
+const savedTab = ref(typeof window === 'undefined' ? null : window.sessionStorage.getItem(activeTabStorageKey))
+const activeTab = computed(() => {
+  const query = new URLSearchParams(page.url.split('?')[1] ?? '')
+  const tab = query.get('tab')
+  if (allowedTabs.has(tab)) return tab
+  return allowedTabs.has(savedTab.value) ? savedTab.value : 'users'
 })
-
-function getTabFromUrl() {
-  const params = new URLSearchParams(window.location.search)
-  const tab = params.get('tab')
-
-  return allowedTabs.has(tab) ? tab : null
-}
-
-function setTabInUrl(tab) {
-  const url = new URL(window.location.href)
-
-  if (tab && allowedTabs.has(tab)) {
-    url.searchParams.set('tab', tab)
-  } else {
-    url.searchParams.delete('tab')
-  }
-
-  window.history.replaceState({}, '', url)
-}
-
-function getInitialTab() {
-  const urlTab = getTabFromUrl()
-  if (urlTab) return urlTab
-
-  const saved = window.sessionStorage.getItem(activeTabStorageKey)
-  if (allowedTabs.has(saved)) return saved
-
-  return 'users'
-}
-
-const activeTab = ref(getInitialTab())
 
 const scrollStorageKeyForTab = (tab) => `adminDashboard.scrollY.${tab}`
 let scrollDebounceId = null
@@ -169,20 +88,12 @@ function restoreScrollPosition() {
   })
 }
 
-watch(
-  () => activeTab.value,
-  (tab, prevTab) => {
+watch(activeTab, (tab) => {
+  savedTab.value = tab
+  if (typeof window !== 'undefined') {
     window.sessionStorage.setItem(activeTabStorageKey, tab)
-    setTabInUrl(tab)
-
-    if (prevTab) {
-      window.sessionStorage.setItem(scrollStorageKeyForTab(prevTab), String(window.scrollY || 0))
-    }
-
-    restoreScrollPosition()
-  },
-  { immediate: true }
-)
+  }
+}, { immediate: true })
 
 onMounted(() => {
   restoreScrollPosition()
@@ -200,148 +111,51 @@ onBeforeUnmount(() => {
 </script>
 
 <template>
-  <HorizonContainer class="py-8 md:py-10">
-    <div class="mx-auto max-w-7xl">
-      <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055] p-4 md:p-5 xl:p-6">
+  <Head title="Admin Dashboard" />
+  <HorizonContainer class="!px-3 !py-5 sm:!px-5 md:!py-8 xl:!px-8">
+    <div class="mx-auto max-w-7xl space-y-4">
+      <header class="hz-surface-welcome relative rounded-md border border-white/[0.08] p-4 sm:p-5">
         <div class="pointer-events-none absolute inset-0 opacity-40">
-          <div class="absolute left-8 top-0 h-px w-48 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
-          <div class="absolute bottom-0 right-10 h-px w-64 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
+          <div class="absolute inset-x-4 top-0 h-px bg-linear-to-r from-[color:var(--horizon-sunset-blue)] via-white/15 to-[color:var(--horizon-sunset-magenta)]"></div>
         </div>
 
-        <div class="relative grid gap-6 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
-          <div>
-            <div class="text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--horizon-text-secondary)]">
-              Horizon Administrative Command
-            </div>
-
-            <h1 class="mt-2 text-3xl font-black tracking-tight text-horizon-white md:text-4xl">
-              Admin Dashboard
-            </h1>
-
-            <p class="mt-3 max-w-3xl text-sm text-text-secondary md:text-base">
-              Manage people, access, operations, ledger tooling, and UEX syncs from one calmer control surface.
-            </p>
-
-            <div class="mt-4 flex flex-wrap gap-2">
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-                {{ props.users?.total ?? props.users?.data?.length ?? 0 }} Users
-              </span>
-
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-                {{ props.squadrons?.length ?? 0 }} Squadrons
-              </span>
-
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-                {{ props.roles?.length ?? 0 }} Roles
-              </span>
-
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-                {{ archiveSummary.entries }} Archive Entries
-              </span>
-            </div>
-
-          </div>
-
-          <div class="rounded-2xl border border-white/[0.055] bg-white/[0.035] px-4 py-3 xl:min-w-[15rem] xl:text-right">
-            <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-              Active Console
-            </div>
-
-            <div class="mt-1 text-2xl font-black text-horizon-white">
-              {{ currentTab.label }}
-            </div>
-
-            <div class="mt-1 text-xs text-text-secondary">
-              {{ currentTab.eyebrow }}
-            </div>
-          </div>
+        <div class="relative flex flex-wrap items-center justify-between gap-3">
+          <h1 class="hz-page-title">Admin Dashboard</h1>
+          <Link :href="route('admin.archive.index')" class="hz-btn hz-btn-sm hz-btn-ghost gap-2 rounded-md">
+            Archive Management
+            <span aria-hidden="true">&rarr;</span>
+          </Link>
         </div>
 
-        <div class="relative mt-6">
-          <section class="rounded-[1.5rem] border border-white/[0.055] bg-white/[0.018] p-4 md:p-5">
-            <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.22em] text-[color:var(--horizon-text-secondary)]">
-                  {{ currentTab.eyebrow }} Console
-                </div>
+        <nav aria-label="Dashboard sections" class="relative mt-4 flex flex-wrap gap-1.5 border-t border-white/10 pt-3">
+          <Link
+            v-for="tab in tabItems"
+            :key="tab.key"
+            :href="route('admin.dashboard', { tab: tab.key })"
+            :aria-current="activeTab === tab.key ? 'page' : undefined"
+            class="hz-btn hz-btn-sm hz-btn-ghost min-h-9 rounded-md"
+            :class="activeTab === tab.key ? '!border-[color:var(--horizon-sunset-blue)]/40 !bg-[color:var(--horizon-sunset-blue)]/15 !text-horizon-white' : ''"
+          >
+            {{ tab.label }}
+          </Link>
+        </nav>
+      </header>
 
-                <h2 class="mt-1 text-xl font-black text-horizon-white">
-                  {{ currentTab.label }}
-                </h2>
-
-                <p class="mt-1 text-sm text-text-secondary">
-                  {{ currentTab.description }}
-                </p>
-              </div>
-
-              <div class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
-                {{ activeTab }}
-              </div>
-            </div>
-
-            <div
-              v-if="activeTab === 'users'"
-              class="hz-animate-fade"
-            >
-              <UsersPanel
-                :users="users"
-                :roles="roles"
-                :filters="filters"
-              />
-            </div>
-
-            <div
-              v-if="activeTab === 'squadrons'"
-              class="hz-animate-fade"
-            >
-              <SquadronsPanel
-                :squadrons="squadrons"
-                :eligible-leaders="eligibleLeaders"
-              />
-            </div>
-
-            <div
-              v-if="activeTab === 'roles'"
-              class="hz-animate-fade"
-            >
-              <RolesPanel :roles="roles" />
-            </div>
-
-            <div
-              v-if="activeTab === 'operations'"
-              class="hz-animate-fade"
-            >
-              <OperationsPanel
-                :operations="operations"
-                :operation-settlement-loot-options="operationSettlementLootOptions"
-                :canceled-operations="canceledOperations"
-                :verified-members="verifiedMembers"
-              />
-            </div>
-
-            <div
-              v-if="activeTab === 'media'"
-              class="hz-animate-fade"
-            >
-              <MediaPanel />
-            </div>
-
-            <div
-              v-if="activeTab === 'ledger'"
-              class="hz-animate-fade"
-            >
-              <LedgerPanel :ledger="ledger" />
-            </div>
-
-            <div
-              v-if="activeTab === 'uex'"
-              class="hz-animate-fade"
-            >
-              <UexPanel :uex="uex" />
-            </div>
-          </section>
-        </div>
-      </section>
+      <div :key="activeTab" class="min-w-0 hz-animate-fade">
+        <UsersPanel v-if="activeTab === 'users'" :users="users" :roles="roles" :filters="filters" />
+        <SquadronsPanel v-else-if="activeTab === 'squadrons'" :squadrons="squadrons" :eligible-leaders="eligibleLeaders" />
+        <RolesPanel v-else-if="activeTab === 'roles'" :roles="roles" />
+        <OperationsPanel
+          v-else-if="activeTab === 'operations'"
+          :operations="operations"
+          :operation-settlement-loot-options="operationSettlementLootOptions"
+          :canceled-operations="canceledOperations"
+          :verified-members="verifiedMembers"
+        />
+        <MediaPanel v-else-if="activeTab === 'media'" />
+        <LedgerPanel v-else-if="activeTab === 'ledger'" :ledger="ledger" />
+        <UexPanel v-else-if="activeTab === 'uex'" :uex="uex" />
+      </div>
     </div>
   </HorizonContainer>
 </template>

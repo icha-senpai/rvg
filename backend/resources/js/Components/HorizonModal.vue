@@ -53,7 +53,7 @@ onBeforeUnmount(() => {
   >
     <div
       :class="[
-        'hz-surface-welcome relative z-10 my-auto flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-[1.5rem] border border-white/[0.055] hz-animate-pop shadow-[0_24px_80px_rgba(0,0,0,0.45)] sm:rounded-[2rem]',
+        'hz-surface-welcome relative z-10 my-auto flex max-h-[calc(100dvh-1.5rem)] w-full flex-col overflow-hidden rounded-md border border-white/[0.055] hz-animate-pop shadow-[0_24px_80px_rgba(0,0,0,0.45)] sm:rounded-md',
         maxWidthClass,
         maxHeightClass,
         panelClass,

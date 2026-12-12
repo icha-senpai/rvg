@@ -1,11 +1,15 @@
 <script setup>
-import { computed, onMounted, ref, watch } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { router, usePage } from '@inertiajs/vue3'
 
 import HorizonContainer from '@/Components/HorizonContainer.vue'
+import HorizonAlert from '@/Components/HorizonAlert.vue'
+import HorizonBadge from '@/Components/HorizonBadge.vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
+import HorizonConfirmDialog from '@/Components/HorizonConfirmDialog.vue'
 import HorizonDrawer from '@/Components/HorizonDrawer.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
+import HorizonSelect from '@/Components/HorizonSelect.vue'
 import { isAdmiralPlus } from '@/auth'
 import { extractFirstErrorMessage as extractSharedErrorMessage } from '@/errors'
 
@@ -30,13 +34,35 @@ const errorMessage = ref(null)
 const promotionErrorMessage = ref(null)
 
 const isEditing = ref(false)
+const editorRoot = ref(null)
 const isSaving = ref(false)
 const isSubmittingPromotion = ref(false)
 const isCancellingPromotion = ref(false)
 const isDemotingMember = ref(false)
+const cancelPromotionDialog = ref(null)
+const demoteMemberDialog = ref(null)
 const isPromotionWorkflowOpen = ref(false)
 const isPromotionConfirmOpen = ref(false)
 const selectedPromotionBranchRoleId = ref('')
+const profileEditorSections = [
+  { key: 'identity', label: 'Identity' },
+  { key: 'roles', label: 'Roles & Experience' },
+  { key: 'availability', label: 'Availability' },
+  { key: 'ships', label: 'Ships' },
+  { key: 'items', label: 'Items' },
+]
+const experienceAreas = [
+  { key: 'space_combat', label: 'Space Combat' },
+  { key: 'ground_combat', label: 'Ground Combat' },
+  { key: 'logistics_support', label: 'Logistics / Support' },
+  { key: 'medical', label: 'Medical' },
+]
+
+function jumpToProfileSection(key) {
+  const section = editorRoot.value?.querySelector(`[data-profile-editor="${key}"]`)
+  section?.focus({ preventScroll: true })
+  section?.scrollIntoView({ block: 'start' })
+}
 
 const form = ref({
   bio: '',
@@ -228,7 +254,7 @@ const rankName = computed(() => {
 })
 
 const rolesLabel = computed(() => {
-  const roles = me.value?.roles ?? inertiaUser.value?.roles ?? []
+  const roles = me.value?.roles ?? []
   if (!roles.length) return 'None'
   return roles.map(r => r?.name ?? r?.slug).filter(Boolean).join(', ')
 })
@@ -265,18 +291,6 @@ const canViewRestrictedOperationStats = computed(() => {
   return isAdmiralPlus(inertiaUser.value)
 })
 
-const favoriteShipsLabel = computed(() => {
-  const ships = me.value?.favorite_ships
-  if (!Array.isArray(ships) || !ships.length) return 'None'
-  return ships.join(', ')
-})
-
-const favoriteGunsLabel = computed(() => {
-  const guns = me.value?.favorite_guns
-  if (!Array.isArray(guns) || !guns.length) return 'None'
-  return guns.join(', ')
-})
-
 function normalizeProfileArray(value) {
   if (!Array.isArray(value)) return []
 
@@ -285,15 +299,10 @@ function normalizeProfileArray(value) {
     .filter(Boolean)
 }
 
-function profilePreviewList(value, max = 8) {
-  const list = normalizeProfileArray(value)
-
-  return {
-    items: list.slice(0, max),
-    moreCount: Math.max(0, list.length - max),
-    hasItems: list.length > 0,
-  }
-}
+const loadoutGroups = computed(() => [
+  { key: 'ships', label: 'Favorite Ships', items: normalizeProfileArray(me.value?.favorite_ships) },
+  { key: 'items', label: 'Favorite Items', items: normalizeProfileArray(me.value?.favorite_guns) },
+])
 
 const primaryRoleLabel = computed(() => {
   const value = me.value?.primary_role
@@ -323,6 +332,21 @@ const experienceRatings = computed(() => {
   const incoming = me.value?.experience_ratings
   return normalizeExperienceRatings(incoming)
 })
+const readinessFacts = computed(() => [
+  { label: 'Primary Role', value: primaryRoleLabel.value },
+  { label: 'Secondary Role', value: secondaryRoleLabel.value },
+  { label: 'Gameplay Style', value: gameplayStyleLabel.value },
+  { label: 'Operation Commitment', value: opCommitmentLabel.value },
+])
+const availabilityFacts = computed(() => [
+  { label: 'Availability', value: me.value?.availability_status },
+  { label: 'Region', value: me.value?.region },
+  { label: 'Timezone', value: me.value?.timezone ? formatTimezoneOptionLabel(me.value.timezone) : '' },
+])
+const operationRecordGroups = [
+  { label: 'Command', stats: { created: 'Created', success: 'Succeeded', failed: 'Failed', canceled: 'Canceled' } },
+  { label: 'Attendance', stats: { joined: 'Joined', completed: 'Completed', noShow: 'No-show', excused: 'Excused', leftEarly: 'Left Early' } },
+]
 
 function toggleFavoriteShip(ship) {
   const current = Array.isArray(form.value.favorite_ships) ? form.value.favorite_ships : []
@@ -471,7 +495,7 @@ function seedFormFromUser(user) {
 }
 
 async function saveProfile() {
-  if (!canEditProfile.value) return
+  if (!canEditProfile.value || isSaving.value) return
   isSaving.value = true
   errorMessage.value = null
 
@@ -496,8 +520,12 @@ async function saveProfile() {
         seedFormFromUser(me.value)
         isEditing.value = false
       },
-      onError: (errors) => {
+      onError: async (errors) => {
         errorMessage.value = extractFirstErrorMessage(errors, 'Failed to save profile.')
+        await nextTick()
+        const alert = editorRoot.value?.querySelector('[role="alert"]')
+        alert?.focus({ preventScroll: true })
+        alert?.scrollIntoView({ block: 'nearest' })
       },
       onFinish: () => {
         isSaving.value = false
@@ -507,6 +535,7 @@ async function saveProfile() {
 
 function startEdit() {
   if (!canEditProfile.value) return
+  errorMessage.value = null
   seedFormFromUser(me.value ?? inertiaUser.value)
   favoriteShipSearch.value = ''
   favoriteItemSearch.value = ''
@@ -514,6 +543,8 @@ function startEdit() {
 }
 
 function cancelEdit() {
+  if (isSaving.value) return
+  errorMessage.value = null
   seedFormFromUser(me.value ?? inertiaUser.value)
   favoriteShipSearch.value = ''
   favoriteItemSearch.value = ''
@@ -606,7 +637,6 @@ function submitPromotionOffer() {
 
 function cancelPromotionOffer() {
   if (!activePromotionOffer.value?.id || !promotionBasePath.value || isCancellingPromotion.value) return
-  if (!window.confirm('Cancel this pending promotion offer?')) return
 
   isCancellingPromotion.value = true
   promotionErrorMessage.value = null
@@ -627,7 +657,6 @@ function cancelPromotionOffer() {
 
 function demoteProfileMember() {
   if (!promotionPanel.value?.can_demote || !promotionBasePath.value || isDemotingMember.value) return
-  if (!window.confirm('Demote this member back to Member?')) return
 
   isDemotingMember.value = true
   promotionErrorMessage.value = null
@@ -679,1175 +708,369 @@ watch(
 </script>
 
 <template>
-  <HorizonContainer class="py-8 md:py-10">
-    <div class="mx-auto max-w-7xl space-y-8">
-      <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055] p-6 ">
-        <div class="pointer-events-none absolute inset-0 opacity-20">
-          <div class="absolute left-8 top-0 h-px w-48 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
-          <div class="absolute bottom-0 right-10 h-px w-64 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
-        </div>
-
-        <div class="relative grid gap-6 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-end">
-          <div>
-            <div class="text-xs font-bold uppercase tracking-[0.28em] text-[color:var(--horizon-text-secondary)]">
-              Horizon Personnel Dossier
+  <HorizonContainer class="py-6 md:py-8">
+    <div class="mx-auto max-w-7xl space-y-4">
+      <header class="hz-surface-welcome relative rounded-md border border-white/[0.08] p-4 sm:p-6">
+        <div aria-hidden="true" class="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-[color:var(--horizon-sunset-blue)]/55 via-[color:var(--horizon-sunset-magenta)]/25 to-transparent"></div>
+        <div class="flex flex-wrap items-start justify-between gap-4">
+          <div class="flex min-w-0 flex-1 items-center gap-3 sm:gap-5">
+            <img v-if="me?.discord_avatar" :src="me.discord_avatar" alt="" class="size-16 shrink-0 rounded-md border border-white/10 object-cover sm:size-24" />
+            <div v-else aria-hidden="true" :style="{ color: displayNameColor }" class="hz-shell-avatar grid size-16 shrink-0 place-items-center rounded-md text-2xl font-black sm:size-24 sm:text-4xl">
+              {{ String(displayName).slice(0, 1).toUpperCase() }}
             </div>
-
-            <h1 class="mt-2 text-3xl font-black tracking-tight text-horizon-white md:text-5xl">
-              {{ canEditProfile ? 'My Profile' : 'Personnel File' }}
-            </h1>
-
-            <p class="mt-3 max-w-3xl text-sm text-text-secondary md:text-base">
-              Identity, readiness, availability, squadron assignment, equipment preferences, and member details in one continuous flow.
-            </p>
-
-            <div class="mt-4 flex flex-wrap gap-2">
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-                {{ isEditing ? 'Editing In Place' : canEditProfile ? 'Editable Profile' : 'Read Only' }}
-              </span>
-
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-                {{ rankName }}
-              </span>
-
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-text-secondary">
-                {{ rolesLabel }}
-              </span>
-            </div>
-          </div>
-
-          <div class="flex flex-wrap items-center gap-2 lg:justify-end">
-            <HorizonButton
-              v-if="canEditProfile && !isEditing"
-              variant="primary"
-              size="sm"
-              @click="startEdit"
-            >
-              Edit Profile
-            </HorizonButton>
-
-            <div
-              v-else-if="canEditProfile"
-              class="hz-surface-welcome rounded-2xl border border-white/[0.055] px-4 py-3 text-left"
-            >
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                Draft Session
-              </div>
-
-              <div class="mt-1 text-sm font-semibold text-horizon-white">
-                Editing across profile sections
+            <div class="min-w-0">
+              <p class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">{{ canEditProfile ? 'My Profile' : 'Member Profile' }}</p>
+              <h1 class="mt-1 break-words text-2xl font-black leading-tight text-horizon-white sm:text-4xl">{{ displayName }}</h1>
+              <div class="mt-2 flex flex-wrap gap-1.5">
+                <HorizonBadge variant="info">{{ rankName }}</HorizonBadge>
+                <HorizonBadge v-if="me?.callsign" variant="muted" class="max-w-full break-all">Callsign: {{ me.callsign }}</HorizonBadge>
               </div>
             </div>
           </div>
+          <HorizonButton v-if="canEditProfile" type="button" size="sm" @click="startEdit">Edit Profile</HorizonButton>
         </div>
-      </section>
-
-      <section
-        v-if="isEditing"
-        class="static z-20 hz-surface-welcome rounded-[1.5rem] border border-[color:var(--horizon-sunset-blue)]/25 p-4 shadow-[0_24px_80px_rgba(0,0,0,0.35)] backdrop-blur md:sticky md:top-4"
-      >
-        <div class="flex flex-col gap-3 md:flex-row md:items-center md:justify-between">
-          <div>
-            <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-              Profile Draft
-            </div>
-
-            <p class="mt-1 text-sm text-text-secondary">
-              Make changes anywhere on the page, then save once when everything looks right.
-            </p>
-          </div>
-
-          <div class="flex flex-wrap gap-2">
-            <HorizonButton
-              variant="ghost"
-              size="sm"
-              :disabled="isSaving"
-              @click="cancelEdit"
-            >
-              Cancel
-            </HorizonButton>
-
+        <p v-if="rolesLabel !== 'None'" class="mt-4 break-words border-t border-white/[0.08] pt-3 text-xs text-text-secondary">
+          <span class="mr-2 font-semibold text-horizon-white">Organization Roles</span>{{ rolesLabel }}
+        </p>
+      </header>
+      <HorizonAlert v-if="promotionErrorMessage" role="alert" variant="warning" title="Promotion" :message="promotionErrorMessage" />
+      <section v-if="promotionPanel?.show_panel" aria-label="Promotion management" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:px-5">
+          <h2 class="mb-3 text-sm font-bold text-horizon-white">Promotion Management</h2>
+          <div class="flex flex-wrap items-center gap-3">
             <HorizonButton
               variant="primary"
               size="sm"
-              :disabled="isSaving"
-              @click="saveProfile"
+              :style="promotionActionButtonStyle"
+              @click="togglePromotionWorkflow"
             >
-              {{ isSaving ? 'Saving…' : 'Save Changes' }}
+              {{ promotionPanel?.next_rank?.label ? `Promote to ${promotionPanel.next_rank.label}` : 'Promote' }}
             </HorizonButton>
-          </div>
-        </div>
-      </section>
 
-      <div
-        v-if="errorMessage"
-        class="rounded-[1.5rem] border border-red-300/25 bg-red-300/10 p-4 text-sm font-semibold text-red-100"
-      >
-        {{ errorMessage }}
-      </div>
-
-      <div
-        v-if="promotionErrorMessage"
-        class="rounded-[1.5rem] border border-amber-300/25 bg-amber-300/10 p-4 text-sm font-semibold text-amber-100"
-      >
-        {{ promotionErrorMessage }}
-      </div>
-
-      <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055]">
-        <div class="pointer-events-none absolute inset-x-0 top-0 h-px opacity-30">
-          <div class="absolute left-10 top-0 h-px w-56 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
-        </div>
-
-        <div class="relative divide-y divide-white/[0.055]">
-          <section class="p-6">
-            <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
-              <div class="flex min-w-0 flex-col gap-5 sm:flex-row sm:items-start">
-                <div class="relative shrink-0">
-                  <img
-                    v-if="me?.discord_avatar"
-                    :src="me.discord_avatar"
-                    alt=""
-                    class="relative h-32 w-32 rounded-[1.7rem] border border-white/[0.055] object-cover"
-                  />
-
-                  <div
-                    v-else
-                    :style="displayNameColor ? { color: displayNameColor } : undefined"
-                    class="relative flex h-32 w-32 items-center justify-center rounded-[1.7rem] border border-white/[0.055] bg-white/[0.042] text-4xl font-black"
-                  >
-                    {{ String(displayName).slice(0, 1).toUpperCase() }}
-                  </div>
-                </div>
-
-                <div class="min-w-0">
-                  <div class="text-xs font-bold uppercase tracking-[0.22em] text-text-muted">
-                    Registered Member
-                  </div>
-
-                  <div
-                    class="mt-2 truncate text-3xl font-black tracking-tight text-horizon-white md:text-5xl"
-                    :style="displayNameColor ? { color: displayNameColor } : undefined"
-                  >
-                    {{ displayName }}
-                  </div>
-
-                  <div class="mt-3 flex flex-wrap gap-2">
-                    <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-                      Rank {{ rankName }}
-                    </span>
-
-                    <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-                      {{ primaryRoleLabel }}
-                    </span>
-
-                    <span class="rounded-full border-transparent bg-white/[0.042] px-3 py-1 text-xs font-semibold text-text-secondary">
-                      {{ opCommitmentLabel }}
-                    </span>
-                  </div>
-
-                  <div class="mt-4 max-w-2xl text-sm text-text-secondary">
-                    Roles:
-                    <span class="text-horizon-white">{{ rolesLabel }}</span>
-                  </div>
-
-                  <div v-if="promotionPanel?.show_panel" class="mt-5 max-w-2xl">
-                    <div class="flex flex-wrap items-center gap-3">
-                      <HorizonButton
-                        variant="primary"
-                        size="sm"
-                        :style="promotionActionButtonStyle"
-                        @click="togglePromotionWorkflow"
-                      >
-                        {{ promotionPanel?.next_rank?.label ? `Promote to ${promotionPanel.next_rank.label}` : 'Promote' }}
-                      </HorizonButton>
-
-                      <span
-                        v-if="activePromotionOffer"
-                        class="rounded-full border border-[color:var(--horizon-sunset-blue)]/20 bg-[color:var(--horizon-sunset-blue)]/10 px-3 py-1 text-xs font-semibold text-horizon-white"
-                      >
-                        Offer Active
-                      </span>
-                    </div>
-
-                    <div
-                      v-if="isPromotionWorkflowOpen"
-                      class="mt-4"
-                    >
-                      <div
-                        v-if="activePromotionOffer"
-                        class="rounded-[1.5rem] border border-[color:var(--horizon-sunset-blue)]/20 bg-white/[0.03] p-4"
-                      >
-                        <div class="flex flex-wrap items-start justify-between gap-3">
-                          <div>
-                            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                              Pending Offer
-                            </div>
-
-                            <div class="mt-1 text-sm font-semibold text-horizon-white">
-                              {{ activePromotionOffer.to_rank.label }} · {{ activePromotionOffer.branch_role_label || 'Branch pending' }}
-                            </div>
-                          </div>
-
-                          <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
-                            {{ activePromotionOffer.state }}
-                          </span>
-                        </div>
-
-                        <div class="mt-4 space-y-2 text-sm text-text-secondary">
-                          <div>
-                            Promoter:
-                            <span class="text-horizon-white">{{ activePromotionOffer.promoter.name }}</span>
-                          </div>
-
-                          <div>
-                            Expires:
-                            <span class="text-horizon-white">{{ activePromotionOffer.expires_at_label }}</span>
-                          </div>
-                        </div>
-
-                        <div
-                          v-if="promotionPanel?.can_cancel"
-                          class="mt-4"
-                        >
-                          <HorizonButton
-                            variant="ghost"
-                            size="sm"
-                            :disabled="isCancellingPromotion"
-                            @click="cancelPromotionOffer"
-                          >
-                            {{ isCancellingPromotion ? 'Cancelling…' : 'Cancel Offer' }}
-                          </HorizonButton>
-                        </div>
-                      </div>
-
-                      <div
-                        v-else
-                        class="flex flex-col gap-4 xl:flex-row xl:items-start"
-                      >
-                        <div class="rounded-[1.25rem] border border-white/[0.055] bg-white/[0.03] p-4">
-                          <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                                Promotion Step 1
-                              </div>
-
-                              <div class="mt-1 text-sm font-semibold text-horizon-white">
-                                Choose branch or demote
-                              </div>
-                            </div>
-
-                            <HorizonButton
-                              variant="ghost"
-                              size="sm"
-                              @click="togglePromotionWorkflow"
-                            >
-                              Close
-                            </HorizonButton>
-                          </div>
-
-                          <div
-                            v-if="promotionPanel?.gating_reason"
-                            class="mt-4 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-3 text-sm text-amber-100"
-                          >
-                            {{ promotionPanel.gating_reason }}
-                          </div>
-
-                          <div
-                            v-if="promotionPanel?.can_create"
-                            class="mt-4 space-y-3 rounded-[1.25rem] border border-[color:var(--horizon-sunset-blue)]/20 bg-white/[0.03] p-4"
-                          >
-                            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                              Select Branch
-                            </div>
-
-                            <HorizonInput
-                              v-model="selectedPromotionBranchRoleId"
-                              type="select"
-                              label=""
-                              :options="[
-                                { label: 'Select branch role', value: '' },
-                                ...(promotionPanel?.allowed_branch_roles ?? []).map(option => ({
-                                  label: option.label,
-                                  value: option.id,
-                                })),
-                              ]"
-                            />
-
-                            <HorizonButton
-                              variant="primary"
-                              size="sm"
-                              :style="promotionActionButtonStyle"
-                              :disabled="!canOpenPromotionConfirm || isSubmittingPromotion"
-                              @click="openPromotionConfirm"
-                            >
-                              Review Offer
-                            </HorizonButton>
-                          </div>
-
-                          <div
-                            v-if="promotionPanel?.can_demote"
-                            class="mt-4 rounded-[1.25rem] border border-red-300/20 bg-red-300/5 p-4"
-                          >
-                            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                              Demotion
-                            </div>
-
-                            <p class="mt-2 text-sm text-text-secondary">
-                              Demotion is a direct action and always returns the member to Member.
-                            </p>
-
-                            <div class="mt-4">
-                              <HorizonButton
-                                variant="ghost"
-                                size="sm"
-                                :disabled="isDemotingMember"
-                                @click="demoteProfileMember"
-                              >
-                                {{ isDemotingMember ? 'Demoting…' : 'Demote to Member' }}
-                              </HorizonButton>
-                            </div>
-                          </div>
-                        </div>
-
-                        <div class="hidden items-center justify-center self-stretch px-1 text-[color:var(--horizon-text-secondary)] xl:flex">
-                          <span class="rounded-full border border-white/[0.055] bg-white/[0.03] px-3 py-2 text-lg font-black">›</span>
-                        </div>
-
-                        <div
-                          v-if="isPromotionConfirmOpen && promotionPanel?.next_rank"
-                          class="rounded-[1.25rem] border border-white/[0.055] bg-white/[0.03] p-4 xl:min-w-[22rem] xl:max-w-md"
-                        >
-                          <div class="flex flex-wrap items-start justify-between gap-3">
-                            <div>
-                              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                                Promotion Step 2
-                              </div>
-
-                              <div class="mt-1 text-sm font-semibold text-horizon-white">
-                                Review and send
-                              </div>
-                            </div>
-
-                            <HorizonButton
-                              variant="ghost"
-                              size="sm"
-                              :disabled="isSubmittingPromotion"
-                              @click="closePromotionConfirm"
-                            >
-                              Back
-                            </HorizonButton>
-                          </div>
-
-                          <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
-                            <div class="rounded-2xl border border-white/[0.055] bg-white/[0.03] p-4">
-                              <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                                Current Rank
-                              </div>
-                              <div class="mt-2 text-sm font-semibold text-horizon-white">
-                                {{ promotionPanel?.current_rank?.label || rankName }}
-                              </div>
-                            </div>
-
-                            <div class="rounded-2xl border border-white/[0.055] bg-white/[0.03] p-4">
-                              <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                                New Rank
-                              </div>
-                              <div class="mt-2 text-sm font-semibold text-horizon-white">
-                                {{ promotionPanel.next_rank.label }}
-                              </div>
-                            </div>
-
-                            <div class="rounded-2xl border border-white/[0.055] bg-white/[0.03] p-4">
-                              <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                                Branch
-                              </div>
-                              <div class="mt-2 text-sm font-semibold text-horizon-white">
-                                {{ selectedPromotionBranch?.label || 'Not selected' }}
-                              </div>
-                            </div>
-
-                            <div class="rounded-2xl border border-white/[0.055] bg-white/[0.03] p-4">
-                              <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                                Promoter
-                              </div>
-                              <div class="mt-2 text-sm font-semibold text-horizon-white">
-                                {{ inertiaUser?.rsi_handle ?? inertiaUser?.discord_name ?? inertiaUser?.name ?? 'Unknown' }}
-                              </div>
-                            </div>
-                          </div>
-
-                          <div class="mt-4 rounded-2xl border border-[color:var(--horizon-sunset-blue)]/20 bg-white/[0.03] p-4 text-sm text-text-secondary">
-                            This offer will remain active for {{ promotionPanel?.expiry_minutes || 240 }} minutes once sent.
-                          </div>
-
-                          <div class="mt-4 flex flex-wrap justify-end gap-2">
-                            <HorizonButton
-                              variant="primary"
-                              size="sm"
-                              :style="promotionActionButtonStyle"
-                              :disabled="!canOpenPromotionConfirm || isSubmittingPromotion"
-                              @click="submitPromotionOffer"
-                            >
-                              {{ isSubmittingPromotion ? 'Sending…' : 'Send Offer' }}
-                            </HorizonButton>
-                          </div>
-                        </div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <div class="space-y-3">
-                <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
-                  <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-                    Callsign
-                  </div>
-
-                  <div v-if="isEditing && canEditProfile" class="mt-3">
-                    <HorizonInput
-                      v-model="form.callsign"
-                      label=""
-                      placeholder="Your callsign"
-                    />
-                  </div>
-
-                  <div v-else class="mt-2 text-sm font-semibold text-horizon-white">
-                    {{ me?.callsign || 'Not set' }}
-                  </div>
-                </div>
-
-                <div class="grid grid-cols-2 gap-3">
-                  <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-text-muted">
-                      Readiness
-                    </div>
-
-                    <div class="mt-1 text-sm font-semibold text-horizon-white">
-                      {{ primaryRoleLabel }}
-                    </div>
-                  </div>
-
-                  <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.18em] text-text-muted">
-                      Commitment
-                    </div>
-
-                    <div class="mt-1 text-sm font-semibold text-horizon-white">
-                      {{ opCommitmentLabel }}
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="hz-surface-welcome relative mt-6 rounded-[1.5rem] border border-white/[0.055] p-4">
-              <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-                Member Bio
-              </div>
-
-              <div v-if="isEditing && canEditProfile" class="mt-3">
-                <HorizonInput
-                  v-model="form.bio"
-                  type="textarea"
-                  label=""
-                  placeholder="Tell the org a little about you…"
-                />
-              </div>
-
-              <p
-                v-else-if="me?.bio"
-                class="mt-2 whitespace-pre-line text-sm leading-7 text-text-secondary"
-              >
-                {{ me.bio }}
-              </p>
-
-              <div
-                v-else
-                class="mt-3 rounded-2xl border border-dashed border-white/15 p-4 text-sm text-text-secondary"
-              >
-                No bio added yet.
-              </div>
-            </div>
-          </section>
-
-          <section class="px-6 py-6">
-            <div class="mb-5">
-              <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                Readiness Profile
-              </div>
-
-              <h2 class="mt-1 text-xl font-black text-horizon-white">
-                Role + Experience
-              </h2>
-
-              <p class="mt-1 text-sm text-text-secondary">
-                Preferred roles, gameplay style, commitment level, and self-rated experience.
-              </p>
-            </div>
-
-            <div class="grid gap-4 md:grid-cols-2">
-              <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                  Primary Role
-                </div>
-
-                <div v-if="isEditing && canEditProfile" class="mt-3">
-                  <HorizonInput
-                    v-model="form.primary_role"
-                    type="select"
-                    label=""
-                    :options="roleOptions"
-                  />
-                </div>
-
-                <div v-else class="mt-2 text-sm font-semibold text-horizon-white">
-                  {{ primaryRoleLabel }}
-                </div>
-              </div>
-
-              <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                  Secondary Role
-                </div>
-
-                <div v-if="isEditing && canEditProfile" class="mt-3">
-                  <HorizonInput
-                    v-model="form.secondary_role"
-                    type="select"
-                    label=""
-                    :options="roleOptions"
-                  />
-                </div>
-
-                <div v-else class="mt-2 text-sm font-semibold text-horizon-white">
-                  {{ secondaryRoleLabel }}
-                </div>
-              </div>
-
-              <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                  Gameplay Style
-                </div>
-
-                <div v-if="isEditing && canEditProfile" class="mt-3">
-                  <HorizonInput
-                    v-model="form.preferred_gameplay_style"
-                    type="select"
-                    label=""
-                    :options="gameplayStyleOptions"
-                  />
-                </div>
-
-                <div v-else class="mt-2 text-sm font-semibold text-horizon-white">
-                  {{ gameplayStyleLabel }}
-                </div>
-              </div>
-
-              <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                  Operation Commitment
-                </div>
-
-                <div v-if="isEditing && canEditProfile" class="mt-3">
-                  <HorizonInput
-                    v-model="form.typical_op_commitment"
-                    type="select"
-                    label=""
-                    :options="opCommitmentOptions"
-                  />
-                </div>
-
-                <div v-else class="mt-2 text-sm font-semibold text-horizon-white">
-                  {{ opCommitmentLabel }}
-                </div>
-              </div>
-            </div>
-
-            <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
-              <div
-                v-for="item in [
-                  { key: 'space_combat', label: 'Space Combat' },
-                  { key: 'ground_combat', label: 'Ground Combat' },
-                  { key: 'logistics_support', label: 'Logistics / Support' },
-                  { key: 'medical', label: 'Medical' },
-                ]"
-                :key="item.key"
-                class="rounded-2xl border border-white/10 bg-black/10 p-4"
-              >
-                <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                  {{ item.label }}
-                </div>
-
-                <div v-if="isEditing && canEditProfile" class="mt-3 flex gap-2">
-                  <button
-                    v-for="n in 5"
-                    :key="item.key + '_' + n"
-                    type="button"
-                    class="h-4 w-4 rounded-full border border-[color:var(--horizon-sunset-blue)]/50 transition"
-                    :class="(form.experience_ratings?.[item.key] ?? 0) >= n ? 'bg-[color:var(--horizon-sunset-blue)]' : 'bg-transparent'"
-                    @click="setExperienceRating(item.key, n)"
-                  />
-                </div>
-
-                <div v-else class="mt-2 text-2xl font-black text-horizon-white">
-                  {{ experienceRatings[item.key] ?? '—' }}
-                </div>
-              </div>
-            </div>
-
-            <div
-              v-if="isEditing && canEditProfile"
-              class="mt-4 text-sm text-text-muted"
+            <span
+              v-if="activePromotionOffer"
+              class="rounded-md border border-[color:var(--horizon-sunset-blue)]/20 bg-[color:var(--horizon-sunset-blue)]/10 px-3 py-1 text-xs font-semibold text-horizon-white"
             >
-              Click dots to set rating from 1–5.
-            </div>
-          </section>
+              Offer Active
+            </span>
+          </div>
 
-          <section class="px-6 py-6">
-            <div class="grid gap-6 lg:grid-cols-[minmax(0,1fr)_22rem]">
-              <div>
-                <div class="mb-5">
-                  <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                    Availability
-                  </div>
-
-                  <h2 class="mt-1 text-xl font-black text-horizon-white">
-                    Time + Availability
-                  </h2>
-
-                  <p class="mt-1 text-sm text-text-secondary">
-                    Region, current timezone, general availability, and any active leave notes.
-                  </p>
-                </div>
-
-                <div class="grid gap-4 md:grid-cols-[12rem_minmax(0,1.5fr)_minmax(0,1fr)]">
-                  <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                    <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                      Region
-                    </div>
-
-                    <div v-if="isEditing && canEditProfile" class="mt-3">
-                      <HorizonInput
-                        v-model="form.region"
-                        type="select"
-                        label=""
-                        :options="[
-                          { label: 'Select region', value: '' },
-                          ...regionOptions,
-                        ]"
-                      />
-                    </div>
-
-                    <div v-else class="mt-2 text-sm font-semibold text-horizon-white">
-                      {{ me?.region || 'Not set' }}
-                    </div>
-                  </div>
-
-                  <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                    <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                      Timezone
-                    </div>
-
-                    <div v-if="isEditing && canEditProfile" class="mt-3">
-                      <HorizonInput
-                        v-model="form.timezone"
-                        type="select"
-                        label=""
-                        :options="[
-                          { label: 'Select timezone', value: '' },
-                          ...timezoneOptions,
-                        ]"
-                      />
-                    </div>
-
-                    <div v-else class="mt-2 text-sm font-semibold text-horizon-white">
-                      {{ me?.timezone || 'Not set' }}
-                    </div>
-                  </div>
-
-                  <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                    <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                      Availability
-                    </div>
-
-                    <div v-if="isEditing && canEditProfile" class="mt-3">
-                      <HorizonInput
-                        v-model="form.availability_status"
-                        label=""
-                        placeholder="e.g. Evenings, Weekends, On-call"
-                      />
-                    </div>
-
-                    <div v-else class="mt-2 text-sm font-semibold text-horizon-white">
-                      {{ me?.availability_status || 'Not set' }}
-                    </div>
-                  </div>
-                </div>
-
-                <div class="hz-surface-welcome mt-4 rounded-[1.5rem] border border-white/[0.055] p-4">
-                  <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                    LOA Note
-                  </div>
-
-                  <div v-if="isEditing && canEditProfile" class="mt-3">
-                    <HorizonInput
-                      v-model="form.loa_note"
-                      type="textarea"
-                      label=""
-                      placeholder="Optional: leave of absence notes…"
-                    />
-                  </div>
-
-                  <p
-                    v-else-if="me?.loa_note"
-                    class="mt-2 whitespace-pre-line text-sm leading-6 text-text-secondary"
-                  >
-                    {{ me.loa_note }}
-                  </p>
-
-                  <div
-                    v-else
-                    class="mt-3 rounded-2xl border border-dashed border-white/15 p-4 text-sm text-text-secondary"
-                  >
-                    No leave note on file.
-                  </div>
-                </div>
-              </div>
-
-              <aside class="space-y-6">
+          <div
+            v-if="isPromotionWorkflowOpen"
+            class="mt-4"
+          >
+            <div
+              v-if="activePromotionOffer"
+              class="rounded-md border border-[color:var(--horizon-sunset-blue)]/20 bg-white/[0.03] p-4"
+            >
+              <div class="flex flex-wrap items-start justify-between gap-3">
                 <div>
-                  <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                    Squadron Assignment
+                  <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
+                    Pending Offer
                   </div>
 
-                  <div class="mt-4 space-y-2">
-                    <div
-                      v-for="squadron in displayedSquadrons"
-                      :key="squadron.id"
-                      class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4"
-                    >
-                      <div class="text-sm font-bold text-horizon-white">
-                        {{ squadron.name }}
-                      </div>
-
-                      <div class="mt-1 text-xs text-text-secondary">
-                        {{ squadron.pivot?.role ?? 'member' }}
-                        <span v-if="squadron.pivot?.membership_status">
-                          · {{ squadron.pivot.membership_status }}
-                        </span>
-                      </div>
-                    </div>
-
-                    <div
-                      v-if="!displayedSquadrons.length"
-                      class="hz-surface-welcome rounded-2xl border border-dashed border-white/15 p-4 text-sm text-text-secondary"
-                    >
-                      No squadron assignment found.
-                    </div>
+                  <div class="mt-1 text-sm font-semibold text-horizon-white">
+                    {{ activePromotionOffer.to_rank.label }} · {{ activePromotionOffer.branch_role_label || 'Branch pending' }}
                   </div>
                 </div>
-              </aside>
-            </div>
-          </section>
 
-          <section class="px-6 py-6">
-            <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                  Equipment Profile
-                </div>
-
-                <h2 class="mt-1 text-xl font-black text-horizon-white">
-                  Preferred Ships + Weapons
-                </h2>
-
-                <p class="mt-1 text-sm text-text-secondary">
-                  Personal loadout preferences and favorite equipment for mission planning.
-                </p>
+                <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+                  {{ activePromotionOffer.state }}
+                </span>
               </div>
 
-              <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] px-4 py-3">
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                  Loadout
+              <div class="mt-4 space-y-2 text-sm text-text-secondary">
+                <div>
+                  Promoter:
+                  <span class="text-horizon-white">{{ activePromotionOffer.promoter.name }}</span>
                 </div>
 
-                <div class="mt-1 text-sm font-semibold text-horizon-white">
-                  {{ normalizeProfileArray(isEditing ? form.favorite_ships : me?.favorite_ships).length }} Ships · {{ normalizeProfileArray(isEditing ? form.favorite_guns : me?.favorite_guns).length }} Items
+                <div>
+                  Expires:
+                  <span class="text-horizon-white">{{ activePromotionOffer.expires_at_label }}</span>
                 </div>
+              </div>
+
+              <div
+                v-if="promotionPanel?.can_cancel"
+                class="mt-4"
+              >
+                <HorizonButton
+                  variant="ghost"
+                  size="sm"
+                  :disabled="isCancellingPromotion"
+                  @click="cancelPromotionDialog?.show()"
+                >
+                  {{ isCancellingPromotion ? 'Cancelling…' : 'Cancel Offer' }}
+                </HorizonButton>
               </div>
             </div>
 
-            <div class="grid gap-6 lg:grid-cols-2">
-              <div class="hz-surface-welcome rounded-[1.5rem] border border-[color:var(--horizon-sunset-blue)]/20 p-5">
-                <div class="mb-4 flex items-center justify-between gap-3">
-                  <div>
-                    <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-                      Favorite Ships
-                    </div>
-
-                    <div class="mt-1 text-sm text-text-secondary">
-                      Preferred hulls and vehicle choices.
-                    </div>
-                  </div>
-
-                  <div class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1 text-xs font-bold text-horizon-white">
-                    {{ normalizeProfileArray(isEditing ? form.favorite_ships : me?.favorite_ships).length }}
-                  </div>
-                </div>
-
-                <template v-if="!isEditing">
-                  <div
-                    v-if="profilePreviewList(me?.favorite_ships).hasItems"
-                    class="flex flex-wrap gap-2"
-                  >
-                    <span
-                      v-for="ship in profilePreviewList(me?.favorite_ships).items"
-                      :key="ship"
-                      class="max-w-full truncate rounded-full border border-white/[0.055] bg-white/[0.035] px-3 py-1 text-xs font-semibold text-text-secondary"
-                      :title="ship"
-                    >
-                      {{ ship }}
-                    </span>
-
-                    <span
-                      v-if="profilePreviewList(me?.favorite_ships).moreCount > 0"
-                      class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1 text-xs font-semibold text-horizon-white"
-                    >
-                      +{{ profilePreviewList(me?.favorite_ships).moreCount }} more
-                    </span>
-                  </div>
-
-                  <div
-                    v-else
-                    class="hz-surface-welcome rounded-2xl border border-dashed border-white/15 p-4 text-sm text-text-secondary"
-                  >
-                    No favorite ships listed.
-                  </div>
-                </template>
-
-                <div v-else class="space-y-4">
-                  <HorizonInput
-                    v-model="favoriteShipSearch"
-                    type="text"
-                    class="hz-input"
-                    placeholder="Search ships…"
-                  />
-
-                  <div v-if="form.favorite_ships?.length" class="flex flex-wrap gap-2">
-                    <button
-                      v-for="ship in form.favorite_ships"
-                      :key="ship"
-                      type="button"
-                      class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-cyan-100 transition hover:bg-[color:var(--horizon-sunset-blue)]/20"
-                      :title="'Remove ' + ship"
-                      @click="removeFavoriteShip(ship)"
-                    >
-                      {{ ship }} ✕
-                    </button>
-                  </div>
-
-                  <div class="max-h-80 overflow-auto rounded-2xl border border-white/10 bg-black/20 p-3">
-                    <div
-                      v-for="group in filteredFavoriteShipOptions"
-                      :key="group.label"
-                      class="mb-4 last:mb-0"
-                    >
-                      <div class="mb-2 text-xs font-bold uppercase tracking-wide text-text-muted">
-                        {{ group.label }}
-                      </div>
-
-                      <div class="grid grid-cols-1 gap-2">
-                        <button
-                          v-for="ship in group.options"
-                          :key="group.label + '::' + ship"
-                          type="button"
-                          class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm transition"
-                          :class="
-                            form.favorite_ships?.includes(ship)
-                              ? 'border-[color:var(--horizon-sunset-blue)]/35 bg-white/[0.042] text-horizon-white'
-                              : 'border-white/[0.055] bg-white/[0.024] text-text-secondary hover:border-white/[0.055] hover:bg-white/[0.05] hover:text-horizon-white'
-                          "
-                          @click="toggleFavoriteShip(ship)"
-                        >
-                          <span class="truncate">{{ ship }}</span>
-                          <span v-if="form.favorite_ships?.includes(ship)" class="shrink-0 text-xs text-cyan-200">Selected</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div v-if="!filteredFavoriteShipOptions.length" class="text-sm text-text-muted">
-                      {{ favoriteShipOptions.length ? 'No ships match your search.' : 'No synced UEX ships are available yet.' }}
-                    </div>
-                  </div>
-
-                  <div class="text-sm text-text-muted">
-                    Tap to select or unselect. Tap a tag above to remove.
-                  </div>
-                </div>
-              </div>
-
-              <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-5">
-                <div class="mb-4 flex items-center justify-between gap-3">
-                  <div>
-                    <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-                      Favorite Items
-                    </div>
-
-                    <div class="mt-1 text-sm text-text-secondary">
-                      Preferred armors, weapons, tools, and items.
-                    </div>
-                  </div>
-
-                  <div class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1 text-xs font-bold text-horizon-white">
-                    {{ normalizeProfileArray(isEditing ? form.favorite_guns : me?.favorite_guns).length }}
-                  </div>
-                </div>
-
-                <template v-if="!isEditing">
-                  <div
-                    v-if="profilePreviewList(me?.favorite_guns).hasItems"
-                    class="flex flex-wrap gap-2"
-                  >
-                    <span
-                      v-for="item in profilePreviewList(me?.favorite_guns).items"
-                      :key="item"
-                      class="max-w-full truncate rounded-full border border-white/[0.055] bg-white/[0.035] px-3 py-1 text-xs font-semibold text-text-secondary"
-                      :title="item"
-                    >
-                      {{ item }}
-                    </span>
-
-                    <span
-                      v-if="profilePreviewList(me?.favorite_guns).moreCount > 0"
-                      class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1 text-xs font-semibold text-horizon-white"
-                    >
-                      +{{ profilePreviewList(me?.favorite_guns).moreCount }} more
-                    </span>
-                  </div>
-
-                  <div
-                    v-else
-                    class="hz-surface-welcome rounded-2xl border border-dashed border-white/15 p-4 text-sm text-text-secondary"
-                  >
-                    No favorite items listed.
-                  </div>
-                </template>
-
-                <div v-else class="space-y-4">
-                  <HorizonInput
-                    v-model="favoriteItemSearch"
-                    type="text"
-                    class="hz-input"
-                    placeholder="Search items…"
-                  />
-
-                  <div v-if="form.favorite_guns?.length" class="flex flex-wrap gap-2">
-                    <button
-                      v-for="item in form.favorite_guns"
-                      :key="item"
-                      type="button"
-                      class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-fuchsia-100 transition hover:bg-[color:var(--horizon-sunset-magenta)]/20"
-                      :title="'Remove ' + item"
-                      @click="removeFavoriteItem(item)"
-                    >
-                      {{ item }} ✕
-                    </button>
-                  </div>
-
-                  <div class="max-h-80 overflow-auto rounded-2xl border border-white/10 bg-black/20 p-3">
-                    <div
-                      v-for="group in filteredFavoriteItemOptions"
-                      :key="group.label"
-                      class="mb-4 last:mb-0"
-                    >
-                      <div class="mb-2 text-xs font-bold uppercase tracking-wide text-text-muted">
-                        {{ group.label }}
-                      </div>
-
-                      <div class="grid grid-cols-1 gap-2">
-                        <button
-                          v-for="item in group.options"
-                          :key="group.label + '::' + item"
-                          type="button"
-                          class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm transition"
-                          :class="
-                            form.favorite_guns?.includes(item)
-                              ? 'border-[color:var(--horizon-sunset-magenta)]/35 bg-white/[0.042] text-horizon-white'
-                              : 'border-white/[0.055] bg-white/[0.024] text-text-secondary hover:border-white/[0.055] hover:bg-white/[0.05] hover:text-horizon-white'
-                          "
-                          @click="toggleFavoriteItem(item)"
-                        >
-                          <span class="truncate">{{ item }}</span>
-                          <span v-if="form.favorite_guns?.includes(item)" class="shrink-0 text-xs text-fuchsia-200">Selected</span>
-                        </button>
-                      </div>
-                    </div>
-
-                    <div v-if="!filteredFavoriteItemOptions.length" class="text-sm text-text-muted">
-                      {{ favoriteItemOptions.length ? 'No items match your search.' : 'No synced UEX items are available yet.' }}
-                    </div>
-                  </div>
-
-                  <div class="text-sm text-text-muted">
-                    Tap to select or unselect. Tap a tag above to remove.
-                  </div>
-                </div>
-              </div>
-            </div>
-          </section>
-
-          <section v-if="canViewRestrictedOperationStats" class="px-6 py-6">
-            <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-                  Operation Record
-                </div>
-
-                <h2 class="mt-1 text-xl font-black text-horizon-white">
-                  Mission Activity
-                </h2>
-
-                <p class="mt-1 text-sm text-text-secondary">
-                  Leadership and participation stats stay ranked and role gated for the same authorized viewers as before.
-                </p>
-              </div>
-
-              <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] px-4 py-3">
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                  Visibility
-                </div>
-
-                <div class="mt-1 text-sm font-semibold text-horizon-white">
-                  Admiral View
-                </div>
-              </div>
-            </div>
-
-            <div class="grid gap-5 xl:grid-cols-2">
-              <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
-                <div class="flex items-center justify-between gap-3">
+            <div
+              v-else
+              class="flex flex-col gap-4 xl:flex-row xl:items-start"
+            >
+              <div class="rounded-md border border-white/[0.055] bg-white/[0.03] p-4">
+                <div class="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                      Command Record
+                      Promotion Step 1
                     </div>
 
-                    <div class="mt-1 text-sm text-text-secondary">
-                      Leadership outcomes and operation ownership.
+                    <div class="mt-1 text-sm font-semibold text-horizon-white">
+                      Choose branch or demote
                     </div>
                   </div>
+
+                  <HorizonButton
+                    variant="ghost"
+                    size="sm"
+                    @click="togglePromotionWorkflow"
+                  >
+                    Close
+                  </HorizonButton>
                 </div>
 
-                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                      Created
-                    </div>
+                <div
+                  v-if="promotionPanel?.gating_reason"
+                  class="mt-4 rounded-2xl border border-amber-300/20 bg-amber-300/5 p-3 text-sm text-amber-100"
+                >
+                  {{ promotionPanel.gating_reason }}
+                </div>
 
-                    <div class="mt-2 text-2xl font-black text-horizon-white">
-                      {{ operationsStats.created }}
-                    </div>
+                <div
+                  v-if="promotionPanel?.can_create"
+                  class="mt-4 space-y-3 rounded-md border border-[color:var(--horizon-sunset-blue)]/20 bg-white/[0.03] p-4"
+                >
+                  <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
+                    Select Branch
                   </div>
 
-                  <div class="rounded-2xl border border-red-300/15 bg-red-300/5 p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                      Canceled
-                    </div>
+                  <HorizonInput
+                    v-model="selectedPromotionBranchRoleId"
+                    type="select"
+                    label=""
+                    :options="[
+                      { label: 'Select branch role', value: '' },
+                      ...(promotionPanel?.allowed_branch_roles ?? []).map(option => ({
+                        label: option.label,
+                        value: option.id,
+                      })),
+                    ]"
+                  />
 
-                    <div class="mt-2 text-2xl font-black text-horizon-white">
-                      {{ operationsStats.canceled }}
-                    </div>
+                  <HorizonButton
+                    variant="primary"
+                    size="sm"
+                    :style="promotionActionButtonStyle"
+                    :disabled="!canOpenPromotionConfirm || isSubmittingPromotion"
+                    @click="openPromotionConfirm"
+                  >
+                    Review Offer
+                  </HorizonButton>
+                </div>
+
+                <div
+                  v-if="promotionPanel?.can_demote"
+                  class="mt-4 rounded-md border border-red-300/20 bg-red-300/5 p-4"
+                >
+                  <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
+                    Demotion
                   </div>
 
-                  <div class="rounded-2xl border border-emerald-300/15 bg-emerald-300/5 p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                      Success
-                    </div>
+                  <p class="mt-2 text-sm text-text-secondary">
+                    Demotion is a direct action and always returns the member to Member.
+                  </p>
 
-                    <div class="mt-2 text-2xl font-black text-horizon-white">
-                      {{ operationsStats.success }}
-                    </div>
-                  </div>
-
-                  <div class="rounded-2xl border border-red-300/15 bg-red-300/5 p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                      Failed
-                    </div>
-
-                    <div class="mt-2 text-2xl font-black text-horizon-white">
-                      {{ operationsStats.failed }}
-                    </div>
+                  <div class="mt-4">
+                    <HorizonButton
+                      variant="ghost"
+                      size="sm"
+                      :disabled="isDemotingMember"
+                  @click="demoteMemberDialog?.show()"
+                    >
+                      {{ isDemotingMember ? 'Demoting…' : 'Demote to Member' }}
+                    </HorizonButton>
                   </div>
                 </div>
               </div>
 
-              <div class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
-                <div class="flex items-center justify-between gap-3">
+              <div class="hidden items-center justify-center self-stretch px-1 text-[color:var(--horizon-text-secondary)] xl:flex">
+                <span class="rounded-md border border-white/[0.055] bg-white/[0.03] px-3 py-2 text-lg font-black">›</span>
+              </div>
+
+              <div
+                v-if="isPromotionConfirmOpen && promotionPanel?.next_rank"
+                class="rounded-md border border-white/[0.055] bg-white/[0.03] p-4 xl:min-w-[22rem] xl:max-w-md"
+              >
+                <div class="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                      Member Activity
+                      Promotion Step 2
                     </div>
 
-                    <div class="mt-1 text-sm text-text-secondary">
-                      Attendance, participation, and reliability signals.
+                    <div class="mt-1 text-sm font-semibold text-horizon-white">
+                      Review and send
+                    </div>
+                  </div>
+
+                  <HorizonButton
+                    variant="ghost"
+                    size="sm"
+                    :disabled="isSubmittingPromotion"
+                    @click="closePromotionConfirm"
+                  >
+                    Back
+                  </HorizonButton>
+                </div>
+
+                <div class="mt-4 grid gap-3 sm:grid-cols-2 xl:grid-cols-1">
+                  <div class="rounded-2xl border border-white/[0.055] bg-white/[0.03] p-4">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
+                      Current Rank
+                    </div>
+                    <div class="mt-2 text-sm font-semibold text-horizon-white">
+                      {{ promotionPanel?.current_rank?.label || rankName }}
+                    </div>
+                  </div>
+
+                  <div class="rounded-2xl border border-white/[0.055] bg-white/[0.03] p-4">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
+                      New Rank
+                    </div>
+                    <div class="mt-2 text-sm font-semibold text-horizon-white">
+                      {{ promotionPanel.next_rank.label }}
+                    </div>
+                  </div>
+
+                  <div class="rounded-2xl border border-white/[0.055] bg-white/[0.03] p-4">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
+                      Branch
+                    </div>
+                    <div class="mt-2 text-sm font-semibold text-horizon-white">
+                      {{ selectedPromotionBranch?.label || 'Not selected' }}
+                    </div>
+                  </div>
+
+                  <div class="rounded-2xl border border-white/[0.055] bg-white/[0.03] p-4">
+                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
+                      Promoter
+                    </div>
+                    <div class="mt-2 text-sm font-semibold text-horizon-white">
+                      {{ inertiaUser?.rsi_handle ?? inertiaUser?.discord_name ?? inertiaUser?.name ?? 'Unknown' }}
                     </div>
                   </div>
                 </div>
 
-                <div class="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
-                  <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                      Completed
-                    </div>
+                <div class="mt-4 rounded-2xl border border-[color:var(--horizon-sunset-blue)]/20 bg-white/[0.03] p-4 text-sm text-text-secondary">
+                  This offer will remain active for {{ promotionPanel?.expiry_minutes || 240 }} minutes once sent.
+                </div>
 
-                    <div class="mt-2 text-2xl font-black text-horizon-white">
-                      {{ operationsStats.completed }}
-                    </div>
-                  </div>
-
-                  <div class="rounded-2xl border border-red-300/15 bg-red-300/5 p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                      No Show
-                    </div>
-
-                    <div class="mt-2 text-2xl font-black text-horizon-white">
-                      {{ operationsStats.noShow }}
-                    </div>
-                  </div>
-
-                  <div class="rounded-2xl border border-[color:var(--horizon-sunset-blue)]/20 bg-white/[0.03] p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                      Excused
-                    </div>
-
-                    <div class="mt-2 text-2xl font-black text-horizon-white">
-                      {{ operationsStats.excused }}
-                    </div>
-                  </div>
-
-                  <div class="rounded-2xl border border-[color:var(--horizon-sunset-blue)]/20 bg-white/[0.03] p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                      Joined
-                    </div>
-
-                    <div class="mt-2 text-2xl font-black text-horizon-white">
-                      {{ operationsStats.joined }}
-                    </div>
-                  </div>
-
-                  <div class="rounded-2xl border border-amber-300/15 bg-amber-300/5 p-4">
-                    <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
-                      Left Early
-                    </div>
-
-                    <div class="mt-2 text-2xl font-black text-horizon-white">
-                      {{ operationsStats.leftEarly }}
-                    </div>
-                  </div>
+                <div class="mt-4 flex flex-wrap justify-end gap-2">
+                  <HorizonButton
+                    variant="primary"
+                    size="sm"
+                    :style="promotionActionButtonStyle"
+                    :disabled="!canOpenPromotionConfirm || isSubmittingPromotion"
+                    @click="submitPromotionOffer"
+                  >
+                    {{ isSubmittingPromotion ? 'Sending…' : 'Send Offer' }}
+                  </HorizonButton>
                 </div>
               </div>
             </div>
+          </div>
+      </section>
+      <div class="grid items-start gap-4 lg:grid-cols-[minmax(0,1.5fr)_minmax(0,1fr)]">
+        <div class="min-w-0 space-y-4">
+          <section aria-label="About" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
+            <h2 class="hz-title-lg">About</h2>
+            <p class="mt-2 whitespace-pre-wrap break-words text-sm leading-6 text-text-secondary">{{ me?.bio || 'No bio added yet.' }}</p>
           </section>
+
+          <section aria-label="Roles and experience" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
+            <h2 class="hz-title-lg">Roles &amp; Experience</h2>
+            <dl class="mt-3 grid grid-cols-2 gap-x-3 gap-y-4 border-y border-white/[0.08] py-4">
+              <div v-for="fact in readinessFacts" :key="fact.label" class="min-w-0">
+                <dt class="text-xs text-text-muted">{{ fact.label }}</dt>
+                <dd class="mt-1 break-words text-sm font-semibold text-horizon-white">{{ fact.value }}</dd>
+              </div>
+            </dl>
+            <dl class="mt-4 grid grid-cols-2 gap-3">
+              <div v-for="area in experienceAreas" :key="area.key" class="min-w-0 rounded-md bg-white/[0.035] p-3">
+                <dt class="text-xs text-text-muted">{{ area.label }}</dt>
+                <dd class="mt-1 flex flex-wrap items-center gap-2 text-sm font-bold text-horizon-white">
+                  <span>{{ experienceRatings[area.key] ? experienceRatings[area.key] + '/5' : 'Not rated' }}</span>
+                  <span v-if="experienceRatings[area.key]" aria-hidden="true" class="flex gap-1">
+                    <span v-for="n in 5" :key="n" class="h-1 w-2 rounded-md" :class="n <= experienceRatings[area.key] ? 'bg-[var(--horizon-sunset-blue)]' : 'bg-white/15'"></span>
+                  </span>
+                </dd>
+              </div>
+            </dl>
+          </section>
+        </div>
+
+        <div class="min-w-0 space-y-4">
+          <section aria-label="Availability" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
+            <h2 class="hz-title-lg">Availability</h2>
+            <dl class="mt-2 divide-y divide-white/[0.08]">
+              <div v-for="fact in availabilityFacts" :key="fact.label" class="flex flex-wrap justify-between gap-x-3 gap-y-1 py-2">
+                <dt class="text-xs text-text-muted">{{ fact.label }}</dt>
+                <dd class="min-w-0 break-words text-sm font-semibold text-horizon-white">{{ fact.value || 'Not set' }}</dd>
+              </div>
+            </dl>
+            <div v-if="me?.loa_note" class="mt-2 rounded-md border border-white/[0.08] bg-white/[0.025] p-3">
+              <h3 class="text-xs font-semibold text-horizon-white">Leave Note</h3>
+              <p class="mt-1 whitespace-pre-wrap break-words text-sm text-text-secondary">{{ me.loa_note }}</p>
+            </div>
+          </section>
+
+          <section aria-label="Squadron assignments" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
+            <h2 class="hz-title-lg">Squadron Assignments</h2>
+            <ul v-if="displayedSquadrons.length" class="mt-2 divide-y divide-white/[0.08]">
+              <li v-for="squadron in displayedSquadrons" :key="squadron.id" class="flex flex-wrap items-center justify-between gap-2 py-2">
+                <span class="min-w-0 break-words text-sm font-semibold text-horizon-white">{{ squadron.name }}</span>
+                <HorizonBadge size="xs" variant="muted" class="capitalize">
+                  {{ squadron.pivot?.role ?? 'member' }}<template v-if="squadron.pivot?.membership_status"> &middot; {{ squadron.pivot.membership_status }}</template>
+                </HorizonBadge>
+              </li>
+            </ul>
+            <p v-else class="mt-2 text-sm text-text-secondary">No squadron assignments.</p>
+          </section>
+        </div>
+      </div>
+
+      <section aria-label="Loadout" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
+        <h2 class="hz-title-lg">Loadout</h2>
+        <div class="mt-3 grid gap-3 md:grid-cols-2">
+          <div v-for="group in loadoutGroups" :key="group.key" class="min-w-0 rounded-md border border-white/[0.08] bg-white/[0.025] p-3">
+            <h3 class="flex flex-wrap items-center gap-2 text-sm font-bold text-horizon-white">
+              {{ group.label }} <HorizonBadge variant="muted" size="xs">{{ group.items.length }}</HorizonBadge>
+            </h3>
+            <ul v-if="group.items.length" class="mt-2 flex flex-wrap gap-2">
+              <li v-for="(item, index) in group.items" :key="index" class="min-w-0 max-w-full">
+                <HorizonBadge variant="muted" class="max-w-full break-words">{{ item }}</HorizonBadge>
+              </li>
+            </ul>
+            <p v-else class="mt-2 text-xs text-text-secondary">None listed.</p>
+          </div>
+        </div>
+      </section>
+
+      <section v-if="canViewRestrictedOperationStats" aria-label="Operation record" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="hz-title-lg">Operation Record</h2>
+          <HorizonBadge variant="muted" size="xs">Restricted View</HorizonBadge>
+        </div>
+        <div class="mt-3 grid gap-3 md:grid-cols-2">
+          <div v-for="group in operationRecordGroups" :key="group.label" class="rounded-md border border-white/[0.08] bg-white/[0.025] p-3">
+            <h3 class="text-sm font-bold text-horizon-white">{{ group.label }}</h3>
+            <dl class="mt-1 divide-y divide-white/[0.08]">
+              <div v-for="(label, key) in group.stats" :key="key" class="flex justify-between gap-2 py-1.5 text-sm">
+                <dt class="text-text-secondary">{{ label }}</dt>
+                <dd class="font-bold tabular-nums text-horizon-white">{{ operationsStats[key] }}</dd>
+              </div>
+            </dl>
+          </div>
         </div>
       </section>
     </div>
@@ -1855,42 +1078,19 @@ watch(
 
   <HorizonDrawer v-if="isEditing && canEditProfile" close-label="Close profile editor drawer" @close="cancelEdit">
     <template #header>
-      <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-        Profile Editor
-      </div>
-
-      <div class="mt-1 text-2xl font-black text-horizon-white md:text-3xl">
-        {{ displayName }}
-      </div>
-
-      <p class="mt-1 text-sm text-text-secondary">
-        Update your Horizon profile, readiness details, availability, and equipment preferences in one place.
-      </p>
+      <h2 class="hz-title-lg">Edit Profile</h2>
+      <nav aria-label="Profile editor sections" class="mt-2 flex max-w-full gap-1 overflow-x-auto pb-1">
+        <HorizonButton v-for="section in profileEditorSections" :key="section.key" type="button" variant="ghost" size="xs" class="shrink-0" @click="jumpToProfileSection(section.key)">
+          {{ section.label }}
+        </HorizonButton>
+      </nav>
     </template>
 
-    <div class="space-y-6">
-      <div
-        v-if="errorMessage"
-        class="rounded-[1.5rem] border border-red-300/25 bg-red-300/10 p-4 text-sm font-semibold text-red-100"
-      >
-        {{ errorMessage }}
-      </div>
+    <div ref="editorRoot" class="space-y-4">
+      <HorizonAlert v-if="errorMessage" role="alert" tabindex="-1" variant="danger" title="Couldn't Save Profile" :message="errorMessage" />
 
-      <section class="hz-surface-welcome rounded-[1.75rem] border border-[color:var(--horizon-sunset-blue)]/20 p-5">
-        <div class="mb-5">
-          <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-            Identity
-          </div>
-
-          <h3 class="mt-1 text-xl font-black text-horizon-white">
-            Callsign + Bio
-          </h3>
-
-          <p class="mt-1 text-sm text-text-secondary">
-            Set how you show up across the org and give people a quick read on who you are.
-          </p>
-        </div>
-
+      <section data-profile-editor="identity" tabindex="-1" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
+        <h3 class="hz-title-md mb-3">Identity</h3>
         <div class="space-y-4">
           <div>
             <label class="mb-2 block text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
@@ -1898,7 +1098,7 @@ watch(
             </label>
             <HorizonInput
               v-model="form.callsign"
-              label=""
+              aria-label="Callsign"
               placeholder="Your callsign"
             />
           </div>
@@ -1910,27 +1110,15 @@ watch(
             <HorizonInput
               v-model="form.bio"
               type="textarea"
-              label=""
+              aria-label="Member Bio"
               placeholder="Tell the org a little about you…"
             />
           </div>
         </div>
       </section>
 
-      <section class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-5">
-        <div class="mb-5">
-          <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-            Readiness
-          </div>
-
-          <h3 class="mt-1 text-xl font-black text-horizon-white">
-            Roles + Experience
-          </h3>
-
-          <p class="mt-1 text-sm text-text-secondary">
-            Shape the role mix and experience profile other leaders see.
-          </p>
-        </div>
+      <section data-profile-editor="roles" tabindex="-1" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
+        <h3 class="hz-title-md mb-3">Roles &amp; Experience</h3>
 
         <div class="grid gap-4 md:grid-cols-2">
           <div>
@@ -1940,7 +1128,7 @@ watch(
             <HorizonInput
               v-model="form.primary_role"
               type="select"
-              label=""
+              aria-label="Primary Role"
               :options="roleOptions"
             />
           </div>
@@ -1952,7 +1140,7 @@ watch(
             <HorizonInput
               v-model="form.secondary_role"
               type="select"
-              label=""
+              aria-label="Secondary Role"
               :options="roleOptions"
             />
           </div>
@@ -1964,7 +1152,7 @@ watch(
             <HorizonInput
               v-model="form.preferred_gameplay_style"
               type="select"
-              label=""
+              aria-label="Gameplay Style"
               :options="gameplayStyleOptions"
             />
           </div>
@@ -1976,7 +1164,7 @@ watch(
             <HorizonInput
               v-model="form.typical_op_commitment"
               type="select"
-              label=""
+              aria-label="Operation Commitment"
               :options="opCommitmentOptions"
             />
           </div>
@@ -1984,91 +1172,71 @@ watch(
 
         <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
           <div
-            v-for="item in [
-              { key: 'space_combat', label: 'Space Combat' },
-              { key: 'ground_combat', label: 'Ground Combat' },
-              { key: 'logistics_support', label: 'Logistics / Support' },
-              { key: 'medical', label: 'Medical' },
-            ]"
+            v-for="item in experienceAreas"
             :key="`profile-drawer-rating-${item.key}`"
-            class="rounded-2xl border border-white/10 bg-black/10 p-4"
+            class="min-w-0 rounded-md border border-white/10 bg-black/10 p-3"
           >
             <div class="text-[11px] font-bold uppercase tracking-[0.16em] text-text-muted">
               {{ item.label }}
             </div>
 
-            <div class="mt-3 flex gap-2">
-              <button
-                v-for="n in 5"
-                :key="`${item.key}_${n}`"
-                type="button"
-                class="h-4 w-4 rounded-full border border-[color:var(--horizon-sunset-blue)]/50 transition"
-                :class="(form.experience_ratings?.[item.key] ?? 0) >= n ? 'bg-[color:var(--horizon-sunset-blue)]' : 'bg-transparent'"
-                @click="setExperienceRating(item.key, n)"
-              />
-            </div>
+            <HorizonSelect
+              class="mt-2"
+              size="sm"
+              :aria-label="`${item.label} rating`"
+              :model-value="form.experience_ratings[item.key] ?? ''"
+              :options="[{ value: '', label: 'Not rated' }, ...[1, 2, 3, 4, 5].map(n => ({ value: n, label: `${n}/5` }))]"
+              @update:model-value="setExperienceRating(item.key, $event || null)"
+            />
           </div>
         </div>
 
-        <div class="mt-4 text-sm text-text-muted">
-          Click dots to set rating from 1–5.
-        </div>
       </section>
 
-      <section class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-5">
-        <div class="mb-5">
-          <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-            Availability
-          </div>
-
-          <h3 class="mt-1 text-xl font-black text-horizon-white">
-            Time + Status
-          </h3>
-
-          <p class="mt-1 text-sm text-text-secondary">
-            Keep your availability and leave notes current.
-          </p>
+      <section data-profile-editor="availability" tabindex="-1" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
+        <h3 class="hz-title-md mb-3">Availability</h3>
+        <div class="mb-4 grid gap-4 sm:grid-cols-2">
+          <HorizonSelect v-model="form.region" label="Region" :options="[{ value: '', label: 'Not set' }, ...regionOptions]" />
+          <HorizonSelect v-model="form.timezone" label="Timezone" searchable :options="[{ value: '', label: 'Not set' }, ...timezoneOptions]" />
         </div>
 
         <div class="grid gap-4">
-          <div class="md:col-span-3">
+          <div>
             <label class="mb-2 block text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
               Availability
             </label>
             <HorizonInput
               v-model="form.availability_status"
-              label=""
+              aria-label="Availability"
               placeholder="e.g. Evenings, Weekends, On-call"
             />
           </div>
 
-          <div class="md:col-span-3">
+          <div>
             <label class="mb-2 block text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
               LOA Note
             </label>
             <HorizonInput
               v-model="form.loa_note"
               type="textarea"
-              label=""
+              aria-label="Leave Note"
               placeholder="Optional: leave of absence notes…"
             />
           </div>
         </div>
       </section>
 
-      <section class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-5">
+      <section data-profile-editor="ships" tabindex="-1" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
         <div class="mb-5 flex items-center justify-between gap-3">
           <div>
-            <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-              Favorite Ships
-            </div>
+            <h3 class="hz-title-md">Favorite Ships</h3>
 
             <p class="mt-1 text-sm text-text-secondary">
               Pick the hulls you want leaders to know you prefer flying.
             </p>
           </div>
 
-          <div class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1 text-xs font-bold text-horizon-white">
+          <div class="hz-surface-welcome rounded-md border border-white/[0.055] px-3 py-1 text-xs font-bold text-horizon-white">
             {{ normalizeProfileArray(form.favorite_ships).length }}
           </div>
         </div>
@@ -2082,19 +1250,21 @@ watch(
           />
 
           <div v-if="form.favorite_ships?.length" class="flex flex-wrap gap-2">
-            <button
+            <HorizonButton
               v-for="ship in form.favorite_ships"
               :key="`profile-drawer-ship-${ship}`"
               type="button"
-              class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-cyan-100 transition hover:bg-[color:var(--horizon-sunset-blue)]/20"
-              :title="'Remove ' + ship"
+              class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-cyan-100 transition hover:bg-[color:var(--horizon-sunset-blue)]/20"
+              variant="ghost"
+              size="xs"
+              :aria-label="'Remove ' + ship"
               @click="removeFavoriteShip(ship)"
             >
               {{ ship }} ✕
-            </button>
+            </HorizonButton>
           </div>
 
-          <div class="max-h-80 overflow-auto rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div class="max-h-64 overflow-auto rounded-md border border-white/10 bg-black/20 p-3">
             <div
               v-for="group in filteredFavoriteShipOptions"
               :key="`profile-drawer-group-${group.label}`"
@@ -2105,11 +1275,14 @@ watch(
               </div>
 
               <div class="grid grid-cols-1 gap-2">
-                <button
+                <HorizonButton
                   v-for="ship in group.options"
                   :key="`${group.label}::${ship}`"
                   type="button"
-                  class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm transition"
+                  variant="ghost"
+                  size="sm"
+                  class="flex min-w-0 items-center justify-between gap-3 border text-left"
+                  :aria-pressed="form.favorite_ships?.includes(ship)"
                   :class="
                     form.favorite_ships?.includes(ship)
                       ? 'border-[color:var(--horizon-sunset-blue)]/35 bg-white/[0.042] text-horizon-white'
@@ -2119,7 +1292,7 @@ watch(
                 >
                   <span class="truncate">{{ ship }}</span>
                   <span v-if="form.favorite_ships?.includes(ship)" class="shrink-0 text-xs text-cyan-200">Selected</span>
-                </button>
+                </HorizonButton>
               </div>
             </div>
 
@@ -2130,19 +1303,17 @@ watch(
         </div>
       </section>
 
-      <section class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-5">
+      <section data-profile-editor="items" tabindex="-1" class="hz-surface-welcome rounded-md border border-white/[0.08] p-4 sm:p-5">
         <div class="mb-5 flex items-center justify-between gap-3">
           <div>
-            <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-              Favorite Items
-            </div>
+            <h3 class="hz-title-md">Favorite Items</h3>
 
             <p class="mt-1 text-sm text-text-secondary">
               Preferred armors, weapons, tools, and items.
             </p>
           </div>
 
-          <div class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1 text-xs font-bold text-horizon-white">
+          <div class="hz-surface-welcome rounded-md border border-white/[0.055] px-3 py-1 text-xs font-bold text-horizon-white">
             {{ normalizeProfileArray(form.favorite_guns).length }}
           </div>
         </div>
@@ -2156,19 +1327,21 @@ watch(
           />
 
           <div v-if="form.favorite_guns?.length" class="flex flex-wrap gap-2">
-            <button
+            <HorizonButton
               v-for="item in form.favorite_guns"
               :key="`profile-drawer-item-${item}`"
               type="button"
-              class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-fuchsia-100 transition hover:bg-[color:var(--horizon-sunset-magenta)]/20"
-              :title="'Remove ' + item"
+              class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-fuchsia-100 transition hover:bg-[color:var(--horizon-sunset-magenta)]/20"
+              variant="ghost"
+              size="xs"
+              :aria-label="'Remove ' + item"
               @click="removeFavoriteItem(item)"
             >
               {{ item }} ✕
-            </button>
+            </HorizonButton>
           </div>
 
-          <div class="max-h-80 overflow-auto rounded-2xl border border-white/10 bg-black/20 p-3">
+          <div class="max-h-64 overflow-auto rounded-md border border-white/10 bg-black/20 p-3">
             <div
               v-for="group in filteredFavoriteItemOptions"
               :key="`profile-drawer-item-group-${group.label}`"
@@ -2179,11 +1352,14 @@ watch(
               </div>
 
               <div class="grid grid-cols-1 gap-2">
-                <button
+                <HorizonButton
                   v-for="item in group.options"
                   :key="`${group.label}::${item}`"
                   type="button"
-                  class="flex items-center justify-between gap-3 rounded-xl border px-3 py-2 text-left text-sm transition"
+                  variant="ghost"
+                  size="sm"
+                  class="flex min-w-0 items-center justify-between gap-3 border text-left"
+                  :aria-pressed="form.favorite_guns?.includes(item)"
                   :class="
                     form.favorite_guns?.includes(item)
                       ? 'border-[color:var(--horizon-sunset-magenta)]/35 bg-white/[0.042] text-horizon-white'
@@ -2193,7 +1369,7 @@ watch(
                 >
                   <span class="truncate">{{ item }}</span>
                   <span v-if="form.favorite_guns?.includes(item)" class="shrink-0 text-xs text-fuchsia-200">Selected</span>
-                </button>
+                </HorizonButton>
               </div>
             </div>
 
@@ -2202,19 +1378,12 @@ watch(
             </div>
           </div>
 
-          <div class="text-sm text-text-muted">
-            Tap to select or unselect. Tap a tag above to remove.
-          </div>
         </div>
       </section>
     </div>
 
     <template #footer>
       <div class="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div class="text-sm text-text-secondary">
-          Save once to apply all profile changes together.
-        </div>
-
         <div class="flex flex-wrap gap-2 sm:justify-end">
           <HorizonButton
             variant="ghost"
@@ -2238,4 +1407,23 @@ watch(
     </template>
   </HorizonDrawer>
 
+  <Teleport to="body">
+    <HorizonConfirmDialog
+      ref="cancelPromotionDialog"
+      title="Cancel Promotion Offer"
+      message="Cancel this pending promotion offer?"
+      confirm-label="Cancel Offer"
+      cancel-label="Keep Offer"
+      variant="danger"
+      @confirm="cancelPromotionOffer"
+    />
+    <HorizonConfirmDialog
+      ref="demoteMemberDialog"
+      title="Demote Member"
+      message="Demote this member back to Member?"
+      confirm-label="Demote Member"
+      variant="danger"
+      @confirm="demoteProfileMember"
+    />
+  </Teleport>
 </template>

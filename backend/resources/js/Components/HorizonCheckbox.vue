@@ -133,13 +133,13 @@ function handleChange(event) {
       </span>
 
       <span
-        class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-full border transition"
+        class="relative inline-flex h-7 w-12 shrink-0 items-center rounded-md border transition"
         :class="checked
           ? 'border-[color:var(--horizon-sunset-blue)]/45 bg-[color:var(--horizon-sunset-blue)]/18'
           : 'border-white/[0.1] bg-black/20'"
       >
         <span
-          class="absolute h-5 w-5 rounded-full shadow-[0_6px_18px_rgba(0,0,0,0.35)] transition"
+          class="absolute h-5 w-5 rounded-md shadow-[0_6px_18px_rgba(0,0,0,0.35)] transition"
           :class="checked
             ? 'translate-x-6 bg-[color:var(--horizon-sunset-blue)]'
             : 'translate-x-1 bg-white/80'"

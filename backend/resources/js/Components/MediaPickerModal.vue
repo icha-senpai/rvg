@@ -22,7 +22,7 @@
     </template>
 
     <div class="relative flex-1 overflow-y-auto p-5">
-        <div class="hz-surface-welcome mb-5 flex flex-wrap gap-2 rounded-[1.5rem] border border-white/[0.055] p-3">
+        <div class="hz-surface-welcome mb-5 flex flex-wrap gap-2 rounded-md border border-white/[0.055] p-3">
           <HorizonButton
             size="sm"
             :variant="activeTab === 'browse' ? 'primary' : 'ghost'"
@@ -42,7 +42,7 @@
 
         <!-- BROWSE TAB -->
         <div v-if="activeTab === 'browse'" class="space-y-5">
-          <section class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+          <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
             <div class="mb-4">
               <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
                 Search Library
@@ -67,18 +67,18 @@
 
             <div
               v-if="pickerError"
-              class="mt-4 rounded-[1rem] border border-red-300/25 bg-red-300/10 px-4 py-3 text-sm font-semibold text-red-100"
+              class="mt-4 rounded-md border border-red-300/25 bg-red-300/10 px-4 py-3 text-sm font-semibold text-red-100"
             >
               {{ pickerError }}
             </div>
           </section>
 
-          <section class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
-            <div v-if="loading" class="rounded-[1rem] border border-dashed border-white/15 px-4 py-10 text-center text-sm text-text-secondary">
+          <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
+            <div v-if="loading" class="rounded-md border border-dashed border-white/15 px-4 py-10 text-center text-sm text-text-secondary">
               Loading...
             </div>
 
-            <div v-else-if="!items.length" class="rounded-[1rem] border border-dashed border-white/15 px-4 py-10 text-center text-sm text-text-secondary">
+            <div v-else-if="!items.length" class="rounded-md border border-dashed border-white/15 px-4 py-10 text-center text-sm text-text-secondary">
               No media found in this collection.
             </div>
 
@@ -126,7 +126,7 @@
 
         <!-- UPLOAD TAB -->
         <div v-if="allowUpload && activeTab === 'upload'" class="space-y-5">
-          <section class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+          <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
             <div class="mb-4">
               <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
                 File Metadata
@@ -155,7 +155,7 @@
 
           <section
             v-if="uploadPreview"
-            class="hz-surface-welcome overflow-hidden rounded-[1.5rem] border border-white/[0.055]"
+            class="hz-surface-welcome overflow-hidden rounded-md border border-white/[0.055]"
           >
             <img :src="uploadPreview" class="max-h-72 w-full bg-[color:var(--color-bg-elevated)] object-contain" />
             <div class="border-t border-white/[0.055] px-4 py-3 text-xs font-semibold uppercase tracking-[0.16em] text-text-muted">
@@ -165,7 +165,7 @@
 
           <div
             v-if="uploadError"
-            class="rounded-[1.25rem] border border-red-300/25 bg-red-300/10 p-4 text-sm font-semibold text-red-100"
+            class="rounded-md border border-red-300/25 bg-red-300/10 p-4 text-sm font-semibold text-red-100"
           >
             {{ uploadError }}
           </div>
@@ -184,7 +184,7 @@
       </div>
 
     <template v-if="selectedItem" #footer>
-        <div class="hz-surface-welcome flex items-center gap-3 rounded-[1.25rem] border border-white/[0.055] bg-white/[0.02] p-3">
+        <div class="hz-surface-welcome flex items-center gap-3 rounded-md border border-white/[0.055] bg-white/[0.02] p-3">
           <img
             :src="selectedItem.thumbnail_url || selectedItem.url"
             :alt="selectedItem.alt_text"

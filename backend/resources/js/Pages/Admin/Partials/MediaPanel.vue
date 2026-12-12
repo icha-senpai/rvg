@@ -1,5 +1,5 @@
 <template>
-  <div class="mx-auto max-w-5xl hz-stack">
+  <div class="space-y-4">
     <MediaPanelHeader
       :total-count="totalCount"
       :human-total-size="humanTotalSize"
@@ -481,7 +481,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('keydown', handleKeydown);
 });
 </script>
-
 
 
 

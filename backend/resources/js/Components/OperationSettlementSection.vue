@@ -6,7 +6,8 @@ import { Ziggy } from '../ziggy'
 
 import HorizonBadge from '@/Components/HorizonBadge.vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
-import HorizonFormBlock from '@/Components/HorizonFormBlock.vue'
+import HorizonConfirmDialog from '@/Components/HorizonConfirmDialog.vue'
+import HorizonDisclosure from '@/Components/HorizonDisclosure.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
 import HorizonSelect from '@/Components/HorizonSelect.vue'
 import {
@@ -51,10 +52,15 @@ const finalizing = ref(false)
 const reopening = ref(false)
 const presetAmount = ref('')
 const reserveSquadronKey = ref('')
+const finalizeDialog = ref(null)
+const reopenDialog = ref(null)
+const requestError = ref('')
+const busy = computed(() => saving.value || finalizing.value || reopening.value)
 
 const settlement = computed(() => props.operation?.operation_settlement ?? {})
 const canManage = computed(() => !!settlement.value?.permissions?.can_manage)
 const isFinalized = computed(() => !!settlement.value?.is_finalized)
+const canEdit = computed(() => canManage.value && !isFinalized.value)
 const attendanceLocked = computed(() => !!settlement.value?.locked_attendance)
 const settlementActivity = computed(() => settlement.value?.activity ?? {})
 
@@ -160,11 +166,35 @@ const assignedRecipientCount = computed(() => {
   return keys.size
 })
 
-const unassignedRowCount = computed(() => {
-  return [...moneyRows.value, ...lootRows.value]
-    .filter(row => !selectedRecipientKey(row))
-    .length
+const savedRecipientKeys = computed(() => new Set((settlement.value?.eligible_recipients ?? []).map(recipient => recipient.key)))
+const payoutIssues = computed(() => {
+  const issues = new Map()
+  for (const row of moneyRows.value) {
+    const recipient = selectedRecipientKey(row)
+    if (!recipient && row.amount === '' && !row.notes.trim()) continue
+    const issue = recipientIssue(recipient) ?? (!parsePositiveWholeNumber(row.amount) ? 'Enter a positive amount.' : null)
+    if (issue) issues.set(row.row_key, issue)
+  }
+  return issues
 })
+const lootIssues = computed(() => {
+  const issues = new Map()
+  for (const row of lootRows.value) {
+    const issue = recipientIssue(selectedRecipientKey(row))
+      ?? (!row.uex_reference_id ? 'Choose a synced UEX reference.' : null)
+      ?? (!parsePositiveWholeNumber(row.quantity) ? 'Enter a positive quantity.' : null)
+    if (issue) issues.set(row.row_key, issue)
+  }
+  return issues
+})
+const reviewCount = computed(() => payoutIssues.value.size + lootIssues.value.size)
+
+function recipientIssue(key) {
+  if (!key) return 'Choose a destination.'
+  if (savedRecipientKeys.value.has(key)) return null
+  if (key.startsWith('member:')) return 'Save this member in final attendance on the AAR first.'
+  return 'Choose an eligible destination.'
+}
 
 const presetAmountValue = computed(() => {
   return wholeNumber(presetAmount.value) ?? 0
@@ -261,7 +291,7 @@ watch(
     const nextSignature = currentSettlementSignature()
     const storedDraft = settlementDraftStore.get(settlementDraftKey())
 
-    if (storedDraft?.signature === nextSignature) {
+    if (!isFinalized.value && storedDraft?.signature === nextSignature) {
       moneyRows.value = Array.isArray(storedDraft.moneyRows) ? storedDraft.moneyRows.map(cloneMoneyRow) : moneyRows.value
       lootRows.value = Array.isArray(storedDraft.lootRows) ? storedDraft.lootRows.map(cloneLootRow) : lootRows.value
       presetAmount.value = storedDraft.presetAmount ?? presetAmount.value
@@ -613,8 +643,9 @@ function updateLootType(row, value) {
 }
 
 function saveDraft() {
-  if (!props.operation?.id || saving.value || !canManage.value || isFinalized.value) return
+  if (!props.operation?.id || busy.value || !canEdit.value || !hasChanges.value) return
 
+  requestError.value = ''
   normalizeSettlementInputs()
   saving.value = true
 
@@ -630,8 +661,9 @@ function saveDraft() {
 }
 
 function finalizeSettlement() {
-  if (!props.operation?.id || finalizing.value || !canManage.value || isFinalized.value) return
+  if (!props.operation?.id || busy.value || !canEdit.value || reviewCount.value) return
 
+  requestError.value = ''
   normalizeSettlementInputs()
   finalizing.value = true
 
@@ -647,8 +679,9 @@ function finalizeSettlement() {
 }
 
 function reopenSettlement() {
-  if (!props.operation?.id || reopening.value || !canManage.value || !isFinalized.value) return
+  if (!props.operation?.id || busy.value || !canManage.value || !isFinalized.value) return
 
+  requestError.value = ''
   reopening.value = true
 
   router.post(route('operations.settlement.reopen', props.operation.id, Ziggy), {}, {
@@ -672,123 +705,64 @@ function showFirstError(errors) {
   const firstError = Object.values(errors ?? {})[0]
   const message = Array.isArray(firstError) ? firstError[0] : firstError
 
-  notifyError(message ?? 'That operation settlement update could not be saved.')
+  requestError.value = message ?? 'That operation settlement update could not be saved.'
 }
 </script>
 
 <template>
   <section
     v-if="operation?.status === 'completed'"
-    :class="compact
-      ? 'hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4'
-      : 'hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-4 md:p-5'"
+    class="hz-surface-welcome @container rounded-md border border-white/[0.08]"
+    aria-label="Operation Settlement"
   >
-    <div class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-      <div>
-        <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-          Operation Settlement
-        </div>
-
-        <h3 class="mt-1 text-xl font-black text-horizon-white">
-          Payouts And Loot
-        </h3>
-
-        <p class="mt-2 max-w-3xl text-sm text-text-secondary">
-          Record money payouts and UEX-backed loot, then finalize them into the member, squadron, or Horizon ledgers.
-        </p>
-      </div>
-
-      <div class="flex flex-wrap gap-2">
-        <HorizonButton
-          v-if="isFinalized"
-          type="button"
-          size="sm"
-          variant="ghost"
-          @click="exportSettlement"
-        >
-          Export CSV
-        </HorizonButton>
-
-        <HorizonBadge variant="muted">
-          {{ moneyRows.length }} payout rows
-        </HorizonBadge>
-
-        <HorizonBadge variant="muted">
-          {{ lootRows.length }} loot rows
-        </HorizonBadge>
-
-        <HorizonBadge
-          :variant="isFinalized ? 'success' : 'muted'"
-        >
-          {{ isFinalized ? 'Finalized' : 'Draft' }}
-        </HorizonBadge>
-      </div>
-    </div>
-
-    <div class="mt-5 grid gap-3 sm:grid-cols-2 xl:grid-cols-5">
-      <HorizonFormBlock label="Assigned Money" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-[1rem] px-4 py-3">
-        <div class="text-lg font-black text-horizon-white">{{ formatMoney(assignedMoneyTotal) }}</div>
-      </HorizonFormBlock>
-
-      <HorizonFormBlock label="Recipients" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-[1rem] px-4 py-3">
-        <div class="text-lg font-black text-horizon-white">{{ assignedRecipientCount }}</div>
-      </HorizonFormBlock>
-
-      <HorizonFormBlock label="Payout Rows" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-[1rem] px-4 py-3">
-        <div class="text-lg font-black text-horizon-white">{{ moneyRows.length }}</div>
-      </HorizonFormBlock>
-
-      <HorizonFormBlock label="Loot Rows" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-[1rem] px-4 py-3">
-        <div class="text-lg font-black text-horizon-white">{{ lootRows.length }}</div>
-      </HorizonFormBlock>
-
-      <HorizonFormBlock label="Needs Attention" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-[1rem] px-4 py-3">
-        <div class="text-lg font-black text-horizon-white">{{ unassignedRowCount }}</div>
-      </HorizonFormBlock>
-    </div>
-
-    <div
-      v-if="attendanceLocked"
-      class="mt-4 rounded-[1rem] border border-emerald-300/20 bg-emerald-300/8 px-4 py-3 text-sm text-text-secondary"
-    >
-      Final attendance is locked while this settlement is finalized.
-      <span v-if="finalizedAtLabel"> Finalized {{ finalizedAtLabel }}.</span>
-    </div>
-
-    <div class="hz-surface-welcome mt-4 rounded-[1.25rem] border border-white/[0.055] p-4">
+    <header class="border-b border-white/[0.08] px-4 py-4 md:px-5">
       <div class="flex flex-wrap items-start justify-between gap-3">
+        <div class="min-w-0">
+          <h3 :class="compact ? 'text-base font-bold text-horizon-white' : 'hz-title-lg'">Operation Settlement</h3>
+          <p class="mt-1 text-xs text-text-secondary">
+            {{ isFinalized ? 'Posted to the ledgers' : 'Payouts and loot are not posted until you finalize.' }}
+            <span v-if="finalizedAtLabel"> &middot; {{ finalizedAtLabel }}</span>
+          </p>
+        </div>
+        <div class="flex flex-wrap items-center gap-2">
+          <HorizonBadge :variant="isFinalized ? 'success' : reviewCount && canEdit ? 'warning' : 'muted'">
+            {{ isFinalized ? 'Finalized' : 'Draft' }}
+          </HorizonBadge>
+          <HorizonButton
+            v-if="isFinalized"
+            type="button"
+            size="sm"
+            variant="ghost"
+            @click="exportSettlement"
+          >
+            Export CSV
+          </HorizonButton>
+        </div>
+      </div>
+      <dl class="mt-4 flex flex-wrap gap-x-8 gap-y-3 border-t border-white/[0.06] pt-3">
         <div>
-          <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Settlement Activity</div>
-          <div class="mt-1 text-sm text-text-secondary">
-            Latest settlement timestamps for this operation without leaving the AAR flow.
-          </div>
+          <dt class="text-xs text-text-muted">Payout Total</dt>
+          <dd class="mt-0.5 text-lg font-black text-horizon-white">{{ formatMoney(assignedMoneyTotal) }}</dd>
         </div>
-        <HorizonBadge
-          variant="muted"
-          size="xs"
-          uppercase
-        >
-          {{ isFinalized ? 'Live in ledgers' : 'Still in draft' }}
-        </HorizonBadge>
-      </div>
-
-      <div class="mt-4 grid gap-3 md:grid-cols-3">
-        <div
-          v-for="row in settlementActivityRows"
-          :key="row.label"
-          class="hz-surface-welcome rounded-[1rem] border border-white/[0.055] px-4 py-3"
-        >
-          <div class="text-[10px] font-bold uppercase tracking-[0.16em] text-text-muted">{{ row.label }}</div>
-          <div class="mt-2 text-sm font-semibold text-horizon-white">
-            {{ row.value ?? 'Not yet' }}
-          </div>
-          <div class="mt-1 text-xs text-text-secondary">{{ row.detail }}</div>
+        <div>
+          <dt class="text-xs text-text-muted">Recipients</dt>
+          <dd class="mt-0.5 text-lg font-bold text-horizon-white">{{ assignedRecipientCount }}</dd>
         </div>
-      </div>
-    </div>
+        <div v-if="canEdit && reviewCount">
+          <dt class="text-xs text-amber-200">Rows to Review</dt>
+          <dd class="mt-0.5 text-lg font-bold text-amber-200">{{ reviewCount }}</dd>
+        </div>
+      </dl>
+    </header>
 
-    <div v-if="canManage && !isFinalized" class="mt-4 grid gap-4 xl:grid-cols-[minmax(0,1.2fr)_minmax(0,0.8fr)]">
-      <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
+    <fieldset :disabled="busy" class="min-w-0 space-y-4 p-4 md:p-5">
+    <HorizonDisclosure v-if="canEdit" class="rounded-md border border-white/[0.08] bg-white/[0.025]">
+      <template #label>
+        Payout Tools
+        <span class="ml-2 text-xs font-normal text-text-secondary">Split a pot, reserve funds, or add by attendee</span>
+      </template>
+      <div class="grid gap-4 border-t border-white/[0.08] p-4 @min-[56rem]:grid-cols-2">
+      <div class="min-w-0">
         <div class="flex items-center justify-between gap-3">
           <div>
             <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Attendance Quick Add</div>
@@ -799,17 +773,17 @@ function showFirstError(errors) {
           </HorizonBadge>
         </div>
 
-        <div v-if="participantTargets.length" class="mt-4 grid gap-3 lg:grid-cols-2">
+        <div v-if="participantTargets.length" class="mt-3 divide-y divide-white/[0.065]">
           <div
             v-for="participant in participantTargets"
             :key="participant.key"
-            class="hz-surface-welcome rounded-[1rem] border border-white/[0.055] px-3 py-3"
+            class="flex flex-wrap items-center justify-between gap-2 py-2"
           >
             <div class="text-sm font-semibold text-horizon-white">{{ participant.label }}</div>
-            <div class="mt-3 flex flex-wrap gap-2">
+            <div class="flex flex-wrap gap-1">
               <HorizonButton
                 type="button"
-                size="sm"
+                size="xs"
                 variant="ghost"
                 @click="addParticipantPayout(participant.key)"
               >
@@ -817,7 +791,7 @@ function showFirstError(errors) {
               </HorizonButton>
               <HorizonButton
                 type="button"
-                size="sm"
+                size="xs"
                 variant="ghost"
                 @click="addParticipantLoot(participant.key)"
               >
@@ -829,16 +803,16 @@ function showFirstError(errors) {
 
         <div
           v-else
-          class="hz-surface-welcome hz-divider-subtle mt-4 rounded-[1rem] border border-dashed border-white/15 px-4 py-4 text-sm text-text-secondary"
+          class="hz-surface-welcome hz-divider-subtle mt-4 rounded-md border border-dashed border-white/15 px-4 py-4 text-sm text-text-secondary"
         >
           Final attendance will show up here once the AAR roster is filled in.
         </div>
       </div>
 
-      <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
-        <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Settlement Helpers</div>
+      <div class="min-w-0">
+        <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Split and Reserve</div>
         <div class="mt-1 text-sm text-text-secondary">
-          Treat the helper amount as the total pot. Horizon’s 10 percent comes off the top before attendee splits.
+          Enter the total pot. The split excludes Horizon's 10% share; use the reserve action to add that share as its own payout.
         </div>
 
         <div class="mt-4 space-y-3">
@@ -847,6 +821,7 @@ function showFirstError(errors) {
             type="number"
             step="1"
             min="0"
+            aria-label="Total payout pot"
             placeholder="Preset amount"
             @blur="presetAmount = normalizeWholeNumberField(presetAmount)"
           />
@@ -888,67 +863,53 @@ function showFirstError(errors) {
             </HorizonButton>
           </div>
 
-          <div class="hz-surface-welcome rounded-[1rem] border border-white/[0.055] px-4 py-3">
-            <div class="text-[10px] font-bold uppercase tracking-[0.16em] text-text-muted">Helper Math</div>
-            <div class="mt-3 grid gap-3 sm:grid-cols-3">
-              <HorizonFormBlock label="Attendance Split" label-class="text-[10px] tracking-[0.14em]" panel-class="rounded-[0.9rem] bg-white/[0.02] px-3 py-3">
-                <div class="text-sm font-semibold text-horizon-white">
-                  {{ attendeeSplitPreview !== null ? formatMoney(attendeeSplitPreview) : 'Add an amount' }}
-                </div>
-                <div class="mt-1 text-xs text-text-secondary">
-                  {{ participantTargets.length ? `${participantTargets.length} attendees in the current AAR roster after Horizon's reserve.` : 'No final attendees available yet.' }}
-                </div>
-              </HorizonFormBlock>
-
-              <HorizonFormBlock label="Horizon Reserve" label-class="text-[10px] tracking-[0.14em]" panel-class="rounded-[0.9rem] bg-white/[0.02] px-3 py-3">
-                <div class="text-sm font-semibold text-horizon-white">
-                  {{ horizonReservePreview !== null ? formatMoney(horizonReservePreview) : 'Add an amount' }}
-                </div>
-                <div class="mt-1 text-xs text-text-secondary">
-                  10 percent of the helper amount.
-                </div>
-              </HorizonFormBlock>
-
-              <HorizonFormBlock label="Preset Coverage" label-class="text-[10px] tracking-[0.14em]" panel-class="rounded-[0.9rem] bg-white/[0.02] px-3 py-3">
-                <div class="text-sm font-semibold text-horizon-white">
-                  {{ presetCoverageDelta !== null ? formatMoney(presetCoverageDelta) : 'Add an amount' }}
-                </div>
-                <div class="mt-1 text-xs text-text-secondary">
-                  Remaining helper amount after current payout rows.
-                </div>
-              </HorizonFormBlock>
+          <dl v-if="presetAmountValue > 0" class="grid gap-2 rounded-md border border-white/[0.08] p-3 text-xs">
+            <div class="flex flex-wrap justify-between gap-1">
+              <dt class="text-text-secondary">Base split per attendee</dt>
+              <dd class="font-semibold text-horizon-white">{{ attendeeSplitPreview !== null ? formatMoney(attendeeSplitPreview) : 'No attendees' }}</dd>
             </div>
-          </div>
+            <div class="flex flex-wrap justify-between gap-1">
+              <dt class="text-text-secondary">10% Horizon reserve</dt>
+              <dd class="font-semibold text-horizon-white">{{ formatMoney(horizonReservePreview) }}</dd>
+            </div>
+            <div class="flex flex-wrap justify-between gap-1">
+              <dt class="text-text-secondary">Pot remaining after payout rows</dt>
+              <dd class="font-semibold text-horizon-white">{{ formatMoney(presetCoverageDelta) }}</dd>
+            </div>
+          </dl>
         </div>
       </div>
-    </div>
+      </div>
+    </HorizonDisclosure>
 
-    <div class="mt-5 grid gap-4 xl:grid-cols-2">
-      <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
-        <div class="flex items-center justify-between gap-3">
-          <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-            Money Payouts
-          </div>
+    <div class="grid items-start gap-4 @min-[52rem]:grid-cols-2">
+      <section aria-label="Money Payouts" class="min-w-0 rounded-md border border-white/[0.08] bg-white/[0.025] p-3 md:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="text-sm font-bold text-horizon-white">Money Payouts <span class="ml-1 font-normal text-text-secondary">{{ moneyRows.length }}</span></h4>
 
           <HorizonButton
-            v-if="canManage && !isFinalized"
+            v-if="canEdit"
             type="button"
             size="sm"
             variant="ghost"
             @click="addMoneyRow"
           >
-            Add Row
+            Add Payout
           </HorizonButton>
         </div>
 
         <div v-if="moneyRows.length" class="mt-4 space-y-3">
           <div
-            v-for="row in moneyRows"
+            v-for="(row, index) in moneyRows"
             :key="row.row_key"
-            class="hz-surface-welcome rounded-[1rem] border border-white/[0.055] p-4"
+            class="hz-surface-welcome rounded-md border border-white/[0.055] p-4"
           >
-            <template v-if="canManage && !isFinalized">
-              <div class="grid gap-3 md:grid-cols-2">
+            <template v-if="canEdit">
+              <div class="mb-2 flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-text-muted">Payout {{ index + 1 }}</span>
+                <HorizonButton type="button" size="xs" variant="ghostDanger" :aria-label="`Remove payout ${index + 1}`" @click="removeMoneyRow(row.row_key)">Remove</HorizonButton>
+              </div>
+              <div class="grid gap-2 @min-[32rem]:grid-cols-2">
                 <HorizonSelect
                   :model-value="selectedRecipientKey(row)"
                   :options="recipientOptions"
@@ -963,6 +924,7 @@ function showFirstError(errors) {
                   type="number"
                   step="1"
                   min="0"
+                  :aria-label="`Payout ${index + 1} amount`"
                   placeholder="Amount"
                   @blur="row.amount = normalizeWholeNumberField(row.amount)"
                 />
@@ -971,21 +933,13 @@ function showFirstError(errors) {
               <HorizonInput
                 v-model="row.notes"
                 type="textarea"
-                rows="3"
-                class="mt-3"
+                rows="2"
+                class="mt-2"
+                :aria-label="`Payout ${index + 1} note`"
                 placeholder="Optional payout note..."
               />
 
-              <div class="mt-3 flex justify-end">
-                <HorizonButton
-                  type="button"
-                  size="sm"
-                  variant="danger"
-                  @click="removeMoneyRow(row.row_key)"
-                >
-                  Remove
-                </HorizonButton>
-              </div>
+              <p v-if="payoutIssues.has(row.row_key)" class="mt-2 text-xs text-amber-200">{{ payoutIssues.get(row.row_key) }}</p>
             </template>
 
             <template v-else>
@@ -1010,37 +964,39 @@ function showFirstError(errors) {
 
         <div
           v-else
-          class="hz-surface-welcome hz-divider-subtle mt-4 rounded-[1rem] border border-dashed border-white/15 px-4 py-5 text-sm text-text-secondary"
+          class="hz-surface-welcome hz-divider-subtle mt-4 rounded-md border border-dashed border-white/15 px-4 py-5 text-sm text-text-secondary"
         >
           No payout rows yet.
         </div>
-      </div>
+      </section>
 
-      <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
-        <div class="flex items-center justify-between gap-3">
-          <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-            Loot Distribution
-          </div>
+      <section aria-label="Loot Distribution" class="min-w-0 rounded-md border border-white/[0.08] bg-white/[0.025] p-3 md:p-4">
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h4 class="text-sm font-bold text-horizon-white">Loot Distribution <span class="ml-1 font-normal text-text-secondary">{{ lootRows.length }}</span></h4>
 
           <HorizonButton
-            v-if="canManage && !isFinalized"
+            v-if="canEdit"
             type="button"
             size="sm"
             variant="ghost"
             @click="addLootRow"
           >
-            Add Row
+            Add Loot
           </HorizonButton>
         </div>
 
         <div v-if="lootRows.length" class="mt-4 space-y-3">
           <div
-            v-for="row in lootRows"
+            v-for="(row, index) in lootRows"
             :key="row.row_key"
-            class="hz-surface-welcome rounded-[1rem] border border-white/[0.055] p-4"
+            class="hz-surface-welcome rounded-md border border-white/[0.055] p-4"
           >
-            <template v-if="canManage && !isFinalized">
-              <div class="grid gap-3 md:grid-cols-2">
+            <template v-if="canEdit">
+              <div class="mb-2 flex items-center justify-between gap-2">
+                <span class="text-xs font-semibold text-text-muted">Loot {{ index + 1 }}</span>
+                <HorizonButton type="button" size="xs" variant="ghostDanger" :aria-label="`Remove loot row ${index + 1}`" @click="removeLootRow(row.row_key)">Remove</HorizonButton>
+              </div>
+              <div class="grid gap-2 @min-[32rem]:grid-cols-2">
                 <HorizonSelect
                   :model-value="row.source_type"
                   :options="[
@@ -1061,23 +1017,26 @@ function showFirstError(errors) {
                 />
               </div>
 
-              <div class="mt-3 grid gap-3 md:grid-cols-3">
+              <div class="mt-2 grid gap-2 @min-[32rem]:grid-cols-2">
                 <HorizonInput
                   v-model="row.quantity"
                   type="number"
                   step="1"
                   min="0"
+                  :aria-label="`Loot ${index + 1} quantity`"
                   placeholder="Quantity"
                   @blur="row.quantity = normalizeWholeNumberField(row.quantity)"
                 />
 
                 <HorizonInput
                   v-model="row.unit_label"
+                  :aria-label="`Loot ${index + 1} unit label`"
                   placeholder="Unit label"
                 />
 
                 <HorizonSelect
                   :model-value="selectedRecipientKey(row)"
+                  class="@min-[32rem]:col-span-2"
                   :options="recipientOptions"
                   placeholder="Send loot to..."
                   :searchable="true"
@@ -1089,21 +1048,13 @@ function showFirstError(errors) {
               <HorizonInput
                 v-model="row.notes"
                 type="textarea"
-                rows="3"
-                class="mt-3"
+                rows="2"
+                class="mt-2"
+                :aria-label="`Loot ${index + 1} note`"
                 placeholder="Optional loot note..."
               />
 
-              <div class="mt-3 flex justify-end">
-                <HorizonButton
-                  type="button"
-                  size="sm"
-                  variant="danger"
-                  @click="removeLootRow(row.row_key)"
-                >
-                  Remove
-                </HorizonButton>
-              </div>
+              <p v-if="lootIssues.has(row.row_key)" class="mt-2 text-xs text-amber-200">{{ lootIssues.get(row.row_key) }}</p>
             </template>
 
             <template v-else>
@@ -1132,19 +1083,35 @@ function showFirstError(errors) {
 
         <div
           v-else
-          class="hz-surface-welcome hz-divider-subtle mt-4 rounded-[1rem] border border-dashed border-white/15 px-4 py-5 text-sm text-text-secondary"
+          class="hz-surface-welcome hz-divider-subtle mt-4 rounded-md border border-dashed border-white/15 px-4 py-5 text-sm text-text-secondary"
         >
           No loot rows yet.
         </div>
-      </div>
+      </section>
     </div>
+    </fieldset>
 
-    <div
+    <HorizonDisclosure class="mx-4 mb-4 rounded-md border border-white/[0.08] md:mx-5">
+      <template #label>Settlement Activity</template>
+      <dl class="grid gap-3 border-t border-white/[0.08] p-4 @min-[42rem]:grid-cols-3">
+        <div v-for="row in settlementActivityRows" :key="row.label">
+          <dt class="text-xs text-text-muted">{{ row.label }}</dt>
+          <dd class="mt-1 text-sm font-semibold text-horizon-white">{{ row.value ?? 'Not yet' }}</dd>
+          <dd class="text-xs text-text-secondary">{{ row.detail }}</dd>
+        </div>
+      </dl>
+    </HorizonDisclosure>
+
+    <footer
       v-if="canManage"
-      class="hz-surface-welcome mt-4 flex flex-wrap items-center justify-between gap-3 rounded-[1rem] border border-white/[0.055] px-4 py-4"
+      class="flex flex-wrap items-center justify-between gap-3 rounded-b-md border-t border-white/[0.08] bg-white/[0.025] px-4 py-3 md:px-5"
     >
-      <div class="text-sm text-text-secondary">
-        Draft rows stay editable until you finalize them into the ledgers.
+      <div class="text-xs text-text-secondary" role="status">
+        <span v-if="isFinalized">{{ attendanceLocked ? 'Final attendance is locked.' : 'This settlement is read-only.' }}</span>
+        <template v-else>
+          <span>{{ hasChanges ? 'Unsaved changes' : 'No unsaved changes' }}</span>
+          <span v-if="reviewCount" class="text-amber-200"> &middot; Resolve {{ reviewCount }} {{ reviewCount === 1 ? 'row' : 'rows' }} before finalizing.</span>
+        </template>
       </div>
 
       <div class="flex flex-wrap gap-2">
@@ -1153,7 +1120,7 @@ function showFirstError(errors) {
           type="button"
           size="sm"
           variant="ghost"
-          :disabled="saving || !hasChanges"
+          :disabled="busy || !hasChanges"
           @click="saveDraft"
         >
           {{ saving ? 'Saving…' : 'Save Draft' }}
@@ -1164,23 +1131,51 @@ function showFirstError(errors) {
           type="button"
           size="sm"
           variant="primary"
-          :disabled="finalizing"
-          @click="finalizeSettlement"
+          :disabled="busy || !!reviewCount"
+          @click="finalizeDialog?.show()"
         >
-          {{ finalizing ? 'Finalizing…' : 'Finalize Settlement' }}
+          {{ finalizing ? 'Finalizing…' : 'Review & Finalize' }}
         </HorizonButton>
 
         <HorizonButton
           v-else
           type="button"
           size="sm"
-          variant="danger"
-          :disabled="reopening"
-          @click="reopenSettlement"
+          variant="ghostDanger"
+          :disabled="busy"
+          @click="reopenDialog?.show()"
         >
           {{ reopening ? 'Reopening…' : 'Reopen Settlement' }}
         </HorizonButton>
       </div>
-    </div>
+      <p v-if="requestError" class="w-full text-sm text-red-300" role="alert">{{ requestError }}</p>
+    </footer>
+
+    <Teleport v-if="canManage" to="body">
+      <HorizonConfirmDialog
+        ref="finalizeDialog"
+        title="Review Settlement"
+        confirm-label="Finalize Settlement"
+        cancel-label="Back to Draft"
+        variant="warning"
+        message="Finalizing posts the current rows to the ledgers and locks final attendance."
+        @confirm="finalizeSettlement"
+      >
+        <template #summary>
+          <p class="rounded-md border border-white/10 p-3 text-sm font-semibold text-horizon-white">
+            {{ formatMoney(assignedMoneyTotal) }} &middot; {{ lootRows.length }} loot {{ lootRows.length === 1 ? 'row' : 'rows' }} &middot; {{ assignedRecipientCount }} {{ assignedRecipientCount === 1 ? 'recipient' : 'recipients' }}
+          </p>
+        </template>
+      </HorizonConfirmDialog>
+      <HorizonConfirmDialog
+        ref="reopenDialog"
+        title="Reopen Settlement"
+        confirm-label="Reopen Settlement"
+        cancel-label="Keep Finalized"
+        variant="danger"
+        message="Reopening reverses this settlement's ledger entries and unlocks attendance. If any entries can no longer be safely reversed, Horizon will leave the settlement finalized."
+        @confirm="reopenSettlement"
+      />
+    </Teleport>
   </section>
 </template>

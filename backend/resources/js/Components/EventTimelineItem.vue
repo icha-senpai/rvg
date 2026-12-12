@@ -3,7 +3,7 @@
 
     <!-- Timeline Dot -->
     <div
-      class="mt-1 w-2 h-2 rounded-full"
+      class="mt-1 w-2 h-2 rounded-md"
       style="background: var(--color-horizon-blue-light);"
     ></div>
 

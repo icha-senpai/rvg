@@ -18,9 +18,12 @@ if (typeof window !== 'undefined' && window.location?.origin) {
 window.hzNotifyError = notifyError;
 
 try {
-    router.on('invalid', (event) => {
-        const detail = event?.detail ?? {};
-        const errors = detail?.errors ?? detail?.response?.data?.errors ?? null;
+    router.on('httpException', (event) => {
+        const { response } = event.detail;
+        if (response.headers['x-inertia'] !== undefined) return;
+
+        const errors = response.data?.errors;
+        if (errors) event.preventDefault();
         notifyError({ message: extractFirstErrorMessage(errors) });
     });
 } catch (e) {

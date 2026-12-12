@@ -1,11 +1,13 @@
 <script setup>
+import HorizonBadge from '@/Components/HorizonBadge.vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonConfirmDialog from '@/Components/HorizonConfirmDialog.vue'
+import HorizonDisclosure from '@/Components/HorizonDisclosure.vue'
 import ProgressPill from '@/Components/ProgressPill.vue'
 import HorizonSelect from '@/Components/HorizonSelect.vue'
 import { getHighestOrgRoleSlug, getOrgRoleColor } from '@/roleColors'
 
-import { ref, reactive, computed, watch } from 'vue'
+import { ref, reactive, computed, useId, watch } from 'vue'
 import { router } from '@inertiajs/vue3'
 import { route } from 'ziggy-js'
 import { Ziggy } from '../../../ziggy'
@@ -16,6 +18,7 @@ const emit = defineEmits([
   'complete-operation',
   'cancel-operation',
 ])
+const briefingHeadingId = useId()
 
 const props = defineProps({
   operation: Object,
@@ -31,50 +34,24 @@ const props = defineProps({
     type: Boolean,
     default: false,
   },
+  standalone: Boolean,
 })
 
-const operation = props.operation ?? {}
-
-function cloneParticipant(participant) {
-  return {
-    ...participant,
-    user: participant?.user ? { ...participant.user } : participant?.user ?? null,
-    role: participant?.role ? { ...participant.role } : participant?.role ?? null,
-  }
-}
+const operation = computed(() => props.operation ?? {})
 
 function hasAssignedSlot(slot) {
   return typeof slot === 'string' && slot.trim() !== ''
 }
 
 const participantsList = computed(() => Array.isArray(props.participants) ? props.participants : [])
-const localParticipants = ref([])
 // The roster can hide assignments, while this prop includes the viewer's own signup.
 const currentParticipant = computed(() => props.currentParticipant ?? null)
-const participantsBySlotSafe = computed(() => {
-  return localParticipants.value.reduce((groups, participant) => {
-    const slotName = participant?.slot
-    if (!hasAssignedSlot(slotName)) {
-      return groups
-    }
-
-    if (!groups[slotName]) {
-      groups[slotName] = []
-    }
-
-    groups[slotName].push(participant)
-    return groups
-  }, {})
-})
-const unassignedParticipantsSafe = computed(() => {
-  return localParticipants.value.filter((participant) => !hasAssignedSlot(participant?.slot))
-})
-const canViewSlots = computed(() => !!operation?.permissions?.can_view_slots)
-const canAssignSlots = computed(() => !!operation?.permissions?.can_assign_slots)
+const canViewSlots = computed(() => !!operation.value.permissions?.can_view_slots)
+const canAssignSlots = computed(() => !!operation.value.permissions?.can_assign_slots)
 const canManageOperation = computed(() => !!props.canManageOperation)
 const transitionProcessing = computed(() => !!props.transitionProcessing)
-const participantCount = computed(() => Number(operation?.participants_count ?? localParticipants.value.length ?? 0))
-const hasSlotOptions = computed(() => Array.isArray(operation?.slots) && operation.slots.length > 0)
+const participantCount = computed(() => Number(props.operation?.participants_count ?? participantsList.value.length))
+const hasSlotOptions = computed(() => Array.isArray(operation.value.slots) && operation.value.slots.length > 0)
 const operationRoles = computed(() => {
   const { roles, slots } = props.operation ?? {}
 
@@ -96,6 +73,56 @@ const operationRoles = computed(() => {
     : []
 })
 
+const rosterColumns = computed(() => {
+  const assigned = operationRoles.value.map(role => ({
+    key: String(role.id),
+    name: role.role_display_name,
+    capacity: role.capacity,
+    members: [],
+  }))
+  const unassigned = { key: 'unassigned', members: [] }
+  const byId = new Map(assigned.map(group => [group.key, group]))
+  const byName = new Map(assigned.map(group => [group.name, group]))
+
+  for (const participant of participantsList.value) {
+    const slot = participant.slot
+    let group = byId.get(String(participant.role?.id ?? participant.operation_role_id)) ?? byName.get(slot)
+    if (!group && hasAssignedSlot(slot)) {
+      // Keep legacy assignments visible even if the slot no longer exists.
+      group = { key: `legacy:${slot}`, name: slot, capacity: null, members: [] }
+      byName.set(slot, group)
+      assigned.push(group)
+    }
+    const target = group ?? unassigned
+    target.members.push(participant)
+  }
+
+  return [
+    { key: 'assigned', label: 'Assigned', groups: assigned },
+    { key: 'unassigned', label: 'Unassigned', groups: [unassigned] },
+  ]
+})
+const unassignedCount = computed(() => rosterColumns.value[1].groups[0].members.length)
+const assignedCount = computed(() => participantsList.value.length - unassignedCount.value)
+const rosterCapacity = computed(() => {
+  const roles = operationRoles.value
+  if (!roles.length || roles.some(role => role.capacity == null)) return null
+
+  const total = roles.reduce((sum, role) => sum + role.capacity, 0)
+  const filled = roles.reduce((sum, role) => sum + Math.min(role.filled_count ?? 0, role.capacity), 0)
+  return { filled, total }
+})
+const openAssignmentOptions = computed(() => operationRoles.value
+  .filter(role => !role.is_full && (role.remaining_spots ?? 1) > 0)
+  .map(role => ({ label: roleCapacityLabel(role), value: String(role.id) })))
+const unassignedAnchor = computed(() => `operation-${operation.value.id}-unassigned`)
+
+function jumpToUnassigned() {
+  const section = document.getElementById(unassignedAnchor.value)
+  section?.focus({ preventScroll: true })
+  section?.scrollIntoView({ block: 'start' })
+}
+
 const calendarChoice = ref('')
 const calendarOptions = [
   { label: 'Add to Calendar', value: '' },
@@ -105,17 +132,17 @@ const calendarOptions = [
 ]
 
 const canAddToCalendar = computed(() => {
-  if (!operation?.starts_at) return false
+  if (!operation.value.starts_at) return false
 
-  return !['completed', 'canceled', 'in_progress'].includes(operation?.status ?? '')
+  return !['completed', 'canceled', 'in_progress'].includes(operation.value.status ?? '')
 })
 const canOpenRunTool = computed(() => {
-  return canManageOperation.value && ['published', 'in_progress'].includes(operation?.status ?? '')
+  return canManageOperation.value && ['published', 'in_progress'].includes(operation.value.status ?? '')
 })
-const canStartOperation = computed(() => canManageOperation.value && operation?.status === 'published')
-const canCompleteOperation = computed(() => canManageOperation.value && operation?.status === 'in_progress')
+const canStartOperation = computed(() => canManageOperation.value && operation.value.status === 'published')
+const canCompleteOperation = computed(() => canManageOperation.value && operation.value.status === 'in_progress')
 const canCancelOperation = computed(() => {
-  return canManageOperation.value && ['published', 'in_progress'].includes(operation?.status ?? '')
+  return canManageOperation.value && ['published', 'in_progress'].includes(operation.value.status ?? '')
 })
 
 function operationKindLabel(kind) {
@@ -139,8 +166,8 @@ function operationTitlePrefix(kind) {
 }
 
 const displayTitle = computed(() => {
-  const title = operation?.title ?? ''
-  const prefix = operationTitlePrefix(operation?.operation_type ?? operation?.operation_kind)
+  const title = operation.value.title ?? ''
+  const prefix = operationTitlePrefix(operation.value.operation_type ?? operation.value.operation_kind)
 
   return prefix ? `${prefix}: ${title}` : title
 })
@@ -152,18 +179,18 @@ function toCalendarUtcStamp(d) {
 
 const calendarBody = computed(() => {
   const parts = [
-    operation?.description,
-    operation?.extended_description ?? operation?.notes,
-    operation?.id ? route('operations.show', operation.id, Ziggy) : null,
+    operation.value.description,
+    operation.value.extended_description ?? operation.value.notes,
+    operation.value.id ? route('operations.show', operation.value.id, Ziggy) : null,
   ].filter(Boolean)
 
   return parts.join('\n\n')
 })
 
-const startDate = computed(() => toDate(operation?.starts_at))
+const startDate = computed(() => toDate(operation.value.starts_at))
 
 const endDate = computed(() => {
-  const end = toDate(operation?.ends_at)
+  const end = toDate(operation.value.ends_at)
   if (end) return end
   if (startDate.value) return new Date(startDate.value.getTime() + 60 * 60 * 1000)
 
@@ -171,7 +198,7 @@ const endDate = computed(() => {
 })
 
 const icsUrl = computed(() => {
-  const id = operation?.id
+  const id = operation.value.id
   if (!id) return null
 
   try {
@@ -192,7 +219,7 @@ const googleCalendarUrl = computed(() => {
 
   const params = new URLSearchParams({
     action: 'TEMPLATE',
-    text: operation?.title ?? `Operation #${operation?.id ?? ''}`,
+    text: operation.value.title ?? `Operation #${operation.value.id ?? ''}`,
     details: calendarBody.value,
     dates,
   })
@@ -206,7 +233,7 @@ const outlookWebUrl = computed(() => {
   const params = new URLSearchParams({
     path: '/calendar/action/compose',
     rru: 'addevent',
-    subject: operation?.title ?? `Operation #${operation?.id ?? ''}`,
+    subject: operation.value.title ?? `Operation #${operation.value.id ?? ''}`,
     body: calendarBody.value,
     startdt: startDate.value.toISOString(),
     enddt: endDate.value.toISOString(),
@@ -223,7 +250,7 @@ function openUrl(url) {
 }
 
 function acquireExternalOpenLock(kind) {
-  const id = operation?.id
+  const id = operation.value.id
   if (!id) return true
 
   const now = Date.now()
@@ -239,7 +266,7 @@ function acquireExternalOpenLock(kind) {
 }
 
 function acquireIcsDownloadLock() {
-  const id = operation?.id
+  const id = operation.value.id
   if (!id) return true
 
   const now = Date.now()
@@ -318,15 +345,15 @@ function formatTitle(value) {
 }
 
 function creatorName() {
-  return operation?.creator?.rsi_handle
-    ?? operation?.creator?.display_name
-    ?? operation?.creator?.name
+  return operation.value.creator?.rsi_handle
+    ?? operation.value.creator?.display_name
+    ?? operation.value.creator?.name
     ?? 'TBD'
 }
 
 function creatorAvatar() {
-  return operation?.creator?.discord_avatar
-    ?? operation?.creator?.avatar
+  return operation.value.creator?.discord_avatar
+    ?? operation.value.creator?.avatar
     ?? null
 }
 
@@ -335,13 +362,13 @@ function creatorInitial() {
 }
 
 const creatorRankLabel = computed(() => {
-  return operation?.creator?.rank_name
-    ?? operation?.creator?.rank
+  return operation.value.creator?.rank_name
+    ?? operation.value.creator?.rank
     ?? 'Operation Lead'
 })
 
 const creatorRankColor = computed(() => {
-  const creator = operation?.creator ?? null
+  const creator = operation.value.creator ?? null
   const roleCandidates = (creator?.roles ?? []).flatMap((role) => {
     if (typeof role === 'string') return [role]
 
@@ -427,7 +454,7 @@ function toDate(value) {
 }
 
 const statusVariant = computed(() => {
-  switch (operation.status) {
+  switch (operation.value.status) {
     case 'draft': return 'neutral'
     case 'published': return 'info'
     case 'in_progress': return 'primary'
@@ -442,17 +469,18 @@ const joinForm = reactive({
   slot: '',
   notes: '',
 })
-const managedSlotAssignments = reactive({})
+const editingRosterParticipantId = ref(null)
+const rosterRoleId = ref('')
 const slotUpdateParticipantId = ref(null)
 
 const participationLockedByStatus = computed(() => {
-  return ['completed', 'canceled'].includes(operation?.status ?? '')
+  return ['completed', 'canceled'].includes(operation.value.status ?? '')
 })
 
-const rsvpDeadlineDate = computed(() => toDate(operation?.rsvp_deadline))
-const operationStartDate = computed(() => toDate(operation?.starts_at))
+const rsvpDeadlineDate = computed(() => toDate(operation.value.rsvp_deadline))
+const operationStartDate = computed(() => toDate(operation.value.starts_at))
 
-const signUpCloseValue = computed(() => operation?.rsvp_deadline ?? operation?.starts_at ?? null)
+const signUpCloseValue = computed(() => operation.value.rsvp_deadline ?? operation.value.starts_at ?? null)
 
 const signUpCloseLeadMinutes = computed(() => {
   if (!operationStartDate.value || !signUpCloseValue.value) return null
@@ -482,7 +510,7 @@ const signUpsClosedByDeadline = computed(() => {
 })
 
 const signUpsClosedByStart = computed(() => {
-  if (operation?.status === 'in_progress') return true
+  if (operation.value.status === 'in_progress') return true
   if (!operationStartDate.value) return false
 
   return Date.now() >= operationStartDate.value.getTime()
@@ -509,15 +537,15 @@ const currentParticipantSlotChanged = computed(() => {
 })
 
 const participationStatusMessage = computed(() => {
-  if (operation?.status === 'completed') {
+  if (operation.value.status === 'completed') {
     return 'This operation is completed. Participation is locked.'
   }
 
-  if (operation?.status === 'canceled') {
+  if (operation.value.status === 'canceled') {
     return 'This operation was canceled. Participation is locked.'
   }
 
-  if (operation?.status === 'in_progress') {
+  if (operation.value.status === 'in_progress') {
     return currentParticipant.value
       ? 'This operation is underway. New sign-ups are closed and leaving is locked.'
       : 'This operation is underway. Sign-ups are closed.'
@@ -601,44 +629,6 @@ function payloadForSelectedRole(roleId) {
   }
 }
 
-function applyParticipantRoleChange(participantId, selectedRoleId) {
-  const role = findRoleById(selectedRoleId)
-  const usesPersistedRole = role && !String(role.id).startsWith('slot:')
-
-  localParticipants.value = localParticipants.value.map((participant) => {
-    if (Number(participant?.id) !== Number(participantId)) {
-      return participant
-    }
-
-    return {
-      ...participant,
-      slot: role?.role_display_name ?? null,
-      operation_role_id: usesPersistedRole ? role.id : null,
-      role: usesPersistedRole ? { ...role } : null,
-    }
-  })
-}
-
-watch(
-  participantsList,
-  (participants) => {
-    localParticipants.value = participants.map((participant) => cloneParticipant(participant))
-    const activeParticipantIds = new Set()
-
-    localParticipants.value.forEach((participant) => {
-      activeParticipantIds.add(String(participant.id))
-      managedSlotAssignments[participant.id] = roleIdForParticipant(participant)
-    })
-
-    Object.keys(managedSlotAssignments).forEach((participantId) => {
-      if (!activeParticipantIds.has(String(participantId))) {
-        delete managedSlotAssignments[participantId]
-      }
-    })
-  },
-  { immediate: true }
-)
-
 watch(
   currentParticipant,
   (p) => {
@@ -664,7 +654,7 @@ async function join() {
   joinProcessing.value = true
 
   router.post(
-    route('operations.join', operation.id, Ziggy),
+    route('operations.join', operation.value.id, Ziggy),
     {
       ...payloadForSelectedRole(joinForm.roleId),
       notes: joinForm.notes,
@@ -694,7 +684,7 @@ async function updateOwnSlot() {
 
   router.post(
     route('operations.participants.slot', {
-      operation: operation.id,
+      operation: operation.value.id,
       participant: currentParticipant.value.id,
     }, Ziggy),
     {
@@ -728,7 +718,7 @@ function confirmLeave({ close }) {
   joinProcessing.value = true
 
   router.post(
-    route('operations.leave', operation.id, Ziggy),
+    route('operations.leave', operation.value.id, Ziggy),
     {},
     {
       preserveScroll: true,
@@ -748,35 +738,57 @@ function confirmLeave({ close }) {
   )
 }
 
-function selectedSlotForParticipant(participant) {
-  return managedSlotAssignments[participant.id] ?? roleIdForParticipant(participant)
+function canEditRosterRow(participant) {
+  return canAssignSlots.value && !participationLockedByStatus.value
+    && (Boolean(participantRoleLabel(participant)) || openAssignmentOptions.value.length > 0)
+}
+
+function toggleRosterEditor(participant) {
+  if (slotUpdateParticipantId.value || !canEditRosterRow(participant)) return
+
+  editingRosterParticipantId.value = editingRosterParticipantId.value === participant.id ? null : participant.id
+  rosterRoleId.value = rosterSelectionFor(participant)
+}
+
+function rosterSelectionFor(participant) {
+  return roleIdForParticipant(participant) || (hasAssignedSlot(participant.slot) ? `legacy:${participant.slot}` : '')
+}
+
+function rosterRoleOptions(participant) {
+  const currentRoleId = rosterSelectionFor(participant)
+
+  return [
+    { label: 'Unassigned', value: '' },
+    ...(currentRoleId ? [{ label: participantRoleLabel(participant), value: currentRoleId }] : []),
+    ...openAssignmentOptions.value.filter(option => option.value !== currentRoleId),
+  ]
 }
 
 function participantSlotChanged(participant) {
-  return String(selectedSlotForParticipant(participant) ?? '') !== String(roleIdForParticipant(participant) ?? '')
+  return rosterRoleId.value !== rosterSelectionFor(participant)
 }
 
 async function updateParticipantSlot(participant) {
-  if (!participant?.id) return
-  if (!canAssignSlots.value) return
+  if (editingRosterParticipantId.value !== participant.id || !canEditRosterRow(participant)) return
   if (slotUpdateParticipantId.value) return
   if (!participantSlotChanged(participant)) return
+  if (!rosterRoleOptions(participant).some(option => option.value === rosterRoleId.value)) return
 
   slotUpdateParticipantId.value = participant.id
 
   router.post(
     route('operations.participants.slot', {
-      operation: operation.id,
+      operation: operation.value.id,
       participant: participant.id,
     }, Ziggy),
     {
-      ...payloadForSelectedRole(selectedSlotForParticipant(participant)),
+      ...payloadForSelectedRole(rosterRoleId.value),
     },
     {
       preserveScroll: true,
       preserveState: true,
       onSuccess: () => {
-        applyParticipantRoleChange(participant.id, selectedSlotForParticipant(participant))
+        editingRosterParticipantId.value = null
       },
       onError: (errors) => {
         window.hzNotifyError({
@@ -812,6 +824,11 @@ function participantRoleLabel(participant) {
   return participant?.role?.role_display_name ?? participant?.slot ?? null
 }
 
+function rosterStatus(participant) {
+  const status = participant.attendance_status
+  return status && status !== 'signed_up' ? formatTitle(status) : ''
+}
+
 function branchLogoSrc(branch) {
   switch (branch) {
     case 'defence': return '/images/Horizon_Defence_Logo.png'
@@ -823,12 +840,12 @@ function branchLogoSrc(branch) {
 }
 
 const selectedSquadrons = computed(() => {
-  if (Array.isArray(operation?.selected_squadrons) && operation.selected_squadrons.length) {
-    return operation.selected_squadrons
+  if (Array.isArray(operation.value.selected_squadrons) && operation.value.selected_squadrons.length) {
+    return operation.value.selected_squadrons
   }
 
-  return typeof operation?.squadron_name === 'string' && operation.squadron_name.trim()
-    ? operation.squadron_name.split(',').map((name) => ({ id: null, name: name.trim(), emblem_url: null, emblem: null })).filter((squadron) => squadron.name)
+  return typeof operation.value.squadron_name === 'string' && operation.value.squadron_name.trim()
+    ? operation.value.squadron_name.split(',').map((name) => ({ id: null, name: name.trim(), emblem_url: null, emblem: null })).filter((squadron) => squadron.name)
     : []
 })
 
@@ -841,39 +858,28 @@ function squadronEmblemSrc(squadron) {
 }
 
 const operationImageSrc = computed(() => {
-  return operation?.media_image?.medium_url
-    ?? operation?.media_image?.url
+  return operation.value.media_image?.medium_url
+    ?? operation.value.media_image?.url
     ?? null
-})
-
-const hasMetaInformation = computed(() => {
-  return !!(
-    operation.start_location
-    || operation.operation_location
-    || operation.branch
-    || operation.squadron_name
-    || operation.gameplay_type
-    || operation.type
-  )
 })
 
 function emitEditOperation() {
   if (!canManageOperation.value || transitionProcessing.value) return
 
-  emit('edit-operation', operation)
+  emit('edit-operation', operation.value)
 }
 
 function emitStartOperation() {
   if (!canStartOperation.value || transitionProcessing.value) return
 
-  emit('start-operation', operation)
+  emit('start-operation', operation.value)
 }
 
 function emitCompleteOperation(outcome = 'success') {
   if (!canCompleteOperation.value || transitionProcessing.value) return
 
   emit('complete-operation', {
-    operation,
+    operation: operation.value,
     outcome,
   })
 }
@@ -881,119 +887,86 @@ function emitCompleteOperation(outcome = 'success') {
 function emitCancelOperation() {
   if (!canCancelOperation.value || transitionProcessing.value) return
 
-  emit('cancel-operation', operation)
+  emit('cancel-operation', operation.value)
 }
 </script>
 
 <template>
-  <div class="space-y-6 p-5 md:p-6">
-    <section class="hz-surface-welcome relative rounded-[2rem] border border-white/[0.055]">
+  <div :class="{ 'p-3 sm:p-5': !standalone }">
+    <section class="hz-surface-welcome relative rounded-md border border-white/[0.055]">
       <div class="pointer-events-none absolute inset-0 opacity-20">
         <div class="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
         <div class="absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
       </div>
 
-      <div class="relative p-5 md:p-6">
-        <div class="grid gap-8 xl:grid-cols-[16rem_minmax(0,1fr)]">
-        <aside class="space-y-5 xl:border-r xl:border-white/[0.055] xl:pr-8">
-          <section>
-            <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-              Operation Leader
-            </div>
+      <div class="relative space-y-5 p-4 sm:p-6">
+        <header class="space-y-3">
+          <h1 :class="standalone ? 'break-words text-2xl font-black tracking-tight text-horizon-white md:text-3xl' : 'sr-only'">{{ displayTitle }}</h1>
+          <div class="flex flex-wrap items-center gap-2">
+            <span v-if="standalone" class="text-xs font-bold uppercase tracking-[0.18em] text-text-secondary">
+              {{ operationKindLabel(operation.operation_type ?? operation.operation_kind) }}
+            </span>
+            <ProgressPill :variant="statusVariant" size="sm">{{ formatTitle(operation.status) }}</ProgressPill>
+            <HorizonBadge variant="muted" size="xs" uppercase>{{ formatTitle(operation.visibility ?? 'open') }}</HorizonBadge>
+            <HorizonBadge variant="muted" size="xs">{{ participantCount }} joined</HorizonBadge>
+          </div>
+        </header>
 
-            <div class="mt-4 flex flex-col items-center text-center">
-                <img
-                  v-if="creatorAvatar()"
-                  :src="creatorAvatar()"
-                  :alt="creatorName()"
-                  class="h-28 w-28 rounded-full border border-white/10 object-cover shadow-[0_16px_34px_rgb(0_0_0/0.28)]"
-                  loading="lazy"
-                />
-                <div
-                  v-else
-                  class="flex h-28 w-28 items-center justify-center rounded-full border border-white/10 bg-white/[0.05] text-3xl font-black text-horizon-white shadow-[0_16px_34px_rgb(0_0_0/0.28)]"
-                >
-                  {{ creatorInitial() }}
-                </div>
-
-              <div
-                class="mt-4 text-sm font-black uppercase tracking-[0.08em] text-horizon-white"
-                :style="creatorRankColor ? { color: creatorRankColor } : undefined"
-              >
-                {{ creatorName() }}
+        <div class="@container">
+          <div class="grid items-start gap-3 @min-[48rem]:grid-cols-[minmax(0,1fr)_minmax(16rem,22rem)]">
+            <dl class="grid gap-x-4 gap-y-3 rounded-md border border-white/[0.08] bg-white/[0.022] p-4 @min-[20rem]:grid-cols-2">
+              <div class="min-w-0">
+                <dt class="text-xs font-bold uppercase tracking-wider text-text-muted">Starts</dt>
+                <dd class="mt-1 text-sm font-bold text-horizon-white">{{ formatLocal(operation.starts_at) }}</dd>
+                <dd class="mt-0.5 text-xs text-text-secondary">{{ formatUTC(operation.starts_at) }}</dd>
+                <dd v-if="operation.ends_at" class="mt-1 text-xs text-text-secondary">Ends {{ formatLocal(operation.ends_at) }}</dd>
               </div>
-
-              <div
-                class="mt-1 text-[11px] font-semibold uppercase tracking-[0.18em] text-[color:var(--horizon-text-secondary)]"
-                :style="creatorRankColor ? { color: creatorRankColor } : undefined"
-              >
-                {{ creatorRankLabel }}
+              <div class="min-w-0">
+                <dt class="text-xs font-bold uppercase tracking-wider text-text-muted">Rally Point</dt>
+                <dd class="mt-1 break-words text-sm font-bold text-horizon-white">{{ operation.start_location || operation.operation_location || 'TBD' }}</dd>
+                <dd v-if="operation.start_location && operation.operation_location && operation.start_location !== operation.operation_location" class="mt-1 break-words text-xs text-text-secondary">
+                  Operation location: {{ operation.operation_location }}
+                </dd>
               </div>
-            </div>
-          </section>
-
-          <section v-if="canManageOperation || canAddToCalendar" class="space-y-3 border-t border-white/[0.055] pt-5">
-            <div v-if="canManageOperation" class="space-y-2">
-              <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-                Officer Tools
+              <div class="min-w-0">
+                <dt class="text-xs font-bold uppercase tracking-wider text-text-muted">Sign-ups Close</dt>
+                <dd class="mt-1 text-sm font-bold text-horizon-white">{{ signUpCloseSummary }}</dd>
+                <dd v-if="signUpCloseValue" class="mt-0.5 text-xs text-text-secondary">{{ formatLocal(signUpCloseValue) }}</dd>
+                <dd v-if="signUpCloseValue" class="mt-0.5 text-xs text-text-secondary">{{ formatUTC(signUpCloseValue) }}</dd>
               </div>
-
-              <HorizonButton
-                variant="ghost"
-                class="w-full"
-                :disabled="transitionProcessing"
-                @click="emitEditOperation"
-              >
-                Edit Operation
-              </HorizonButton>
-
-              <a v-if="canOpenRunTool" :href="route('operations.run', operation.id, Ziggy)" class="block">
-                <HorizonButton variant="outline" class="w-full">
-                  Open Run Tool
-                </HorizonButton>
-              </a>
-
-            </div>
-
-            <div v-if="canAddToCalendar" class="space-y-2">
-              <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-                Calendar
+              <div>
+                <dt class="text-xs font-bold uppercase tracking-wider text-text-muted">Strictness</dt>
+                <dd class="mt-1 text-sm font-bold text-horizon-white">{{ formatTitle(operation.operation_strictness ?? 'normal') }}</dd>
+                <dd class="mt-0.5 text-xs text-text-secondary">Voice and deployment expectations</dd>
               </div>
-              <HorizonSelect v-model="calendarChoice" :options="calendarOptions" size="sm" />
-            </div>
+            </dl>
 
-            <div class="space-y-3 border-t border-white/[0.055] pt-4">
-              <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
+            <section aria-label="Your participation" class="min-w-0 space-y-3 rounded-md border border-[color:var(--horizon-sunset-blue)]/35 bg-[color:var(--horizon-sunset-blue)]/8 p-4">
+              <h2 class="text-xs font-bold uppercase tracking-[0.16em] text-text-secondary">
                 Your Status
-              </div>
+              </h2>
 
               <p
                 v-if="participationStatusMessage"
-                class="rounded-2xl border border-white/[0.055] bg-white/[0.03] px-3 py-2 text-xs text-text-secondary"
+                class="rounded-[14px] border border-white/[0.055] bg-white/[0.03] px-3 py-2 text-xs text-text-secondary"
               >
                 {{ participationStatusMessage }}
               </p>
 
               <template v-if="currentParticipant">
-                <div class="text-2xl font-black text-horizon-white">
-                  Joined
-                </div>
-
                 <p class="text-sm text-text-secondary">
-                  You are signed up with status
-                  <strong class="text-horizon-white">{{ formatTitle(currentParticipant.attendance_status) }}</strong>.
+                  <strong class="text-base text-horizon-white">{{ formatTitle(currentParticipant.attendance_status || 'signed_up') }}</strong>
                   <template v-if="participantRoleLabel(currentParticipant)">
-                    Your current slot is
-                    <strong class="text-horizon-white">{{ participantRoleLabel(currentParticipant) }}</strong>.
+                    &middot; {{ participantRoleLabel(currentParticipant) }}
                   </template>
                 </p>
 
                 <div v-if="hasSlotOptions && canUpdateParticipation && !canAssignSlots" class="space-y-3">
                   <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Your Role Request</div>
-                  <HorizonSelect v-model="joinForm.roleId" :options="roleOptionsFor(roleIdForParticipant(currentParticipant))" size="sm" />
+                  <HorizonSelect v-model="joinForm.roleId" :options="roleOptionsFor(roleIdForParticipant(currentParticipant))" aria-label="Your role request" size="sm" />
                   <HorizonButton
                     variant="outline"
-                    class="w-full"
+                    size="sm"
                     :disabled="slotUpdateParticipantId === currentParticipant.id || !currentParticipantSlotChanged"
                     @click="updateOwnSlot"
                   >
@@ -1002,7 +975,7 @@ function emitCancelOperation() {
                 </div>
 
                 <div v-if="canLeaveOperation">
-                  <HorizonButton variant="outline" class="w-full" :disabled="joinProcessing" @click="askLeave">
+                  <HorizonButton variant="ghost" size="sm" :disabled="joinProcessing" @click="askLeave">
                     Leave Operation
                   </HorizonButton>
                 </div>
@@ -1013,27 +986,78 @@ function emitCancelOperation() {
               </template>
 
               <template v-else>
-                <div class="text-2xl font-black text-horizon-white">
-                  Not Joined
-                </div>
-
-                <p class="text-sm text-text-secondary">
-                  Join this {{ operationKindLabel(operation.operation_type ?? operation.operation_kind).toLowerCase() }} when you are ready to deploy.
-                </p>
+                <p class="text-base font-bold text-horizon-white">{{ canJoinOperation ? 'Not signed up' : 'Sign-ups closed' }}</p>
 
                 <div v-if="canJoinOperation" class="space-y-3">
                   <div v-if="hasSlotOptions" class="space-y-2">
                     <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Requested Role</div>
-                    <HorizonSelect v-model="joinForm.roleId" :options="roleOptionsFor()" size="sm" />
+                    <HorizonSelect v-model="joinForm.roleId" :options="roleOptionsFor()" aria-label="Requested role" size="sm" />
                   </div>
 
-                  <HorizonButton variant="primary" class="w-full" :disabled="joinProcessing" @click="join">
+                  <HorizonButton variant="primary" size="sm" :disabled="joinProcessing" @click="join">
                     {{ joinProcessing ? 'Joining…' : 'Join Operation' }}
                   </HorizonButton>
                 </div>
               </template>
 
-              <div v-if="participantsList.length" class="space-y-3 border-t border-white/[0.055] pt-4">
+            </section>
+          </div>
+        </div>
+
+        <section aria-label="Operation leader and tools" class="flex flex-wrap items-center justify-between gap-3 border-y border-white/[0.08] py-3">
+          <div class="flex min-w-0 items-center gap-3">
+            <img v-if="creatorAvatar()" :src="creatorAvatar()" alt="" class="size-10 shrink-0 rounded-md border border-white/10 object-cover" loading="lazy" />
+            <div v-else aria-hidden="true" class="grid size-10 shrink-0 place-items-center rounded-md border border-white/10 bg-white/[0.05] font-black text-horizon-white">
+              {{ creatorInitial() }}
+            </div>
+            <div class="min-w-0">
+              <p class="text-xs font-bold uppercase tracking-wider text-text-muted">Operation Leader</p>
+              <p class="break-words text-sm font-bold text-horizon-white" :style="creatorRankColor ? { color: creatorRankColor } : undefined">{{ creatorName() }}</p>
+              <p class="text-xs text-text-secondary">{{ creatorRankLabel }}</p>
+            </div>
+          </div>
+          <div v-if="canManageOperation || canAddToCalendar" class="flex flex-wrap items-center gap-2">
+            <HorizonSelect v-if="canAddToCalendar" v-model="calendarChoice" :options="calendarOptions" aria-label="Add operation to calendar" size="sm" class="min-w-36" />
+            <HorizonButton v-if="canManageOperation" variant="ghost" size="sm" :disabled="transitionProcessing" @click="emitEditOperation">Edit Operation</HorizonButton>
+            <a v-if="canManageOperation && canOpenRunTool" :href="route('operations.run', operation.id, Ziggy)" class="hz-btn hz-btn-sm hz-btn-ghost min-h-9 rounded-md">Open Run Tool</a>
+          </div>
+        </section>
+
+        <section :aria-labelledby="briefingHeadingId" class="min-w-0 space-y-3">
+          <h2 :id="briefingHeadingId" class="hz-title-lg">Briefing</h2>
+          <div v-if="operation.branch || selectedSquadrons.length || operation.gameplay_type || operation.type" class="flex flex-wrap items-center gap-x-4 gap-y-2 text-xs text-text-secondary">
+            <span v-if="operation.branch" class="inline-flex items-center gap-2">
+              <img v-if="branchLogoSrc(operation.branch)" :src="branchLogoSrc(operation.branch)" alt="" class="size-5 object-contain" loading="lazy" />
+              {{ formatTitle(operation.branch) }}
+            </span>
+            <span v-for="squadron in selectedSquadrons" :key="squadron.id ?? squadron.name" class="inline-flex items-center gap-2">
+              <img v-if="squadronEmblemSrc(squadron)" :src="squadronEmblemSrc(squadron)" alt="" class="size-5 rounded-md object-cover" loading="lazy" />
+              {{ squadron.name }}
+            </span>
+            <span v-if="operation.gameplay_type || operation.type">{{ formatTitle(operation.gameplay_type ?? operation.type) }}</span>
+          </div>
+          <div class="max-w-[76ch] space-y-3 text-sm leading-7 text-text-secondary">
+            <p v-if="operation.description" class="whitespace-pre-line wrap-anywhere">{{ operation.description }}</p>
+            <p v-if="operation.extended_description || operation.notes" class="whitespace-pre-line wrap-anywhere">{{ operation.extended_description ?? operation.notes }}</p>
+            <p v-if="!operation.description && !operation.extended_description && !operation.notes">No briefing has been posted yet.</p>
+          </div>
+          <HorizonDisclosure>
+            <template #label>Deployment Reminders</template>
+            <div class="space-y-2 px-3 pt-3 text-sm leading-6 text-text-secondary">
+              <p>Use the sign-up button to join. Be at the designated location and in the voice channel at least 10 minutes before start.</p>
+              <p>Add the operation leader to your contacts before deployment.</p>
+            </div>
+          </HorizonDisclosure>
+          <img
+            v-if="operationImageSrc"
+            :src="operationImageSrc"
+            :alt="operation.media_image?.alt_text || operation.title"
+            class="mx-auto max-h-80 max-w-full rounded-md object-contain"
+            loading="lazy"
+          />
+        </section>
+
+        <section v-if="!canViewSlots && participantsList.length" aria-label="Signed-up players" class="space-y-3 border-t border-white/[0.055] pt-4">
                 <div class="flex items-center justify-between gap-3">
                   <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
                     Signed Up
@@ -1047,18 +1071,18 @@ function emitCancelOperation() {
                   <div
                     v-for="participant in participantsList"
                     :key="`simple-roster-${participant.id}`"
-                    class="flex items-center gap-3 rounded-2xl border border-white/[0.055] bg-white/[0.03] px-3 py-2"
+                    class="flex items-center gap-3 rounded-[14px] border border-white/[0.055] bg-white/[0.03] px-3 py-2"
                   >
                     <img
                       v-if="participantAvatar(participant)"
                       :src="participantAvatar(participant)"
                       :alt="participantName(participant)"
-                      class="h-9 w-9 rounded-full object-cover"
+                      class="h-9 w-9 rounded-md object-cover"
                       loading="lazy"
                     />
                     <div
                       v-else
-                      class="flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.08] bg-white/[0.03] text-xs font-black text-horizon-white"
+                      class="flex h-9 w-9 items-center justify-center rounded-md border border-white/[0.08] bg-white/[0.03] text-xs font-black text-horizon-white"
                     >
                       {{ participantInitial(participant) }}
                     </div>
@@ -1070,323 +1094,109 @@ function emitCancelOperation() {
                     </div>
                   </div>
                 </div>
-              </div>
-            </div>
-          </section>
-        </aside>
+        </section>
 
-        <main class="min-w-0 divide-y divide-white/[0.055]">
-          <div class="min-w-0 pb-6">
-            <div class="flex flex-wrap items-center gap-2">
-              <span class="text-xs font-bold uppercase tracking-[0.2em] text-[color:var(--horizon-text-secondary)]">
-                {{ operationKindLabel(operation.operation_type ?? operation.operation_kind) }}
-              </span>
-              <span class="text-xs text-text-muted">•</span>
-              <ProgressPill :variant="statusVariant" size="sm">
-                {{ formatTitle(operation.status) }}
-              </ProgressPill>
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.03] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-text-secondary">
-                {{ formatTitle(operation.visibility ?? 'open') }}
-              </span>
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.03] px-3 py-1 text-[11px] font-bold uppercase tracking-[0.18em] text-text-secondary">
-                {{ participantCount }} joined
-              </span>
-            </div>
-
-            <h1 class="mt-3 text-2xl font-black tracking-tight text-horizon-white md:text-3xl">
-              {{ displayTitle }}
-            </h1>
-
-            <div class="mt-4 flex flex-wrap gap-x-5 gap-y-2 text-sm text-text-secondary">
-              <span v-if="operation.branch" class="inline-flex items-center gap-2">
-                <img
-                  v-if="branchLogoSrc(operation.branch)"
-                  :src="branchLogoSrc(operation.branch)"
-                  :alt="formatTitle(operation.branch)"
-                  class="h-5 w-5 object-contain"
-                  loading="lazy"
-                />
-                <span>{{ formatTitle(operation.branch) }}</span>
-              </span>
-
-              <template v-if="selectedSquadrons.length">
-                <span
-                  v-for="squadron in selectedSquadrons"
-                  :key="`hero-squadron-${squadron.id ?? squadron.name}`"
-                  class="inline-flex items-center gap-2"
-                >
-                  <img
-                    v-if="squadronEmblemSrc(squadron)"
-                    :src="squadronEmblemSrc(squadron)"
-                    :alt="`${squadron.name} emblem`"
-                    class="h-5 w-5 rounded-full object-cover"
-                    loading="lazy"
-                  />
-                  <span>{{ squadron.name }}</span>
-                </span>
-              </template>
-
-              <span v-if="operation.gameplay_type || operation.type">
-                {{ formatTitle(operation.gameplay_type ?? operation.type) }}
-              </span>
-            </div>
-          </div>
-
-          <section
-            v-if="operationImageSrc"
-            class="relative z-0 overflow-hidden pt-6"
-          >
-            <img
-              :src="operationImageSrc"
-              :alt="operation.media_image?.alt_text || operation.title"
-              class="max-h-[520px] w-full object-contain"
-              loading="lazy"
-            />
-          </section>
-
-          <section class="grid gap-6 pt-6 md:grid-cols-2 xl:grid-cols-3">
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">When</div>
-              <div class="mt-2 text-sm font-semibold text-horizon-white">{{ formatLocal(operation.starts_at) }}</div>
-              <div class="mt-1 text-xs text-text-secondary">{{ formatUTC(operation.starts_at) }}</div>
-            </div>
-
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Where</div>
-              <div class="mt-2 text-sm font-semibold text-horizon-white">
-                {{ operation.operation_location || operation.start_location || 'TBD' }}
-              </div>
-              <div
-                v-if="operation.operation_location && operation.start_location && operation.operation_location !== operation.start_location"
-                class="mt-1 text-xs text-text-secondary"
+          <section v-if="canViewSlots" aria-label="Roster assignments" class="@container space-y-4 border-t border-white/[0.055] pt-5">
+            <h2 class="hz-title-lg">Roster Assignments</h2>
+            <div class="flex flex-wrap items-center gap-2" aria-live="polite">
+              <HorizonBadge variant="muted">{{ participantCount }} signed up</HorizonBadge>
+              <HorizonBadge variant="muted">
+                {{ rosterCapacity ? `${rosterCapacity.filled}/${rosterCapacity.total} role slots filled` : `${assignedCount} assigned` }}
+              </HorizonBadge>
+              <HorizonBadge v-if="unassignedCount" variant="warning">{{ unassignedCount }} unassigned</HorizonBadge>
+              <HorizonButton
+                v-if="unassignedCount"
+                type="button"
+                variant="ghost"
+                size="xs"
+                class="@min-[42rem]:hidden"
+                :aria-controls="unassignedAnchor"
+                @click="jumpToUnassigned"
               >
-                Start point: {{ operation.start_location }}
-              </div>
+                Jump to unassigned
+              </HorizonButton>
             </div>
 
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Strictness</div>
-              <div class="mt-2 text-sm font-semibold text-horizon-white">{{ formatTitle(operation.operation_strictness ?? 'normal') }}</div>
-              <div class="mt-1 text-xs text-text-secondary">Voice and deployment expectations</div>
-            </div>
-
-            <div>
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Sign-ups Close</div>
-              <div class="mt-2 text-sm font-semibold" :class="signUpCloseValue ? 'text-horizon-white' : 'text-text-secondary'">
-                {{ signUpCloseSummary }}
-              </div>
-              <div v-if="signUpCloseValue" class="mt-1 text-xs text-text-secondary">
-                {{ formatLocal(signUpCloseValue) }}
-              </div>
-              <div v-if="signUpCloseValue" class="mt-1 text-xs text-text-secondary">
-                {{ formatUTC(signUpCloseValue) }}
-              </div>
-            </div>
-
-            <div v-if="hasMetaInformation">
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Overview</div>
-              <div class="mt-2 space-y-1 text-sm text-text-secondary">
-                <div v-if="operation.branch" class="flex items-center gap-2">
-                  <img
-                    v-if="branchLogoSrc(operation.branch)"
-                    :src="branchLogoSrc(operation.branch)"
-                    :alt="formatTitle(operation.branch)"
-                    class="h-4 w-4 object-contain"
-                    loading="lazy"
-                  />
-                  <span class="font-semibold text-horizon-white">{{ formatTitle(operation.branch) }}</span>
-                  </div>
-                <div v-if="selectedSquadrons.length" class="space-y-1">
-                  <div
-                    v-for="squadron in selectedSquadrons"
-                    :key="`overview-squadron-${squadron.id ?? squadron.name}`"
-                    class="flex items-center gap-2"
-                  >
-                    <img
-                      v-if="squadronEmblemSrc(squadron)"
-                      :src="squadronEmblemSrc(squadron)"
-                      :alt="`${squadron.name} emblem`"
-                      class="h-4 w-4 rounded-full object-cover"
-                      loading="lazy"
-                    />
-                    <span>{{ squadron.name }}</span>
-                  </div>
-                </div>
-                <div v-if="operation.gameplay_type || operation.type">{{ formatTitle(operation.gameplay_type ?? operation.type) }}</div>
-                <div v-if="operation.ends_at">Ends {{ formatLocal(operation.ends_at) }}</div>
-              </div>
-            </div>
-          </section>
-
-          <section class="pt-6">
-            <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-              Description
-            </div>
-
-            <div class="mt-4 space-y-4">
-              <p v-if="operation.description" class="whitespace-pre-line text-sm leading-7 text-text-secondary">
-                {{ operation.description }}
-              </p>
-
-              <p
-                v-if="operation.extended_description || operation.notes"
-                class="whitespace-pre-line border-t border-white/[0.055] pt-4 text-sm leading-7 text-text-secondary"
+            <div class="grid items-start gap-4 @min-[42rem]:grid-cols-[minmax(0,1.2fr)_minmax(0,1fr)]">
+              <section
+                v-for="column in rosterColumns"
+                :id="column.key === 'unassigned' ? unassignedAnchor : null"
+                :key="column.key"
+                :tabindex="column.key === 'unassigned' ? -1 : null"
+                class="hz-surface-welcome min-w-0 scroll-mt-4 rounded-md border border-white/[0.055] p-4"
               >
-                {{ operation.extended_description ?? operation.notes }}
-              </p>
-
-              <div class="border-t border-white/[0.055] pt-4 space-y-4">
-                <p class="whitespace-pre-line text-sm leading-7 text-text-secondary">
-                  If you want to join, please use the signup button. Make sure your character is at the designated location and you are in the voice channel at least 10 minutes before the operation starts.
+                <h3 class="text-sm font-bold text-horizon-white">{{ column.label }}</h3>
+                <p v-if="column.key === 'unassigned' && unassignedCount && rosterCapacity && !openAssignmentOptions.length" class="mt-2 text-xs text-text-secondary">
+                  All role slots are full.
                 </p>
+                <p v-if="!column.groups.length" class="mt-3 text-sm text-text-secondary">No roles defined.</p>
 
-                <p class="whitespace-pre-line text-sm font-semibold leading-7 text-horizon-white">
-                  For optimal deployment, please have OP Leader added to your contact list beforehand.
-                </p>
-              </div>
-            </div>
-          </section>
-
-          <section v-if="canViewSlots" class="pt-6">
-            <div class="flex items-center justify-between gap-3">
-              <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-                Players
-              </div>
-              <div class="text-sm font-semibold text-horizon-white">
-                {{ participantCount }} joined
-              </div>
-            </div>
-
-              <div class="mt-4 max-h-72 space-y-1 overflow-y-auto pr-1">
                 <div
-                  v-for="p in participantsList"
-                  :key="p.id"
-                  class="flex items-center justify-between gap-3 border-t border-white/[0.055] px-1 py-3 first:border-t-0"
+                  v-for="group in column.groups"
+                  :key="group.key"
+                  class="mt-3 border-t border-white/[0.055] pt-3"
                 >
-                  <div class="flex min-w-0 items-center gap-3">
-                    <img
-                    v-if="participantAvatar(p)"
-                    :src="participantAvatar(p)"
-                    :alt="participantName(p)"
-                    class="h-8 w-8 shrink-0 rounded-full object-cover"
-                    loading="lazy"
-                  />
-                  <div
-                    v-else
-                    class="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-white/[0.05] text-xs font-bold text-horizon-white"
-                  >
-                    {{ participantInitial(p) }}
+                  <div v-if="group.name" class="flex items-baseline justify-between gap-2 text-sm">
+                    <h4 class="min-w-0 break-words font-semibold text-horizon-white">{{ group.name }}</h4>
+                    <span class="shrink-0 text-xs tabular-nums text-text-secondary">
+                      {{ group.capacity == null ? `${group.members.length} assigned` : `${group.members.length}/${group.capacity}` }}
+                    </span>
                   </div>
-                  <div class="min-w-0">
-                    <div class="truncate text-sm font-semibold text-horizon-white">
-                      {{ participantName(p) }}
-                    </div>
-                  </div>
-                </div>
 
-                <span class="shrink-0 text-xs text-text-muted">
-                  {{ participantRoleLabel(p) ?? '—' }}
-                </span>
-              </div>
-
-                <div v-if="!participantsList.length" class="rounded-[1rem] border border-dashed border-white/[0.08] px-4 py-5 text-sm text-text-secondary">
-                  No participants yet.
-                </div>
-              </div>
-            </section>
-
-          <section v-if="canViewSlots" class="space-y-4 pt-6">
-            <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
-              Roster Assignments
-            </div>
-
-            <div v-if="(operation.slots || []).length" class="space-y-4">
-              <div v-for="slotName in operation.slots" :key="slotName" class="border-t border-white/[0.055] pt-4 first:border-t-0 first:pt-0">
-                <div class="flex items-center justify-between text-sm">
-                  <span class="font-semibold text-horizon-white">{{ slotName }}</span>
-                  <span class="text-xs text-text-muted">{{ (participantsBySlotSafe[slotName] || []).length }}</span>
-                </div>
-
-                <div class="mt-3 space-y-2">
-                  <div
-                    v-for="p in participantsBySlotSafe[slotName] || []"
-                    :key="p.id"
-                    class="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.04] px-1 py-3 first:border-t-0"
-                  >
-                    <div class="flex min-w-0 items-center gap-2">
-                      <img v-if="participantAvatar(p)" :src="participantAvatar(p)" :alt="participantName(p)" class="h-6 w-6 shrink-0 rounded-full object-cover" loading="lazy" />
-                      <div v-else class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.05] text-[10px] font-bold text-horizon-white">{{ participantInitial(p) }}</div>
-                      <span class="truncate text-sm text-horizon-white">{{ participantName(p) }}</span>
-                    </div>
-
-                    <div class="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-                      <span class="shrink-0 text-xs text-text-muted">{{ formatTitle(p.attendance_status) }}</span>
-
-                      <template v-if="canAssignSlots">
-                        <div class="w-full sm:min-w-[12rem]">
-                          <HorizonSelect v-model="managedSlotAssignments[p.id]" :options="roleOptionsFor(roleIdForParticipant(p))" size="sm" />
+                  <ul v-if="group.members.length" class="mt-1 divide-y divide-white/[0.04]">
+                    <li v-for="p in group.members" :key="p.id" class="py-1.5">
+                      <div class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1">
+                        <div class="flex min-w-0 items-center gap-2">
+                          <img v-if="participantAvatar(p)" :src="participantAvatar(p)" alt="" class="h-6 w-6 shrink-0 rounded-md object-cover" loading="lazy" />
+                          <span v-else aria-hidden="true" class="flex h-6 w-6 shrink-0 items-center justify-center rounded-md bg-white/[0.05] text-[10px] font-bold text-horizon-white">{{ participantInitial(p) }}</span>
+                          <span class="min-w-0 break-words text-sm text-horizon-white">{{ participantName(p) }}</span>
                         </div>
-                        <HorizonButton
-                          variant="outline"
-                          size="sm"
-                          :disabled="slotUpdateParticipantId === p.id || !participantSlotChanged(p)"
-                          @click="updateParticipantSlot(p)"
-                        >
-                          {{ slotUpdateParticipantId === p.id ? 'Moving…' : 'Move' }}
-                        </HorizonButton>
-                      </template>
-                    </div>
-                  </div>
-
-                  <div v-if="!(participantsBySlotSafe[slotName] || []).length" class="border-t border-dashed border-white/[0.08] px-1 py-4 text-sm italic text-text-muted">
-                    Empty
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div v-else class="rounded-[1.5rem] border border-dashed border-white/[0.08] bg-white/[0.015] px-4 py-5 text-sm text-text-secondary">
-              No slots defined.
-            </div>
-
-            <div v-if="unassignedParticipantsSafe.length" class="border-t border-white/[0.055] pt-4">
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">No Role</div>
-
-              <div class="mt-3 space-y-2">
-                <div
-                  v-for="p in unassignedParticipantsSafe"
-                  :key="p.id"
-                  class="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.04] px-1 py-3 first:border-t-0"
-                >
-                  <div class="flex min-w-0 items-center gap-2">
-                    <img v-if="participantAvatar(p)" :src="participantAvatar(p)" :alt="participantName(p)" class="h-6 w-6 shrink-0 rounded-full object-cover" loading="lazy" />
-                    <div v-else class="flex h-6 w-6 shrink-0 items-center justify-center rounded-full bg-white/[0.05] text-[10px] font-bold text-horizon-white">{{ participantInitial(p) }}</div>
-                    <span class="truncate text-sm text-horizon-white">{{ participantName(p) }}</span>
-                  </div>
-
-                  <div class="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-                    <span class="shrink-0 text-xs text-text-muted">{{ formatTitle(p.attendance_status) }}</span>
-
-                    <template v-if="canAssignSlots">
-                      <div class="w-full sm:min-w-[12rem]">
-                        <HorizonSelect v-model="managedSlotAssignments[p.id]" :options="roleOptionsFor(roleIdForParticipant(p))" size="sm" />
+                        <div v-if="rosterStatus(p) || canEditRosterRow(p)" class="ml-auto flex flex-wrap items-center gap-1">
+                          <HorizonBadge v-if="rosterStatus(p)" size="xs" variant="muted">{{ rosterStatus(p) }}</HorizonBadge>
+                          <HorizonButton
+                            v-if="canEditRosterRow(p)"
+                            type="button"
+                            variant="ghost"
+                            size="xs"
+                            :aria-label="`Change role for ${participantName(p)}`"
+                            :aria-expanded="editingRosterParticipantId === p.id"
+                            :disabled="slotUpdateParticipantId !== null"
+                            @click="toggleRosterEditor(p)"
+                          >
+                            Change role
+                          </HorizonButton>
+                        </div>
                       </div>
-                      <HorizonButton
-                        variant="outline"
-                        size="sm"
-                        :disabled="slotUpdateParticipantId === p.id || !participantSlotChanged(p)"
-                        @click="updateParticipantSlot(p)"
+
+                      <form
+                        v-if="canEditRosterRow(p) && editingRosterParticipantId === p.id"
+                        class="mt-2 flex flex-wrap items-center gap-2"
+                        @submit.prevent="updateParticipantSlot(p)"
                       >
-                        {{ slotUpdateParticipantId === p.id ? 'Moving…' : 'Move' }}
-                      </HorizonButton>
-                    </template>
-                  </div>
+                        <HorizonSelect
+                          v-model="rosterRoleId"
+                          class="min-w-32 flex-1"
+                          size="sm"
+                          :options="rosterRoleOptions(p)"
+                          :aria-label="`Role for ${participantName(p)}`"
+                          :disabled="slotUpdateParticipantId !== null"
+                        />
+                        <HorizonButton type="submit" variant="outline" size="xs" :disabled="slotUpdateParticipantId !== null || !participantSlotChanged(p)">
+                          {{ slotUpdateParticipantId === p.id ? 'Saving...' : 'Save' }}
+                        </HorizonButton>
+                        <HorizonButton type="button" variant="ghost" size="xs" :disabled="slotUpdateParticipantId !== null" @click="toggleRosterEditor(p)">
+                          Cancel
+                        </HorizonButton>
+                      </form>
+                    </li>
+                  </ul>
+                  <p v-else class="mt-1 text-xs text-text-secondary">
+                    {{ group.name ? 'No one assigned yet.' : 'No unassigned players.' }}
+                  </p>
                 </div>
-              </div>
+              </section>
             </div>
           </section>
-        </main>
-        </div>
       </div>
     </section>
 

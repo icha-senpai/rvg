@@ -38,6 +38,32 @@ class OperationWebInertiaFlowTest extends TestCase
         );
     }
 
+    public function test_dashboard_prioritizes_running_operations_before_paginating(): void
+    {
+        $user = $this->actingAsDirector();
+
+        foreach (range(1, 12) as $days) {
+            $this->makeOperation($user, [
+                'status' => 'published',
+                'starts_at' => now()->addDays($days),
+            ]);
+        }
+
+        $running = $this->makeOperation($user, [
+            'status' => 'in_progress',
+            'starts_at' => now()->subHour(),
+        ]);
+
+        $this->actingAs($user)
+            ->get('/operations/dashboard')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('operations.data', 12)
+                ->where('operations.total', 13)
+                ->where('operations.data.0.id', $running->id)
+                ->where('operations.data.1.status', 'published')
+            );
+    }
+
     public function test_member_operations_query_includes_active_operation_payload(): void
     {
         /** @var User $viewer */
@@ -65,6 +91,46 @@ class OperationWebInertiaFlowTest extends TestCase
             ->where('activeOperation.operation.id', $operation->id)
             ->where('activeOperation.operation.operation_settlement.loot_options', null)
         );
+    }
+
+    public function test_member_board_filters_current_signups_before_paginating(): void
+    {
+        $creator = $this->actingAsDirector();
+        $member = User::factory()->create([
+            'global_status' => User::STATUS_ACTIVE,
+            'rsi_verified_at' => now(),
+        ]);
+
+        foreach (range(1, 12) as $days) {
+            $this->makeOperation($creator, ['status' => 'published', 'starts_at' => now()->addDays($days)]);
+        }
+
+        $joined = $this->makeOperation($creator, ['status' => 'published', 'starts_at' => now()->addWeeks(3)]);
+        $joined->participants()->create(['user_id' => $member->id, 'attendance_status' => 'signed_up']);
+        $signedOff = $this->makeOperation($creator, ['status' => 'published', 'starts_at' => now()->addHour()]);
+        $signedOff->participants()->create([
+            'user_id' => $member->id,
+            'attendance_status' => 'signed_up',
+            'runtime_status' => OperationParticipant::RUNTIME_STATUS_SIGNED_OFF_BEFORE_START,
+        ]);
+        $live = $this->makeOperation($creator, ['status' => 'in_progress', 'starts_at' => now()->subHour()]);
+
+        $this->actingAs($member)
+            ->get('/operations')
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('operations.data.0.id', $live->id)
+                ->where('operations.data.1.id', $signedOff->id)
+                ->where('operations.data.1.participants_count', 0)
+                ->where('operations.data.1.joined_by_me', 0)
+            );
+
+        $this->actingAs($member)
+            ->get('/operations?view=mine')
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('operations.data', 1)
+                ->where('operations.data.0.id', $joined->id)
+                ->where('operations.data.0.joined_by_me', 1)
+            );
     }
 
     public function test_member_operations_index_hides_squadron_only_operation_from_non_members(): void

@@ -2,6 +2,7 @@
 import { computed } from 'vue'
 import { Link } from '@inertiajs/vue3'
 import { route } from 'ziggy-js'
+import HorizonDisclosure from '@/Components/HorizonDisclosure.vue'
 
 const props = defineProps({
   navigation: { type: Object, default: () => ({ topics: [] }) },
@@ -46,10 +47,8 @@ function topicIsOpen(topic) {
 
 <template>
   <div class="space-y-4">
-    <details class="rounded-3xl border border-white/[0.055] bg-white/[0.024] p-4 shadow-[0_18px_55px_rgba(0,0,0,0.18)] lg:hidden">
-      <summary class="cursor-pointer list-none text-sm font-black uppercase tracking-[0.2em] text-horizon-white">
-        Browse Archive
-      </summary>
+    <HorizonDisclosure class="rounded-md border border-white/[0.055] bg-white/[0.024] p-4 shadow-[0_18px_55px_rgba(0,0,0,0.18)] lg:hidden">
+      <template #label>Browse Archive</template>
 
       <div class="mt-4 space-y-3">
         <Link :href="route('archive.index')" class="block rounded-xl border border-white/10 bg-black/10 px-3 py-2 text-sm font-bold text-text-secondary hover:border-[color:var(--horizon-sunset-blue)]/35 hover:text-horizon-white">
@@ -78,10 +77,10 @@ function topicIsOpen(topic) {
           </div>
         </div>
       </div>
-    </details>
+    </HorizonDisclosure>
 
     <aside class="hidden lg:sticky lg:top-8 lg:block">
-      <div class="relative overflow-hidden rounded-[1.75rem] border border-white/10 bg-[linear-gradient(145deg,rgba(255,255,255,0.055),rgba(255,255,255,0.025))] p-4 shadow-[0_18px_55px_rgba(0,0,0,0.20)]">
+      <div class="relative overflow-hidden rounded-md border border-white/10 bg-[linear-gradient(145deg,rgba(255,255,255,0.055),rgba(255,255,255,0.025))] p-4 shadow-[0_18px_55px_rgba(0,0,0,0.20)]">
         <div class="pointer-events-none absolute inset-x-6 top-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)]/45 to-transparent"></div>
 
         <div class="relative">
@@ -94,14 +93,14 @@ function topicIsOpen(topic) {
             <div v-for="category in categoryGroups" :key="`desktop-category-${category.key}`" class="rounded-2xl border border-white/10 bg-black/10 p-3">
               <div class="flex items-center justify-between gap-3 px-2">
                 <div class="text-xs font-black uppercase tracking-[0.18em] text-text-muted">{{ category.label }}</div>
-                <span class="shrink-0 rounded-full border border-white/10 px-2 py-0.5 text-[0.65rem] font-semibold text-text-muted">{{ category.topics.length }} topics</span>
+                <span class="shrink-0 rounded-md border border-white/10 px-2 py-0.5 text-[0.65rem] font-semibold text-text-muted">{{ category.topics.length }} topics</span>
               </div>
 
               <div class="mt-3 space-y-2">
                 <div v-for="topic in category.topics" :key="`desktop-topic-${topic.id}`" class="rounded-xl border border-white/10 bg-white/[0.02] p-2">
                   <Link :href="topic.href" class="flex items-start justify-between gap-3 rounded-lg px-2 py-2 text-sm font-black" :class="topicIsOpen(topic) ? 'bg-[color:var(--horizon-sunset-blue)]/15 text-horizon-white' : 'text-text-secondary hover:text-horizon-white'">
                     <span>{{ topic.title }}</span>
-                    <span class="shrink-0 rounded-full border border-white/10 px-2 py-0.5 text-[0.65rem] font-semibold text-text-muted">{{ topic.visible_entries_count }}</span>
+                    <span class="shrink-0 rounded-md border border-white/10 px-2 py-0.5 text-[0.65rem] font-semibold text-text-muted">{{ topic.visible_entries_count }}</span>
                   </Link>
 
                   <div v-if="topicIsOpen(topic) && topic.entries?.length" class="mt-2 space-y-1 border-t border-white/10 pt-2">
@@ -122,7 +121,6 @@ function topicIsOpen(topic) {
     </aside>
   </div>
 </template>
-
 
 
 

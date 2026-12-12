@@ -9,7 +9,7 @@
     <div class="flex items-center gap-4">
       <!-- Accent dot -->
       <div
-        class="w-3 h-3 rounded-full"
+        class="w-3 h-3 rounded-md"
         style="background: var(--color-horizon-blue-light);"
       ></div>
 

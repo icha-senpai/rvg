@@ -6,7 +6,7 @@
       
       <!-- Accent Dot -->
       <div
-        class="w-2 h-2 rounded-full mt-1"
+        class="w-2 h-2 rounded-md mt-1"
         style="background: var(--color-horizon-blue-light);"
       ></div>
 

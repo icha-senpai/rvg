@@ -93,19 +93,18 @@ function confirmForceDelete({ close }) {
 <template>
   <HorizonContainer class="py-8 md:py-10">
     <div class="mx-auto max-w-7xl space-y-8">
-      <section class="hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-6 md:p-8">
+      <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-6 md:p-8">
         <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">Archive Recovery Bay</div>
-            <h1 class="mt-2 text-3xl font-black text-horizon-white md:text-5xl">Archive Trash</h1>
+            <h1 class="hz-page-title">Archive Trash</h1>
             <p class="mt-3 max-w-3xl text-sm leading-6 text-text-secondary md:text-base">
               Restore soft-deleted Archive content or permanently delete records that should be removed forever. Topic deletes are bundled with their entries so whole sections can be recovered cleanly.
             </p>
             <div class="mt-4 flex flex-wrap gap-2">
-              <div class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1 text-xs font-semibold text-text-secondary inline-flex">
+              <div class="hz-surface-welcome rounded-md border border-white/[0.055] px-3 py-1 text-xs font-semibold text-text-secondary inline-flex">
                 {{ totalTrashCount }} deleted item{{ totalTrashCount === 1 ? '' : 's' }}
               </div>
-              <div v-if="trashIsEmpty" class="rounded-full border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-xs font-semibold text-emerald-200 inline-flex">
+              <div v-if="trashIsEmpty" class="rounded-md border border-emerald-300/20 bg-emerald-300/10 px-3 py-1 text-xs font-semibold text-emerald-200 inline-flex">
                 Recovery bay clear
               </div>
             </div>
@@ -118,7 +117,7 @@ function confirmForceDelete({ close }) {
         </div>
       </section>
 
-      <section v-if="trashIsEmpty" class="hz-surface-welcome rounded-[2rem] border border-emerald-300/20 p-6 md:p-8">
+      <section v-if="trashIsEmpty" class="hz-surface-welcome rounded-md border border-emerald-300/20 p-6 md:p-8">
         <div class="text-xs font-bold uppercase tracking-[0.24em] text-emerald-200/80">Nothing to restore</div>
         <h2 class="mt-2 text-2xl font-black text-emerald-100">The Archive trash is empty.</h2>
         <p class="mt-2 max-w-3xl text-sm leading-6 text-emerald-100/80">
@@ -138,9 +137,9 @@ function confirmForceDelete({ close }) {
             <div class="flex flex-col gap-4 md:flex-row md:items-start md:justify-between">
               <div class="min-w-0">
                 <div class="flex flex-wrap gap-2">
-                  <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-[color:var(--horizon-sunset-blue)]">{{ item.type }}</span>
-                  <span class="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">Deleted {{ item.deleted_label }}</span>
-                  <span v-if="item.entries_count !== undefined" class="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">{{ item.entries_count }} related entries</span>
+                  <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-[color:var(--horizon-sunset-blue)]">{{ item.type }}</span>
+                  <span class="rounded-md border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">Deleted {{ item.deleted_label }}</span>
+                  <span v-if="item.entries_count !== undefined" class="rounded-md border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">{{ item.entries_count }} related entries</span>
                 </div>
 
                 <h3 class="mt-3 text-xl font-black text-horizon-white">{{ item.type === 'Tag' ? `#${item.title}` : item.title }}</h3>
@@ -190,7 +189,6 @@ function confirmForceDelete({ close }) {
     </div>
   </HorizonContainer>
 </template>
-
 
 
 

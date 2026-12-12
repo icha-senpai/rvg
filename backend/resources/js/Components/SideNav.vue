@@ -1,8 +1,9 @@
 <script setup>
-import { computed, ref, watch, onMounted, onBeforeUnmount } from 'vue'
+import { computed, nextTick, ref, watch, onMounted, onBeforeUnmount } from 'vue'
 import { Link, router, usePage } from '@inertiajs/vue3'
 
 import { canCreateOperation, isDirectorLike as userIsDirectorLike } from '@/auth'
+import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonSelect from '@/Components/HorizonSelect.vue'
 import { getHighestOrgRoleSlug, getOrgRoleColor } from '@/roleColors'
 import {
@@ -662,7 +663,12 @@ const navGroups = computed(() => {
 })
 
 const mobileOpen = ref(false)
+const mobileMenuTrigger = ref(null)
+const mobileMenuClose = ref(null)
+const mobileDrawer = ref(null)
 const desktopExpanded = ref(true)
+let desktopViewport
+let ownsScrollLock = false
 const manuallyExpandedGroups = ref(new Set())
 const manuallyCollapsedGroups = ref(new Set())
 const manuallyExpandedItems = ref(new Set())
@@ -674,15 +680,53 @@ const activeGroupKeys = computed(() => new Set(
     .map(group => group.key)
 ))
 
-function openMobileNav() {
+async function openMobileNav() {
+  if (mobileOpen.value) return
   mobileOpen.value = true
+  ownsScrollLock = !document.documentElement.classList.contains('overflow-hidden')
+  document.documentElement.classList.add('overflow-hidden')
+  await nextTick()
+  mobileMenuClose.value?.$el.focus()
 }
 
-function closeMobileNav() {
+async function closeMobileNav(restoreFocus = true) {
+  if (!mobileOpen.value) return
   mobileOpen.value = false
+  closeProfileMenu()
+  unlockMobileScroll()
+  if (restoreFocus) {
+    await nextTick()
+    mobileMenuTrigger.value?.$el.focus()
+  }
+}
+
+function unlockMobileScroll() {
+  if (!ownsScrollLock) return
+  document.documentElement.classList.remove('overflow-hidden')
+  ownsScrollLock = false
+}
+
+function handleViewportChange(event) {
+  if (event.matches) closeMobileNav(false)
+}
+
+function trapMobileTab(event) {
+  const controls = [...(mobileDrawer.value?.querySelectorAll('a[href], button:not(:disabled), input:not(:disabled), [tabindex="0"]') ?? [])]
+    .filter(control => control.tabIndex >= 0 && control.getClientRects().length)
+  const first = controls[0]
+  const last = controls.at(-1)
+
+  if (event.shiftKey && document.activeElement === first) {
+    event.preventDefault()
+    last?.focus()
+  } else if (!event.shiftKey && document.activeElement === last) {
+    event.preventDefault()
+    first?.focus()
+  }
 }
 
 function toggleDesktopNav() {
+  closeProfileMenu()
   desktopExpanded.value = !desktopExpanded.value
 
   try {
@@ -734,6 +778,17 @@ function toggleItem(item) {
 
   manuallyExpandedItems.value = nextExpanded
   manuallyCollapsedItems.value = nextCollapsed
+}
+
+function openDesktopItem(group, item) {
+  if (desktopExpanded.value) {
+    toggleItem(item)
+    return
+  }
+
+  toggleDesktopNav()
+  if (!groupIsOpen(group)) toggleGroup(group)
+  if (!itemIsOpen(item)) toggleItem(item)
 }
 
 function getItemHref(item) {
@@ -862,11 +917,11 @@ watch(
   () => page.url,
   (nextUrl, previousUrl) => {
     closeProfileMenu()
+    if (nextUrl !== previousUrl) closeMobileNav(false)
     const nextContext = sidebarExpansionContext(nextUrl)
     const previousContext = sidebarExpansionContext(previousUrl)
 
     if (nextContext !== previousContext) {
-      closeMobileNav()
       manuallyExpandedGroups.value = new Set()
       manuallyCollapsedGroups.value = new Set()
       manuallyExpandedItems.value = new Set()
@@ -876,13 +931,21 @@ watch(
 )
 
 function handleKeydown(event) {
-  if (event.key !== 'Escape') return
-  if (!mobileOpen.value) return
+  if (event.key !== 'Escape' || event.defaultPrevented) return
+  if (profileMenuOpen.value) {
+    const trigger = [...document.querySelectorAll('[data-profile-menu-root] button[aria-expanded="true"]')]
+      .find(control => control.getClientRects().length)
+    closeProfileMenu()
+    trigger?.focus()
+    return
+  }
 
-  closeMobileNav()
+  if (mobileOpen.value) closeMobileNav()
 }
 
 onMounted(() => {
+  desktopViewport = window.matchMedia('(min-width: 48rem)')
+  desktopViewport.addEventListener('change', handleViewportChange)
   window.addEventListener('keydown', handleKeydown)
   document.addEventListener('mousedown', handlePointerDown)
 
@@ -902,80 +965,68 @@ onMounted(() => {
 })
 
 onBeforeUnmount(() => {
+  desktopViewport?.removeEventListener('change', handleViewportChange)
+  unlockMobileScroll()
   window.removeEventListener('keydown', handleKeydown)
   document.removeEventListener('mousedown', handlePointerDown)
 })
 </script>
 
 <template>
-  <button
-    v-if="user && !mobileOpen"
-    type="button"
-    class="fixed z-[80] inline-flex items-center gap-2 rounded-xl bg-[color:var(--horizon-void-700)] px-3 py-2 text-horizon-white shadow-lg md:hidden"
-    style="left: max(0.75rem, env(safe-area-inset-left)); top: max(0.75rem, env(safe-area-inset-top));"
-    @click="openMobileNav"
-  >
-    <span class="text-sm font-black">☰</span>
-    <span class="text-sm font-semibold">Menu</span>
-  </button>
+  <header v-if="user" class="hz-shell-header sticky top-0 z-[35] flex items-center justify-between gap-3 border-b pb-2 pl-[max(0.75rem,env(safe-area-inset-left))] pr-[max(0.75rem,env(safe-area-inset-right))] pt-[max(0.5rem,env(safe-area-inset-top))] md:hidden">
+    <HorizonButton ref="mobileMenuTrigger" type="button" variant="ghost" size="sm" class="inline-flex min-h-11 items-center gap-2" aria-controls="horizon-mobile-navigation" :aria-expanded="mobileOpen" @click="openMobileNav">
+      <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+        <path d="M4 6h16M4 12h16M4 18h16" />
+      </svg>
+      Menu
+    </HorizonButton>
+    <Link href="/" aria-label="Horizon home" class="min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-[color:var(--horizon-sunset-blue)]">
+      <img src="/images/PNG_Horizontally_Logo.png" alt="" class="h-8 max-w-32 object-contain object-right" />
+    </Link>
+  </header>
 
   <!-- Mobile drawer -->
   <div
     v-if="user && mobileOpen"
-    class="fixed inset-x-0 top-0 z-[70] md:hidden"
-    style="height: 100vh; height: 100dvh;"
+    class="fixed inset-x-0 top-0 z-[70] h-dvh md:hidden"
   >
     <div
       class="hz-overlay-scrim absolute inset-0 backdrop-blur-sm"
       @click="closeMobileNav"
     ></div>
 
-    <aside class="hz-shell-surface absolute inset-y-0 left-0 w-[18.5rem] max-w-[85vw] animate-[hz-slide-in-left_180ms_ease-out] overflow-hidden border-r backdrop-blur-xl">
-      <div class="flex h-full min-h-0 flex-col gap-4 p-4">
-        <div class="hz-shell-header -mx-4 -mt-4 shrink-0 overflow-hidden border-b">
-          <img
-            src="/images/Horizon_GIF.gif"
-            alt="Horizon Interstellar"
-            class="block h-32 w-full scale-200 object-contain -translate-y-1"
-          />
-        </div>
+    <aside id="horizon-mobile-navigation" ref="mobileDrawer" role="dialog" aria-modal="true" aria-label="Horizon navigation" class="hz-shell-surface absolute inset-y-0 left-0 w-80 max-w-[calc(100%-1.75rem)] overflow-hidden rounded-r-md border-r backdrop-blur-xl motion-safe:animate-[hz-slide-in-left_180ms_ease-out]" @keydown.tab="trapMobileTab">
+      <div class="flex h-full min-h-0 flex-col">
+        <header class="hz-shell-header flex shrink-0 items-center justify-between gap-3 border-b px-3 pb-2 pt-[max(0.5rem,env(safe-area-inset-top))]">
+          <img src="/images/PNG_Horizontally_Logo.png" alt="Horizon Interstellar" class="h-9 min-w-0 max-w-40 object-contain object-left" />
+          <HorizonButton ref="mobileMenuClose" type="button" variant="ghost" size="sm" class="inline-flex size-11 shrink-0 items-center justify-center" aria-label="Close navigation" @click="closeMobileNav()">
+            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true">
+              <path d="m6 6 12 12M18 6 6 18" />
+            </svg>
+          </HorizonButton>
+        </header>
 
-        <div class="flex shrink-0 items-center justify-between gap-3 px-1 py-1">
-          <div class="min-w-0">
-            <div class="text-base font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-              Navigation
-            </div>
-          </div>
-
-          <button
-            type="button"
-            class="hz-shell-hover shrink-0 rounded-lg px-3 py-2 text-sm font-semibold text-text-secondary transition hover:text-horizon-white"
-            @click="closeMobileNav"
-          >
-            Close
-          </button>
-        </div>
-
-        <nav class="flex min-h-0 flex-1 flex-col gap-5 overflow-auto px-1">
+        <nav aria-label="Main navigation" class="flex min-h-0 flex-1 flex-col gap-3 overflow-y-auto overscroll-contain p-3">
           <section
             v-for="group in navGroups"
             :key="group.key"
-            class="space-y-1.5"
+            class="hz-divider-subtle space-y-1 border-b pb-2 last:border-0"
           >
             <button
               type="button"
-              class="flex w-full items-center justify-between px-2 py-1 text-left text-xs font-black uppercase tracking-[0.24em] transition"
+              class="hz-shell-hover flex min-h-10 w-full items-center justify-between rounded-md px-2 text-left text-[11px] font-bold uppercase tracking-[0.16em] transition"
               :class="groupLabelClass(group)"
+              :aria-expanded="groupIsOpen(group)"
               @click="toggleGroup(group)"
             >
               <span class="flex min-w-0 items-center gap-2">
                 <span class="truncate">{{ group.label }}</span>
                 <span
                   v-if="groupHasNotificationDot(group)"
-                  class="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"
+                  class="h-2.5 w-2.5 shrink-0 rounded-md bg-red-500"
                 />
               </span>
-              <span class="text-sm transition-transform" :class="groupIsOpen(group) ? 'rotate-90' : ''">›</span>
+              <svg viewBox="0 0 16 16" class="size-4 shrink-0 transition-transform" :class="groupIsOpen(group) ? 'rotate-90' : ''" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
             </button>
 
             <div v-if="groupIsOpen(group)" class="space-y-1">
@@ -990,18 +1041,18 @@ onBeforeUnmount(() => {
                   <button
                     v-if="itemRowTogglesChildren(item)"
                     type="button"
-                    class="group relative flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-base font-semibold transition"
+                    class="group relative flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-semibold transition"
                     :class="itemRowClass(item)"
                     :aria-expanded="itemChildListIsOpen(item) ? 'true' : 'false'"
                     @click="toggleItem(item)"
                   >
                     <span
                       v-if="item.isActive"
-                      class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-full"
+                      class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-md"
                       :class="activeRailClass(item)"
                     />
 
-                    <span class="hz-shell-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                    <span class="hz-shell-icon flex size-8 shrink-0 items-center justify-center rounded-md">
                       <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path v-for="(path, index) in navIconPaths(item.icon)" :key="`${item.key}-mobile-link-${index}`" :d="path.d" />
                       </svg>
@@ -1011,13 +1062,13 @@ onBeforeUnmount(() => {
                       <span class="truncate">{{ item.label }}</span>
                       <span
                         v-if="item.notificationDot"
-                        class="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"
+                        class="h-2.5 w-2.5 shrink-0 rounded-md bg-red-500"
                       />
                     </span>
 
                     <span
                       v-if="item.badge"
-                      class="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
+                      class="grid h-5 min-w-5 shrink-0 place-items-center rounded-md bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
                     >
                       {{ item.badge }}
                     </span>
@@ -1026,17 +1077,18 @@ onBeforeUnmount(() => {
                   <Link
                     v-else
                     :href="getItemHref(item)"
-                    class="group relative flex min-w-0 flex-1 items-center gap-3 rounded-xl px-3 py-2.5 text-base font-semibold transition"
+                    :aria-current="item.isActive ? 'page' : undefined"
+                    class="group relative flex min-w-0 flex-1 items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-semibold transition"
                     :class="itemRowClass(item)"
                     @click="closeMobileNav"
                   >
                     <span
                       v-if="item.isActive"
-                      class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-full"
+                      class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-md"
                       :class="activeRailClass(item)"
                     />
 
-                    <span class="hz-shell-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                    <span class="hz-shell-icon flex size-8 shrink-0 items-center justify-center rounded-md">
                       <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path v-for="(path, index) in navIconPaths(item.icon)" :key="`${item.key}-mobile-link-${index}`" :d="path.d" />
                       </svg>
@@ -1046,13 +1098,13 @@ onBeforeUnmount(() => {
                       <span class="truncate">{{ item.label }}</span>
                       <span
                         v-if="item.notificationDot"
-                        class="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"
+                        class="h-2.5 w-2.5 shrink-0 rounded-md bg-red-500"
                       />
                     </span>
 
                     <span
                       v-if="item.badge"
-                      class="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
+                      class="grid h-5 min-w-5 shrink-0 place-items-center rounded-md bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
                     >
                       {{ item.badge }}
                     </span>
@@ -1060,7 +1112,9 @@ onBeforeUnmount(() => {
 
                   <button
                     type="button"
-                    class="hz-shell-hover shrink-0 rounded-lg px-2 py-1.5 text-xs font-bold text-text-muted transition hover:text-text-secondary"
+                    class="hz-shell-hover shrink-0 rounded-sm px-2 py-1.5 text-xs font-bold text-text-muted transition hover:text-text-secondary"
+                    :aria-label="`Toggle ${item.label} links`"
+                    :aria-expanded="itemChildListIsOpen(item)"
                     @click.stop="toggleItem(item)"
                   >
                     <span class="block transition-transform" :class="itemChildListIsOpen(item) ? 'rotate-90' : ''">›</span>
@@ -1070,17 +1124,18 @@ onBeforeUnmount(() => {
                 <Link
                   v-else-if="!item.href"
                   :href="getItemHref(item)"
-                  class="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-base font-semibold transition"
+                  :aria-current="item.isActive ? 'page' : undefined"
+                  class="group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-semibold transition"
                   :class="itemRowClass(item)"
                   @click="closeMobileNav"
                 >
                   <span
                     v-if="item.isActive"
-                    class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-full"
+                    class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-md"
                     :class="activeRailClass(item)"
                   />
 
-                  <span class="hz-shell-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                  <span class="hz-shell-icon flex size-8 shrink-0 items-center justify-center rounded-md">
                     <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path v-for="(path, index) in navIconPaths(item.icon)" :key="`${item.key}-mobile-link-${index}`" :d="path.d" />
                     </svg>
@@ -1090,13 +1145,13 @@ onBeforeUnmount(() => {
                     <span class="truncate">{{ item.label }}</span>
                     <span
                       v-if="item.notificationDot"
-                      class="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"
+                      class="h-2.5 w-2.5 shrink-0 rounded-md bg-red-500"
                     />
                   </span>
 
                   <span
                     v-if="item.badge"
-                    class="grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
+                    class="grid h-5 min-w-5 shrink-0 place-items-center rounded-md bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
                   >
                     {{ item.badge }}
                   </span>
@@ -1107,10 +1162,10 @@ onBeforeUnmount(() => {
                   :href="item.href"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="group relative flex items-center gap-3 rounded-xl px-3 py-2.5 text-base font-semibold text-text-secondary transition hover:bg-[color:var(--color-hover-frost)] hover:text-horizon-white"
+                  class="group relative flex items-center gap-2.5 rounded-md px-2.5 py-2 text-sm font-semibold text-text-secondary transition hover:bg-[color:var(--color-hover-frost)] hover:text-horizon-white"
                   @click="closeMobileNav"
                 >
-                  <span class="hz-shell-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                  <span class="hz-shell-icon flex size-8 shrink-0 items-center justify-center rounded-md">
                     <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path v-for="(path, index) in navIconPaths(item.icon)" :key="`${item.key}-mobile-external-${index}`" :d="path.d" />
                     </svg>
@@ -1136,7 +1191,7 @@ onBeforeUnmount(() => {
                       <Link
                         v-if="!(child.topics?.length || child.entries?.length)"
                         :href="child.href"
-                        class="min-w-0 flex-1 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold transition"
+                        class="min-w-0 flex-1 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold transition"
                         :class="archiveCategoryRowClass(child)"
                         @click="closeMobileNav"
                       >
@@ -1149,8 +1204,9 @@ onBeforeUnmount(() => {
                       <button
                         v-else
                         type="button"
-                        class="min-w-0 flex-1 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold transition"
+                        class="min-w-0 flex-1 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold transition"
                         :class="archiveCategoryRowClass(child)"
+                        :aria-expanded="itemChildrenAreOpen(child)"
                         @click="toggleItem(child)"
                       >
                         <div class="flex items-center justify-between gap-2">
@@ -1169,7 +1225,8 @@ onBeforeUnmount(() => {
                         v-for="entry in child.entries"
                         :key="entry.key"
                         :href="entry.href"
-                        class="block rounded-lg px-2 py-1.5 text-[11px] font-semibold leading-4 transition"
+                        :aria-current="entry.isActive ? 'page' : undefined"
+                        class="block rounded-sm px-2 py-1.5 text-[11px] font-semibold leading-4 transition"
                         :class="archiveEntryRowClass(entry)"
                       >
                         {{ entry.label }}
@@ -1183,8 +1240,9 @@ onBeforeUnmount(() => {
                         <div class="flex items-center gap-1">
                           <button
                             type="button"
-                            class="min-w-0 flex-1 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold transition"
+                            class="min-w-0 flex-1 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold transition"
                             :class="archiveTopicRowClass(topic)"
+                            :aria-expanded="itemChildrenAreOpen(topic)"
                             @click="toggleItem(topic)"
                           >
                             <div class="flex items-center justify-between gap-2">
@@ -1203,7 +1261,8 @@ onBeforeUnmount(() => {
                             v-for="entry in topic.entries"
                             :key="entry.key"
                             :href="entry.href"
-                            class="block rounded-lg px-2 py-1.5 text-[11px] font-semibold leading-4 transition"
+                            :aria-current="entry.isActive ? 'page' : undefined"
+                            class="block rounded-sm px-2 py-1.5 text-[11px] font-semibold leading-4 transition"
                             :class="archiveEntryRowClass(entry)"
                           >
                             {{ entry.label }}
@@ -1218,10 +1277,12 @@ onBeforeUnmount(() => {
           </section>
         </nav>
 
-        <div data-profile-menu-root class="hz-divider-subtle relative shrink-0 border-t px-1 pt-4">
+        <div data-profile-menu-root class="hz-shell-header relative shrink-0 border-t px-3 pt-2 pb-[max(0.5rem,env(safe-area-inset-bottom))]">
           <button
             type="button"
-            class="flex w-full items-center gap-3 rounded-2xl px-1 py-1 text-left transition hover:bg-[color:var(--color-hover-frost)]"
+            class="flex w-full items-center gap-3 rounded-md px-1 py-1 text-left transition hover:bg-[color:var(--color-hover-frost)]"
+            aria-label="Profile menu"
+            :aria-expanded="profileMenuOpen"
             @click="toggleProfileMenu"
           >
             <span class="block shrink-0" title="Open profile menu">
@@ -1241,10 +1302,6 @@ onBeforeUnmount(() => {
             </span>
 
             <span class="min-w-0 flex-1">
-              <span class="block text-[11px] text-text-muted">
-                Personnel File
-              </span>
-
               <span
                 class="block truncate text-sm font-bold text-horizon-white"
                 :style="userNameColor ? { color: userNameColor } : undefined"
@@ -1262,35 +1319,35 @@ onBeforeUnmount(() => {
 
           <div
             v-if="profileMenuOpen"
-            class="hz-popover-surface absolute inset-x-1 bottom-full mb-3 rounded-[1.4rem] p-3 backdrop-blur-xl"
+            class="hz-popover-surface absolute inset-x-3 bottom-full z-20 mb-2 rounded-md p-2 backdrop-blur-xl"
           >
             <div class="space-y-2">
               <button
                 type="button"
-                class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
+                class="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
                 @click="visitProfile(profileHref)"
               >
                 <span>View Profile</span>
-                <span class="text-text-muted">↗</span>
+                <span class="text-text-muted" aria-hidden="true">↗</span>
               </button>
 
               <button
                 type="button"
-                class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
+                class="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
                 @click="visitProfile(settingsHref)"
               >
                 <span>Settings</span>
-                <span class="text-text-muted">⚙</span>
+                <span class="text-text-muted" aria-hidden="true">⚙</span>
               </button>
 
               <button
                 v-if="profileEditHref"
                 type="button"
-                class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
+                class="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
                 @click="visitProfile(profileEditHref)"
               >
                 <span>Edit Profile</span>
-                <span class="text-text-muted">✎</span>
+                <span class="text-text-muted" aria-hidden="true">✎</span>
               </button>
             </div>
 
@@ -1319,72 +1376,44 @@ onBeforeUnmount(() => {
   <!-- Desktop expandable sidebar -->
   <aside
     v-if="user"
-    class="sticky top-0 hidden h-screen shrink-0 transition-[width] duration-300 ease-out md:block"
-    :class="desktopExpanded ? 'w-[18rem]' : 'w-[5.25rem]'"
+    class="sticky top-0 z-[35] hidden h-dvh shrink-0 motion-safe:transition-[width] motion-safe:duration-200 md:block"
+    :class="desktopExpanded ? 'w-[17rem]' : 'w-[4.75rem]'"
   >
-    <div class="hz-shell-surface relative h-full overflow-hidden border-r backdrop-blur-xl">
-      <div class="relative flex h-full min-h-0 flex-col gap-4 p-4">
-        <div
-          class="hz-shell-header -mx-4 -mt-4 shrink-0 overflow-hidden border-b transition-all duration-300"
-          :class="desktopExpanded ? 'h-32' : 'h-20'"
-        >
-          <img
-            src="/images/Horizon_GIF.gif"
-            alt="Horizon Interstellar"
-            class="block w-full object-contain transition-all duration-300"
-            :class="desktopExpanded ? 'h-32 scale-200 -translate-y-1' : 'h-20 scale-175 -translate-y-1'"
-          />
-        </div>
+    <div class="hz-shell-surface relative h-full border-r backdrop-blur-xl">
+      <div class="relative flex h-full min-h-0 flex-col">
+        <header class="hz-shell-header flex shrink-0 items-center gap-2 border-b px-3 py-2" :class="desktopExpanded ? 'justify-between' : 'flex-col'">
+          <Link href="/" aria-label="Horizon home" class="min-w-0 rounded-md px-1 focus-visible:outline-2 focus-visible:outline-[color:var(--horizon-sunset-blue)]">
+            <img :src="desktopExpanded ? '/images/PNG_Horizontally_Logo.png' : '/images/PNG_Symbolly_logo.png'" alt="" class="h-9 object-contain object-left" :class="desktopExpanded ? 'max-w-full' : 'w-9'" />
+          </Link>
+          <HorizonButton type="button" variant="ghost" size="xs" class="inline-flex size-9 shrink-0 items-center justify-center" :aria-label="desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'" aria-controls="horizon-desktop-navigation" :aria-expanded="desktopExpanded" @click="toggleDesktopNav">
+            <svg viewBox="0 0 24 24" class="size-4" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+              <path :d="desktopExpanded ? 'm15 6-6 6 6 6' : 'm9 6 6 6-6 6'" />
+            </svg>
+          </HorizonButton>
+        </header>
 
-        <div
-          class="flex shrink-0 items-center py-1 transition-all duration-300"
-          :class="desktopExpanded ? 'justify-between gap-3 px-1' : 'justify-center px-0'"
-        >
-          <div
-            class="min-w-0 transition-all duration-200"
-            :class="desktopExpanded ? 'opacity-100' : 'pointer-events-none w-0 opacity-0'"
-          >
-            <div class="text-base font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-              Navigation
-            </div>
-          </div>
-
-          <button
-            type="button"
-            class="hz-shell-hover flex h-9 w-9 shrink-0 items-center justify-center rounded-xl text-text-secondary transition hover:text-horizon-white"
-            :title="desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'"
-            @click="toggleDesktopNav"
-          >
-            <span
-              class="text-xl leading-none transition-transform duration-300"
-              :class="desktopExpanded ? '' : 'rotate-180'"
-            >
-              ‹
-            </span>
-          </button>
-        </div>
-
-        <nav class="flex min-h-0 flex-1 flex-col gap-5 overflow-auto px-1">
+        <nav id="horizon-desktop-navigation" aria-label="Main navigation" class="flex min-h-0 flex-1 flex-col gap-2 overflow-y-auto overscroll-contain p-2" :class="desktopExpanded ? 'px-3' : ''">
           <section
             v-for="group in navGroups"
             :key="group.key"
-            class="space-y-1.5"
+            class="hz-divider-subtle space-y-1 border-b pb-2 last:border-0"
           >
             <button
               v-if="desktopExpanded"
               type="button"
-              class="flex w-full items-center justify-between px-2 py-1 text-left text-xs font-black uppercase tracking-[0.24em] transition"
+              class="hz-shell-hover flex min-h-8 w-full items-center justify-between rounded-md px-2 text-left text-[11px] font-bold uppercase tracking-[0.16em] transition"
               :class="groupLabelClass(group)"
+              :aria-expanded="groupIsOpen(group)"
               @click="toggleGroup(group)"
             >
               <span class="flex min-w-0 items-center gap-2">
                 <span class="truncate">{{ group.label }}</span>
                 <span
                   v-if="groupHasNotificationDot(group)"
-                  class="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"
+                  class="h-2.5 w-2.5 shrink-0 rounded-md bg-red-500"
                 />
               </span>
-              <span class="text-sm transition-transform" :class="groupIsOpen(group) ? 'rotate-90' : ''">›</span>
+              <svg viewBox="0 0 16 16" class="size-4 shrink-0 transition-transform" :class="groupIsOpen(group) ? 'rotate-90' : ''" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 4 4 4-4 4" /></svg>
             </button>
 
             <div
@@ -1402,22 +1431,25 @@ onBeforeUnmount(() => {
                   <button
                     v-if="itemRowTogglesChildren(item)"
                     type="button"
-                    class="group relative flex min-w-0 flex-1 items-center rounded-xl text-base font-semibold transition"
+                    class="group relative flex min-w-0 flex-1 items-center rounded-md text-sm font-semibold transition"
                     :class="[
-                      desktopExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center px-2 py-2.5',
+                      desktopExpanded ? 'gap-2.5 px-2.5 py-1.5' : 'justify-center p-1.5',
                       itemRowClass(item)
                     ]"
                     :title="desktopExpanded ? undefined : item.label"
-                    :aria-expanded="itemChildListIsOpen(item) ? 'true' : 'false'"
-                    @click="toggleItem(item)"
+                    :aria-expanded="desktopExpanded && itemChildListIsOpen(item)"
+                    @click="openDesktopItem(group, item)"
                   >
+                    <span v-if="!desktopExpanded && (item.badge || item.notificationDot)" class="absolute right-1 top-1 size-2 rounded-md bg-red-500">
+                      <span class="sr-only">Pending activity</span>
+                    </span>
                     <span
                       v-if="item.isActive"
-                      class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-full"
+                      class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-md"
                       :class="activeRailClass(item)"
                     />
 
-                    <span class="hz-shell-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                    <span class="hz-shell-icon flex size-8 shrink-0 items-center justify-center rounded-md">
                       <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path v-for="(path, index) in navIconPaths(item.icon)" :key="`${item.key}-desktop-link-${index}`" :d="path.d" />
                       </svg>
@@ -1425,20 +1457,20 @@ onBeforeUnmount(() => {
 
                     <span
                       class="min-w-0 flex-1 transition-all duration-200"
-                      :class="desktopExpanded ? 'opacity-100' : 'pointer-events-none w-0 opacity-0'"
+                      :class="desktopExpanded ? 'opacity-100' : 'sr-only'"
                     >
                       <span class="flex min-w-0 items-center gap-2">
                         <span class="truncate">{{ item.label }}</span>
                         <span
                           v-if="item.notificationDot"
-                          class="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"
+                          class="h-2.5 w-2.5 shrink-0 rounded-md bg-red-500"
                         />
                       </span>
                     </span>
 
                     <span
                       v-if="desktopExpanded && item.badge"
-                      class="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
+                      class="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-md bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
                     >
                       {{ item.badge }}
                     </span>
@@ -1447,20 +1479,24 @@ onBeforeUnmount(() => {
                   <Link
                     v-else
                     :href="getItemHref(item)"
-                    class="group relative flex min-w-0 flex-1 items-center rounded-xl text-base font-semibold transition"
+                    :aria-current="item.isActive ? 'page' : undefined"
+                    class="group relative flex min-w-0 flex-1 items-center rounded-md text-sm font-semibold transition"
                     :class="[
-                      desktopExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center px-2 py-2.5',
+                      desktopExpanded ? 'gap-2.5 px-2.5 py-1.5' : 'justify-center p-1.5',
                       itemRowClass(item)
                     ]"
                     :title="desktopExpanded ? undefined : item.label"
                   >
+                    <span v-if="!desktopExpanded && (item.badge || item.notificationDot)" class="absolute right-1 top-1 size-2 rounded-md bg-red-500">
+                      <span class="sr-only">Pending activity</span>
+                    </span>
                     <span
                       v-if="item.isActive"
-                      class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-full"
+                      class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-md"
                       :class="activeRailClass(item)"
                     />
 
-                    <span class="hz-shell-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                    <span class="hz-shell-icon flex size-8 shrink-0 items-center justify-center rounded-md">
                       <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                         <path v-for="(path, index) in navIconPaths(item.icon)" :key="`${item.key}-desktop-link-${index}`" :d="path.d" />
                       </svg>
@@ -1468,20 +1504,20 @@ onBeforeUnmount(() => {
 
                     <span
                       class="min-w-0 flex-1 transition-all duration-200"
-                      :class="desktopExpanded ? 'opacity-100' : 'pointer-events-none w-0 opacity-0'"
+                      :class="desktopExpanded ? 'opacity-100' : 'sr-only'"
                     >
                       <span class="flex min-w-0 items-center gap-2">
                         <span class="truncate">{{ item.label }}</span>
                         <span
                           v-if="item.notificationDot"
-                          class="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"
+                          class="h-2.5 w-2.5 shrink-0 rounded-md bg-red-500"
                         />
                       </span>
                     </span>
 
                     <span
                       v-if="desktopExpanded && item.badge"
-                      class="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
+                      class="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-md bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
                     >
                       {{ item.badge }}
                     </span>
@@ -1490,7 +1526,9 @@ onBeforeUnmount(() => {
                   <button
                     v-if="desktopExpanded"
                     type="button"
-                    class="hz-shell-hover shrink-0 rounded-lg px-2 py-1.5 text-xs font-bold text-text-muted transition hover:text-text-secondary"
+                    class="hz-shell-hover shrink-0 rounded-sm px-2 py-1.5 text-xs font-bold text-text-muted transition hover:text-text-secondary"
+                    :aria-label="`Toggle ${item.label} links`"
+                    :aria-expanded="itemChildListIsOpen(item)"
                     @click.stop="toggleItem(item)"
                   >
                     <span class="block transition-transform" :class="itemChildListIsOpen(item) ? 'rotate-90' : ''">›</span>
@@ -1500,20 +1538,24 @@ onBeforeUnmount(() => {
                 <Link
                   v-else-if="!item.href"
                   :href="getItemHref(item)"
-                  class="group relative flex items-center rounded-xl text-base font-semibold transition"
+                  :aria-current="item.isActive ? 'page' : undefined"
+                  class="group relative flex items-center rounded-md text-sm font-semibold transition"
                   :class="[
-                    desktopExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center px-2 py-2.5',
+                    desktopExpanded ? 'gap-2.5 px-2.5 py-1.5' : 'justify-center p-1.5',
                     itemRowClass(item)
                   ]"
                   :title="desktopExpanded ? undefined : item.label"
                 >
+                  <span v-if="!desktopExpanded && (item.badge || item.notificationDot)" class="absolute right-1 top-1 size-2 rounded-md bg-red-500">
+                    <span class="sr-only">Pending activity</span>
+                  </span>
                   <span
                     v-if="item.isActive"
-                    class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-full"
+                    class="absolute left-0 top-1/2 h-7 w-1 -translate-y-1/2 rounded-r-md"
                     :class="activeRailClass(item)"
                   />
 
-                  <span class="hz-shell-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                  <span class="hz-shell-icon flex size-8 shrink-0 items-center justify-center rounded-md">
                     <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path v-for="(path, index) in navIconPaths(item.icon)" :key="`${item.key}-desktop-link-${index}`" :d="path.d" />
                     </svg>
@@ -1521,20 +1563,20 @@ onBeforeUnmount(() => {
 
                   <span
                     class="min-w-0 flex-1 transition-all duration-200"
-                    :class="desktopExpanded ? 'opacity-100' : 'pointer-events-none w-0 opacity-0'"
+                    :class="desktopExpanded ? 'opacity-100' : 'sr-only'"
                   >
                     <span class="flex min-w-0 items-center gap-2">
                       <span class="truncate">{{ item.label }}</span>
                       <span
                         v-if="item.notificationDot"
-                        class="h-2.5 w-2.5 shrink-0 rounded-full bg-red-500"
+                        class="h-2.5 w-2.5 shrink-0 rounded-md bg-red-500"
                       />
                     </span>
                   </span>
 
                   <span
                     v-if="desktopExpanded && item.badge"
-                    class="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
+                    class="ml-auto grid h-5 min-w-5 shrink-0 place-items-center rounded-md bg-red-500 px-1.5 text-[10px] font-black leading-none text-white"
                   >
                     {{ item.badge }}
                   </span>
@@ -1545,11 +1587,11 @@ onBeforeUnmount(() => {
                   :href="item.href"
                   target="_blank"
                   rel="noopener noreferrer"
-                  class="group relative flex items-center rounded-xl text-base font-semibold text-text-secondary transition hover:bg-[color:var(--color-hover-frost)] hover:text-horizon-white"
-                  :class="desktopExpanded ? 'gap-3 px-3 py-2.5' : 'justify-center px-2 py-2.5'"
+                  class="group relative flex items-center rounded-md text-base font-semibold text-text-secondary transition hover:bg-[color:var(--color-hover-frost)] hover:text-horizon-white"
+                  :class="desktopExpanded ? 'gap-2.5 px-2.5 py-1.5' : 'justify-center p-1.5'"
                   :title="desktopExpanded ? undefined : item.label"
                 >
-                  <span class="hz-shell-icon flex h-8 w-8 shrink-0 items-center justify-center rounded-lg">
+                  <span class="hz-shell-icon flex size-8 shrink-0 items-center justify-center rounded-md">
                     <svg viewBox="0 0 24 24" class="h-[18px] w-[18px]" fill="none" stroke="currentColor" stroke-width="1.85" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                       <path v-for="(path, index) in navIconPaths(item.icon)" :key="`${item.key}-desktop-external-${index}`" :d="path.d" />
                     </svg>
@@ -1557,7 +1599,7 @@ onBeforeUnmount(() => {
 
                   <span
                     class="min-w-0 flex-1 truncate transition-all duration-200"
-                    :class="desktopExpanded ? 'opacity-100' : 'pointer-events-none w-0 opacity-0'"
+                    :class="desktopExpanded ? 'opacity-100' : 'sr-only'"
                   >
                     {{ item.label }}
                   </span>
@@ -1583,7 +1625,7 @@ onBeforeUnmount(() => {
                       <Link
                         v-if="!(child.topics?.length || child.entries?.length)"
                         :href="child.href"
-                        class="min-w-0 flex-1 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold transition"
+                        class="min-w-0 flex-1 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold transition"
                         :class="archiveCategoryRowClass(child)"
                       >
                         <div class="flex items-center justify-between gap-2">
@@ -1595,8 +1637,9 @@ onBeforeUnmount(() => {
                       <button
                         v-else
                         type="button"
-                        class="min-w-0 flex-1 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold transition"
+                        class="min-w-0 flex-1 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold transition"
                         :class="archiveCategoryRowClass(child)"
+                        :aria-expanded="itemChildrenAreOpen(child)"
                         @click="toggleItem(child)"
                       >
                         <div class="flex items-center justify-between gap-2">
@@ -1615,7 +1658,8 @@ onBeforeUnmount(() => {
                         v-for="entry in child.entries"
                         :key="entry.key"
                         :href="entry.href"
-                        class="block rounded-lg px-2 py-1.5 text-[11px] font-semibold leading-4 transition"
+                        :aria-current="entry.isActive ? 'page' : undefined"
+                        class="block rounded-sm px-2 py-1.5 text-[11px] font-semibold leading-4 transition"
                         :class="archiveEntryRowClass(entry)"
                       >
                         {{ entry.label }}
@@ -1629,8 +1673,9 @@ onBeforeUnmount(() => {
                         <div class="flex items-center gap-1">
                           <button
                             type="button"
-                            class="min-w-0 flex-1 rounded-lg px-2.5 py-1.5 text-left text-sm font-semibold transition"
+                            class="min-w-0 flex-1 rounded-sm px-2.5 py-1.5 text-left text-sm font-semibold transition"
                             :class="archiveTopicRowClass(topic)"
+                            :aria-expanded="itemChildrenAreOpen(topic)"
                             @click="toggleItem(topic)"
                           >
                             <div class="flex items-center justify-between gap-2">
@@ -1649,7 +1694,8 @@ onBeforeUnmount(() => {
                             v-for="entry in topic.entries"
                             :key="entry.key"
                             :href="entry.href"
-                            class="block rounded-lg px-2 py-1.5 text-[11px] font-semibold leading-4 transition"
+                            :aria-current="entry.isActive ? 'page' : undefined"
+                            class="block rounded-sm px-2 py-1.5 text-[11px] font-semibold leading-4 transition"
                             :class="archiveEntryRowClass(entry)"
                           >
                             {{ entry.label }}
@@ -1666,13 +1712,15 @@ onBeforeUnmount(() => {
 
         <div
           data-profile-menu-root
-          class="hz-divider-subtle relative shrink-0 border-t pt-4 transition-all duration-300"
-          :class="desktopExpanded ? 'px-1' : 'px-0'"
+          class="hz-shell-header relative shrink-0 border-t p-2"
+          :class="desktopExpanded ? 'px-3' : ''"
         >
           <button
             type="button"
-            class="flex w-full items-center rounded-2xl transition hover:bg-[color:var(--color-hover-frost)]"
+            class="flex w-full items-center rounded-md transition hover:bg-[color:var(--color-hover-frost)]"
             :class="desktopExpanded ? 'gap-3 px-1 py-1 text-left' : 'justify-center px-0 py-1'"
+            aria-label="Profile menu"
+            :aria-expanded="profileMenuOpen"
             @click="toggleProfileMenu"
           >
             <img
@@ -1691,12 +1739,8 @@ onBeforeUnmount(() => {
 
             <div
               class="min-w-0 flex-1 transition-all duration-200"
-              :class="desktopExpanded ? 'opacity-100' : 'pointer-events-none w-0 opacity-0'"
+              :class="desktopExpanded ? 'opacity-100' : 'sr-only'"
             >
-              <div class="text-[11px] text-text-muted">
-                Personnel File
-              </div>
-
               <div
                 class="truncate text-sm font-bold text-horizon-white"
                 :style="userNameColor ? { color: userNameColor } : undefined"
@@ -1720,36 +1764,36 @@ onBeforeUnmount(() => {
 
           <div
             v-if="profileMenuOpen"
-            class="hz-popover-surface absolute bottom-full z-20 mb-3 rounded-[1.4rem] p-3 backdrop-blur-xl"
-            :class="desktopExpanded ? 'inset-x-1' : 'left-0 w-[18rem]'"
+            class="hz-popover-surface absolute z-20 rounded-md p-2 backdrop-blur-xl"
+            :class="desktopExpanded ? 'inset-x-3 bottom-full mb-2' : 'bottom-2 left-full ml-2 w-64'"
           >
             <div class="space-y-2">
               <button
                 type="button"
-                class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
+                class="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
                 @click="visitProfile(profileHref)"
               >
                 <span>View Profile</span>
-                <span class="text-text-muted">↗</span>
+                <span class="text-text-muted" aria-hidden="true">↗</span>
               </button>
 
               <button
                 type="button"
-                class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
+                class="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
                 @click="visitProfile(settingsHref)"
               >
                 <span>Settings</span>
-                <span class="text-text-muted">⚙</span>
+                <span class="text-text-muted" aria-hidden="true">⚙</span>
               </button>
 
               <button
                 v-if="profileEditHref"
                 type="button"
-                class="flex w-full items-center justify-between rounded-xl px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
+                class="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-horizon-white transition hover:bg-[color:var(--color-hover-frost)]"
                 @click="visitProfile(profileEditHref)"
               >
                 <span>Edit Profile</span>
-                <span class="text-text-muted">✎</span>
+                <span class="text-text-muted" aria-hidden="true">✎</span>
               </button>
             </div>
 

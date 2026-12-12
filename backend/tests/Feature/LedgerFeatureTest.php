@@ -74,6 +74,62 @@ class LedgerFeatureTest extends TestCase
             );
     }
 
+    public function test_ledger_lists_include_older_records_without_expanding_the_overview_preview(): void
+    {
+        config()->set('services.ledger.enabled', true);
+
+        $member = $this->memberUser();
+        $other = $this->memberUser(['discord_id' => 'other-ledger-owner']);
+        $cycle = WipeCycle::query()->create([
+            'name' => 'Current', 'wipe_type' => 'inventory', 'started_at' => now()->subDay(), 'is_current' => true,
+        ]);
+        $archived = WipeCycle::query()->create([
+            'name' => 'Archived', 'wipe_type' => 'inventory', 'started_at' => now()->subDays(2), 'is_current' => false,
+        ]);
+        $account = LedgerAccount::query()->create([
+            'user_id' => $member->id, 'name' => 'Personal Ledger', 'type' => 'personal', 'currency' => 'aUEC', 'is_default' => true,
+        ]);
+        $date = now();
+
+        foreach (range(1, 13) as $number) {
+            $scope = ['user_id' => $member->id, 'wipe_cycle_id' => $cycle->id];
+            LedgerTransaction::query()->create($scope + [
+                'ledger_account_id' => $account->id, 'type' => 'income', 'amount' => 10, 'currency' => 'aUEC',
+                'description' => "Entry {$number}", 'transaction_date' => $date,
+            ]);
+            LedgerTrade::query()->create($scope + [
+                'ledger_account_id' => $account->id, 'quantity' => 1, 'unit_type' => 'SCU', 'buy_price_per_unit' => 10,
+                'sell_price_per_unit' => 20, 'profit_per_unit' => 10, 'total_cost' => 10, 'total_revenue' => 20,
+                'profit' => 10, 'trade_date' => $date, 'notes' => "Trade {$number}",
+            ]);
+            LedgerInventoryItem::query()->create($scope + [
+                'source_type' => 'custom', 'custom_name' => "Inventory {$number}", 'quantity' => 1, 'acquired_at' => $date,
+            ]);
+        }
+
+        LedgerInventoryItem::query()->create([
+            'user_id' => $other->id, 'wipe_cycle_id' => $cycle->id, 'source_type' => 'custom', 'custom_name' => 'Private stock', 'quantity' => 1,
+        ]);
+        LedgerInventoryItem::query()->create([
+            'user_id' => $member->id, 'wipe_cycle_id' => $archived->id, 'source_type' => 'custom', 'custom_name' => 'Archived stock', 'quantity' => 1,
+        ]);
+
+        $this->actingAs($member)->get(route('ledger.index'))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('ledger.transactions', 13)->where('ledger.transactions.12.description', 'Entry 1')
+                ->has('ledger.trades', 13)->where('ledger.trades.12.notes', 'Trade 1')
+                ->has('ledger.inventoryItems', 13)->where('ledger.inventoryItems.12.custom_name', 'Inventory 1')
+                ->has('ledger.overview.recentTransactions', 5)->where('ledger.overview.recentTransactions.0.description', 'Entry 13')
+                ->has('ledger.overview.recentTrades', 5)->where('ledger.overview.recentTrades.0.notes', 'Trade 13')
+                ->has('ledger.overview.recentInventoryChanges', 5)->where('ledger.overview.recentInventoryChanges.0.custom_name', 'Inventory 13')
+            );
+
+        $this->get(route('ledger.index', ['wipe' => $archived->id]))->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->has('ledger.inventoryItems', 1)->where('ledger.inventoryItems.0.custom_name', 'Archived stock')
+            );
+    }
+
     public function test_personal_ledger_includes_recent_fund_and_item_transfer_history_capped_at_ten_entries(): void
     {
         config()->set('services.ledger.enabled', true);

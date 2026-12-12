@@ -171,6 +171,28 @@ class MeWebRouteTest extends TestCase
             );
     }
 
+    public function test_verified_user_can_select_the_holiday_theme(): void
+    {
+        $user = User::factory()->create([
+            'global_status' => User::STATUS_ACTIVE,
+            'rsi_verified_at' => now(),
+            'site_theme' => 'horizon',
+        ]);
+
+        $this->actingAs($user)
+            ->from('/settings')
+            ->put('/me', ['site_theme' => 'holiday'])
+            ->assertSessionHasNoErrors()
+            ->assertRedirect('/settings');
+
+        $this->assertSame('holiday', $user->fresh()->site_theme);
+
+        $this->get('/settings')
+            ->assertOk()
+            ->assertInertia(fn (Assert $page) => $page
+                ->where('auth.user.site_theme', 'holiday'));
+    }
+
     public function test_verified_user_can_update_region_and_timezone_from_settings(): void
     {
         /** @var User $user */

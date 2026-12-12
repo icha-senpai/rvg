@@ -1,47 +1,25 @@
 <template>
-  <div class="mx-auto max-w-7xl space-y-6">
-    <!-- Search command panel -->
-    <section class="hz-surface-welcome relative z-30 overflow-visible rounded-[2rem] border border-white/[0.055] p-5 ">
-      <div class="mb-5 flex flex-col gap-3 lg:flex-row lg:items-end lg:justify-between">
-        <div>
-          <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-            Personnel Search
-          </div>
-
-          <h2 class="mt-1 text-xl font-black text-horizon-white">
-            User Administration
-          </h2>
-
-          <p class="mt-1 text-sm text-text-secondary">
-            Search users by name, RSI handle, Discord name, rank, role, or internal ID.
-          </p>
-        </div>
-
-        <div class="rounded-2xl border border-white/[0.055] bg-white/[0.042] px-4 py-3">
-          <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-            Registry
-          </div>
-
-          <div class="mt-1 text-sm font-semibold text-horizon-white">
-            {{ totalUsers }} Users
-          </div>
-        </div>
+  <div class="space-y-4">
+    <section class="hz-surface-welcome space-y-4 rounded-md border border-white/[0.08] p-4 sm:p-5">
+      <div class="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 class="text-xl font-black text-horizon-white">User Registry</h2>
+        <span class="text-sm tabular-nums text-text-secondary" role="status">{{ totalUsers }} {{ totalUsers === 1 ? 'user' : 'users' }} &middot; Page {{ currentPage }} of {{ lastPage }}</span>
       </div>
 
-      <div class="grid gap-3 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center">
+      <form role="search" aria-label="Search users" class="grid gap-2 sm:grid-cols-[minmax(0,1fr)_auto] sm:items-end" @submit.prevent="applySearch">
         <HorizonInput
           v-model="search"
-          type="text"
-          class="hz-input"
-          placeholder="Search by name, RSI handle, Discord name, rank, role, or ID..."
-          @keyup.enter="applySearch"
+          type="search"
+          label="Find Users"
+          aria-label="Find users"
+          placeholder="Name, RSI handle, Discord, rank, role, or ID..."
         />
 
         <div class="flex flex-wrap gap-2">
           <HorizonButton
             variant="primary"
             size="sm"
-            @click="applySearch"
+            type="submit"
           >
             Search
           </HorizonButton>
@@ -49,58 +27,22 @@
           <HorizonButton
             variant="ghost"
             size="sm"
+            type="button"
+            v-if="search"
             @click="clearSearch"
           >
             Clear
           </HorizonButton>
         </div>
-      </div>
-    </section>
+      </form>
 
-    <!-- Users command list -->
-    <section class="hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-4  md:p-5">
-      <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
-        <div>
-          <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
-            User Registry
-          </div>
-
-          <h2 class="mt-1 text-xl font-black text-horizon-white">
-            {{ totalUsers }} User Records
-          </h2>
-
-          <p class="mt-1 text-sm text-text-secondary">
-            Edit RSI handles, ranks, verification status, profile fields, and role assignments.
-          </p>
-        </div>
-
-        <div class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
-          Page {{ currentPage }} of {{ lastPage }}
-        </div>
-      </div>
-
-      <div class="mb-5 flex flex-wrap justify-end gap-2">
-        <HorizonButton
-          variant="danger"
-          size="sm"
-          @click="clearRememberedSessions"
-        >
-          Clear All Remembered Logins
-        </HorizonButton>
-      </div>
-
-      <div class="space-y-4">
+      <div class="divide-y divide-white/[0.08] rounded-md border border-white/[0.08]">
         <article
           v-for="u in users.data"
           :key="u.id"
-          class="hz-surface-welcome group relative rounded-[1.75rem] border border-white/10 p-5 transition duration-200 hover:-translate-y-0.5 hover:border-white/[0.055]"
+          class="px-3 py-3 sm:px-4"
         >
-          <div class="pointer-events-none absolute inset-0 opacity-0 transition duration-200 group-hover:opacity-100">
-            <div class="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
-            <div class="absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
-          </div>
-
-          <div class="relative grid gap-5 lg:grid-cols-[auto_minmax(0,1fr)_auto] lg:items-center">
+          <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center">
             <!-- Avatar -->
             <Link
               :href="u.rsi_handle ? route('member.profile', u.rsi_handle) : `/user/${u.id}`"
@@ -111,70 +53,52 @@
                 v-if="u.discord_avatar"
                 :src="u.discord_avatar"
                 alt=""
-                class="h-20 w-20 rounded-2xl border border-white/[0.055] object-cover "
+                class="size-10 rounded-md border border-white/[0.055] object-cover"
               />
 
               <div
                 v-else
-                class="flex h-20 w-20 items-center justify-center rounded-2xl border border-white/[0.055] bg-white/[0.04] text-2xl font-black text-horizon-white "
+                class="grid size-10 place-items-center rounded-md border border-white/[0.055] bg-white/[0.04] text-lg font-black text-horizon-white"
               >
                 {{ String(u.rsi_handle || u.discord_name || 'M').slice(0, 1).toUpperCase() }}
               </div>
             </Link>
 
             <!-- Main info -->
-            <div class="min-w-0 space-y-3">
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-                  User Record #{{ u.id }}
-                </div>
-
+            <div class="min-w-0 space-y-1.5">
+              <div class="flex flex-wrap items-baseline gap-x-2">
                 <Link
                   :href="u.rsi_handle ? route('member.profile', u.rsi_handle) : `/user/${u.id}`"
-                  class="mt-1 block truncate text-2xl font-black tracking-tight text-horizon-white hover:underline"
+                  class="min-w-0 break-words font-black text-horizon-white hover:underline"
                   :style="userNameColor(u) ? { color: userNameColor(u) } : undefined"
                 >
                   {{ u.rsi_handle || u.discord_name || 'Unknown' }}
                 </Link>
+                <span class="text-xs tabular-nums text-text-secondary">#{{ u.id }}</span>
               </div>
 
-              <div class="flex flex-wrap gap-2">
-                <HorizonBadge variant="neutral">
+              <div class="flex flex-wrap gap-1.5">
+                <HorizonBadge variant="neutral" size="xs">
                   Rank {{ formatRankLabel(u.rank) }}
                 </HorizonBadge>
 
-                <HorizonBadge :variant="u.global_status === 'active' ? 'success' : 'warning'">
+                <HorizonBadge :variant="u.global_status === 'active' ? 'success' : 'warning'" size="xs">
                   {{ formatGlobalStatusLabel(u.global_status) }}
                 </HorizonBadge>
               </div>
 
-              <div class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-3">
-                <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                  Roles
-                </div>
-
-                <div class="mt-1 text-sm text-text-secondary">
-                  <span v-if="!u.roles?.length">None</span>
-                  <span v-else class="text-horizon-white">{{ formatRoleList(u.roles) }}</span>
-                </div>
-              </div>
+              <p class="break-words text-xs text-text-secondary">Roles: {{ u.roles?.length ? formatRoleList(u.roles) : 'None' }}</p>
             </div>
 
             <!-- Actions -->
-            <div class="flex flex-wrap gap-2 lg:justify-end">
-              <Link
-                :href="u.rsi_handle ? route('member.profile', u.rsi_handle) : `/user/${u.id}`"
-                class="inline-flex items-center justify-center rounded-xl border border-white/[0.055] bg-white/[0.024] px-4 py-2 text-sm font-bold text-text-secondary transition hover:border-white/[0.055] hover:bg-white/[0.055] hover:text-horizon-white"
-              >
-                View
-              </Link>
-
+            <div class="col-start-2 flex flex-wrap gap-2 md:col-start-auto">
               <HorizonButton
                 size="sm"
-                variant="primary"
+                variant="ghost"
+                :aria-label="`Edit user ${u.rsi_handle || u.discord_name || u.id}`"
                 @click="openUserEditor(u)"
               >
-                Edit
+                Edit User
               </HorizonButton>
             </div>
           </div>
@@ -182,7 +106,7 @@
 
         <div
           v-if="!users.data?.length"
-          class="hz-surface-welcome rounded-[1.5rem] border border-dashed border-white/15 p-10 text-center"
+          class="hz-surface-welcome rounded-md border border-dashed border-white/15 p-10 text-center"
         >
           <div class="text-2xl font-black text-horizon-white">
             No Users Found
@@ -231,6 +155,15 @@
         </HorizonButton>
       </div>
     </section>
+    <section class="hz-surface-welcome flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.08] p-4">
+      <div>
+        <h3 class="text-sm font-bold text-horizon-white">Session Security</h3>
+        <p class="mt-1 text-xs text-text-secondary">Clears remembered sign-ins for all users.</p>
+      </div>
+      <HorizonButton variant="ghostDanger" size="sm" @click="clearRememberedSessions">
+        Clear All Remembered Logins
+      </HorizonButton>
+    </section>
     <HorizonDrawer v-if="editingUser" close-label="Close user editor drawer" @close="closeUserEditor">
       <template #header>
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
@@ -268,16 +201,16 @@
               </div>
 
               <div class="mt-2 flex flex-wrap gap-2">
-                <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+                <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
                   ID {{ editingUser.id }}
                 </span>
 
-                <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+                <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
                   {{ formatRankLabel(editingUser.rank) }}
                 </span>
 
                 <span
-                  class="rounded-full border px-3 py-1 text-xs font-semibold"
+                  class="rounded-md border px-3 py-1 text-xs font-semibold"
                   :class="editingUser.global_status === 'active'
                     ? 'border-emerald-300/25 bg-emerald-300/10 text-emerald-100'
                     : 'border-amber-300/25 bg-amber-300/10 text-amber-100'"
@@ -301,7 +234,7 @@
 
       <div class="space-y-6">
             <!-- Identity + access -->
-        <section class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-5 ">
+        <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-5 ">
               <div class="mb-5">
                 <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
                   Identity + Access
@@ -362,7 +295,7 @@
             </section>
 
             <!-- Verification -->
-            <section class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-5">
+            <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-5">
               <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                 <div>
                   <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
@@ -404,7 +337,7 @@
                     {{ rsiVerifiedAtDisplay }}
                   </span>
 
-                  <span class="shrink-0 rounded-full border border-white/[0.055] bg-white/[0.024] px-2 py-1 text-xs text-[var(--color-text-secondary)]">
+                  <span class="shrink-0 rounded-md border border-white/[0.055] bg-white/[0.024] px-2 py-1 text-xs text-[var(--color-text-secondary)]">
                     Edit
                   </span>
                 </button>
@@ -568,7 +501,7 @@
             </section>
 
             <!-- Profile fields -->
-            <section class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-5 ">
+            <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-5 ">
               <div class="mb-5">
                 <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
                   Profile Fields
@@ -637,7 +570,7 @@
             </section>
 
             <!-- Roles -->
-            <section class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-5 ">
+            <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-5 ">
               <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
                 <div>
                   <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">

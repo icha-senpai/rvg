@@ -1,5 +1,5 @@
 <template>
-  <section class="hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-4  md:p-5">
+  <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-4  md:p-5">
     <div class="mb-5 flex flex-col gap-3 md:flex-row md:items-end md:justify-between">
       <div>
         <div class="text-xs font-bold uppercase tracking-[0.24em] text-[color:var(--horizon-text-secondary)]">
@@ -17,7 +17,7 @@
 
       <div
         v-if="pagination.lastPage > 1"
-        class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-text-muted"
+        class="rounded-md border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-bold uppercase tracking-[0.16em] text-text-muted"
       >
         Page {{ pagination.currentPage }} of {{ pagination.lastPage }}
       </div>
@@ -25,7 +25,7 @@
 
     <div
       v-if="loading"
-      class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-10 text-center"
+      class="hz-surface-welcome rounded-md border border-white/[0.055] p-10 text-center"
     >
       <div class="text-2xl font-black text-horizon-white">
         Loading Media…
@@ -38,7 +38,7 @@
 
     <div
       v-else-if="!media.length"
-      class="hz-surface-welcome rounded-[1.5rem] border border-dashed border-white/15 p-10 text-center"
+      class="hz-surface-welcome rounded-md border border-dashed border-white/15 p-10 text-center"
     >
       <div class="text-2xl font-black text-horizon-white">
         No Media Found
@@ -56,7 +56,7 @@
       <article
         v-for="item in media"
         :key="item.id"
-        class="hz-surface-welcome group relative rounded-[1.5rem] border border-white/10 transition duration-200 hover:-translate-y-0.5 hover:border-white/[0.055]"
+        class="hz-surface-welcome group relative rounded-md border border-white/10 transition duration-200 hover:-translate-y-0.5 hover:border-white/[0.055]"
         @click="$emit('select', item)"
       >
         <div class="aspect-[16/10] bg-black/30">
@@ -80,11 +80,11 @@
           </div>
 
           <div class="flex flex-wrap gap-2">
-            <span class="rounded-full border border-[color:var(--horizon-sunset-blue)]/20 bg-white/[0.042] px-2.5 py-1 text-[11px] font-semibold text-text-secondary">
+            <span class="rounded-md border border-[color:var(--horizon-sunset-blue)]/20 bg-white/[0.042] px-2.5 py-1 text-[11px] font-semibold text-text-secondary">
               #{{ item.id }}
             </span>
 
-            <span class="max-w-full truncate rounded-full border border-white/[0.055] bg-white/[0.024] px-2.5 py-1 text-[11px] font-semibold text-text-secondary">
+            <span class="max-w-full truncate rounded-md border border-white/[0.055] bg-white/[0.024] px-2.5 py-1 text-[11px] font-semibold text-text-secondary">
               {{ collectionLabel(item.collection) }}
             </span>
           </div>
