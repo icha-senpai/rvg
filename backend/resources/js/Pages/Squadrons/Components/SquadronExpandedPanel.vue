@@ -661,7 +661,7 @@ watch(
           <label class="hz-label">Emblem</label>
 
           <div class="hz-row gap-3 items-center">
-            <div class="w-20 h-20 rounded-lg overflow-hidden border border-(--horizon-sunset-blue) bg-bg-surface shrink-0">
+            <div class="w-20 h-20 rounded-md overflow-hidden border border-(--horizon-sunset-blue) bg-bg-surface shrink-0">
               <img
                 v-if="squadron?.emblem_url"
                 :src="squadron?.emblem?.medium_url || squadron?.emblem?.url || squadron?.emblem_url"
@@ -744,7 +744,7 @@ watch(
 
           <div
             v-if="(!isTabLocked || !canUpdateSquadron) && squadron?.recruitment_propaganda"
-            class="hz-soft hz-rte-content space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold [&_h4]:text-sm [&_h4]:font-semibold [&_h5]:text-sm [&_h5]:font-medium [&_h6]:text-xs [&_h6]:font-medium [&_blockquote]:border-l-2 [&_blockquote]:border-(--color-bg-hover) [&_blockquote]:pl-3 [&_blockquote]:opacity-90 [&_hr]:my-3 [&_hr]:border-(--color-bg-hover) [&_code]:rounded [&_code]:px-1 [&_code]:py-0.5 [&_code]:bg-bg-elevated [&_pre]:rounded [&_pre]:p-3 [&_pre]:bg-bg-elevated [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-(--color-bg-hover) [&_th]:bg-bg-hover [&_th]:p-2 [&_td]:border [&_td]:border-(--color-bg-hover) [&_td]:bg-bg-elevated [&_td]:p-2 [&_mark]:rounded [&_mark]:px-1 [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-lg"
+            class="hz-soft hz-rte-content space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold [&_h4]:text-sm [&_h4]:font-semibold [&_h5]:text-sm [&_h5]:font-medium [&_h6]:text-xs [&_h6]:font-medium [&_blockquote]:border-l-2 [&_blockquote]:border-(--color-bg-hover) [&_blockquote]:pl-3 [&_blockquote]:opacity-90 [&_hr]:my-3 [&_hr]:border-(--color-bg-hover) [&_code]:rounded-md [&_code]:px-1 [&_code]:py-0.5 [&_code]:bg-bg-elevated [&_pre]:rounded-md [&_pre]:p-3 [&_pre]:bg-bg-elevated [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-(--color-bg-hover) [&_th]:bg-bg-hover [&_th]:p-2 [&_td]:border [&_td]:border-(--color-bg-hover) [&_td]:bg-bg-elevated [&_td]:p-2 [&_mark]:rounded-md [&_mark]:px-1 [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-lg"
             v-html="normalizedRecruitmentHtml"
           />
           <div v-else-if="!isTabLocked || !canUpdateSquadron" class="hz-soft">
@@ -794,7 +794,7 @@ watch(
 
   <section
     v-else-if="isEmbedded"
-    class="hz-surface-welcome flex w-full flex-col rounded-[2rem] border! border-white/[0.055]! "
+    class="hz-surface-welcome flex w-full flex-col rounded-md border! border-white/[0.055]! "
   >
     <header
       class="flex shrink-0 items-start justify-between border-b border-[color:var(--horizon-sunset-blue)]/20 px-6 py-4"
@@ -929,7 +929,7 @@ watch(
             <label class="hz-label">Emblem</label>
 
             <div class="hz-row gap-3 items-center">
-              <div class="w-20 h-20 rounded-lg overflow-hidden border border-(--horizon-sunset-blue) bg-bg-surface shrink-0">
+              <div class="w-20 h-20 rounded-md overflow-hidden border border-(--horizon-sunset-blue) bg-bg-surface shrink-0">
                 <img
                   v-if="squadron?.emblem_url"
                   :src="squadron?.emblem?.medium_url || squadron?.emblem?.url || squadron?.emblem_url"
@@ -1012,7 +1012,7 @@ watch(
 
             <div
               v-if="(!isTabLocked || !canUpdateSquadron) && squadron?.recruitment_propaganda"
-              class="hz-soft hz-rte-content space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold [&_h4]:text-sm [&_h4]:font-semibold [&_h5]:text-sm [&_h5]:font-medium [&_h6]:text-xs [&_h6]:font-medium [&_blockquote]:border-l-2 [&_blockquote]:border-(--color-bg-hover) [&_blockquote]:pl-3 [&_blockquote]:opacity-90 [&_hr]:my-3 [&_hr]:border-(--color-bg-hover) [&_code]:rounded [&_code]:px-1 [&_code]:py-0.5 [&_code]:bg-bg-elevated [&_pre]:rounded [&_pre]:p-3 [&_pre]:bg-bg-elevated [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-(--color-bg-hover) [&_th]:bg-bg-hover [&_th]:p-2 [&_td]:border [&_td]:border-(--color-bg-hover) [&_td]:bg-bg-elevated [&_td]:p-2 [&_mark]:rounded [&_mark]:px-1 [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-lg"
+              class="hz-soft hz-rte-content space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold [&_h4]:text-sm [&_h4]:font-semibold [&_h5]:text-sm [&_h5]:font-medium [&_h6]:text-xs [&_h6]:font-medium [&_blockquote]:border-l-2 [&_blockquote]:border-(--color-bg-hover) [&_blockquote]:pl-3 [&_blockquote]:opacity-90 [&_hr]:my-3 [&_hr]:border-(--color-bg-hover) [&_code]:rounded-md [&_code]:px-1 [&_code]:py-0.5 [&_code]:bg-bg-elevated [&_pre]:rounded-md [&_pre]:p-3 [&_pre]:bg-bg-elevated [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-(--color-bg-hover) [&_th]:bg-bg-hover [&_th]:p-2 [&_td]:border [&_td]:border-(--color-bg-hover) [&_td]:bg-bg-elevated [&_td]:p-2 [&_mark]:rounded-md [&_mark]:px-1 [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-lg"
               v-html="normalizedRecruitmentHtml"
             />
             <div v-else-if="!isTabLocked || !canUpdateSquadron" class="hz-soft">
@@ -1196,7 +1196,7 @@ watch(
               <label class="hz-label">Emblem</label>
 
               <div class="hz-row gap-3 items-center">
-                <div class="w-20 h-20 rounded-lg overflow-hidden border border-(--horizon-sunset-blue) bg-bg-surface shrink-0">
+                <div class="w-20 h-20 rounded-md overflow-hidden border border-(--horizon-sunset-blue) bg-bg-surface shrink-0">
                   <img
                     v-if="squadron?.emblem_url"
                     :src="squadron?.emblem?.medium_url || squadron?.emblem?.url || squadron?.emblem_url"
@@ -1280,7 +1280,7 @@ watch(
 
               <div
                 v-if="(!isTabLocked || !canUpdateSquadron) && squadron?.recruitment_propaganda"
-                class="hz-soft hz-rte-content space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold [&_h4]:text-sm [&_h4]:font-semibold [&_h5]:text-sm [&_h5]:font-medium [&_h6]:text-xs [&_h6]:font-medium [&_blockquote]:border-l-2 [&_blockquote]:border-(--color-bg-hover) [&_blockquote]:pl-3 [&_blockquote]:opacity-90 [&_hr]:my-3 [&_hr]:border-(--color-bg-hover) [&_code]:rounded [&_code]:px-1 [&_code]:py-0.5 [&_code]:bg-bg-elevated [&_pre]:rounded [&_pre]:p-3 [&_pre]:bg-bg-elevated [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-(--color-bg-hover) [&_th]:bg-bg-hover [&_th]:p-2 [&_td]:border [&_td]:border-(--color-bg-hover) [&_td]:bg-bg-elevated [&_td]:p-2 [&_mark]:rounded [&_mark]:px-1 [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-lg"
+                class="hz-soft hz-rte-content space-y-2 [&_ul]:list-disc [&_ul]:pl-5 [&_ol]:list-decimal [&_ol]:pl-5 [&_a]:underline [&_h1]:text-xl [&_h1]:font-semibold [&_h2]:text-lg [&_h2]:font-semibold [&_h3]:text-base [&_h3]:font-semibold [&_h4]:text-sm [&_h4]:font-semibold [&_h5]:text-sm [&_h5]:font-medium [&_h6]:text-xs [&_h6]:font-medium [&_blockquote]:border-l-2 [&_blockquote]:border-(--color-bg-hover) [&_blockquote]:pl-3 [&_blockquote]:opacity-90 [&_hr]:my-3 [&_hr]:border-(--color-bg-hover) [&_code]:rounded-md [&_code]:px-1 [&_code]:py-0.5 [&_code]:bg-bg-elevated [&_pre]:rounded-md [&_pre]:p-3 [&_pre]:bg-bg-elevated [&_table]:w-full [&_table]:border-collapse [&_th]:border [&_th]:border-(--color-bg-hover) [&_th]:bg-bg-hover [&_th]:p-2 [&_td]:border [&_td]:border-(--color-bg-hover) [&_td]:bg-bg-elevated [&_td]:p-2 [&_mark]:rounded-md [&_mark]:px-1 [&_img]:max-w-full [&_img]:h-auto [&_img]:rounded-lg"
                 v-html="normalizedRecruitmentHtml"
               />
               <div v-else-if="!isTabLocked || !canUpdateSquadron" class="hz-soft">
@@ -1391,5 +1391,4 @@ watch(
   border-radius: 0 !important;
 }
 </style>
-
 

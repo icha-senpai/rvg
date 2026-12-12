@@ -488,7 +488,7 @@ class OperationPageController extends Controller
         }
 
         return Inertia::render('Operations/OperationsIndex', [
-            'operations' => fn () => $this->query->forUser($user)->withQueryString(),
+            'operations' => fn () => $this->query->memberBoard($user, $request->query('view') === 'mine')->withQueryString(),
             'activeOperation' => fn () => $this->resolveActiveOperation($request),
             'editingOperation' => fn () => $this->resolveEditingOperation($request),
             'squadrons' => fn () => $user->can('create', Operation::class)

@@ -137,7 +137,7 @@ class ArchiveController extends Controller
         return Inertia::render('Archive/Category', [
             'category' => $this->presentCategory($category),
             'topics' => $category->topics->map(fn (ArchiveTopic $topic) => $this->presentTopicCard($topic))->values(),
-            'entries' => $category->directEntries->map(fn (ArchiveEntry $entry) => $this->presentEntryCard($entry))->values(),
+            'entries' => $category->directEntries->map(fn (ArchiveEntry $entry) => $this->presentEntryCard($entry, $category))->values(),
         ]);
     }
 
@@ -173,6 +173,7 @@ class ArchiveController extends Controller
 
         return Inertia::render('Archive/Topic', [
             'topic' => $this->presentTopic($topic),
+            'category' => $this->presentCategory($topic->category),
             'entries' => $entriesQuery->get()->map(fn (ArchiveEntry $entry) => $this->presentEntryCard($entry)),
             'tagOptions' => $this->topicTagOptions($topic, $user),
             'filters' => [
@@ -208,7 +209,7 @@ class ArchiveController extends Controller
             ->orderBy('archive_entries.title')
             ->limit(4)
             ->get()
-            ->map(fn (ArchiveEntry $relatedEntry) => $this->presentEntryCard($relatedEntry));
+            ->map(fn (ArchiveEntry $relatedEntry) => $this->presentEntryCard($relatedEntry, $category));
 
         return Inertia::render('Archive/Entry', [
             'category' => $this->presentCategory($category),
@@ -298,10 +299,13 @@ class ArchiveController extends Controller
 
     protected function applyCaseInsensitiveSearchConditions(Builder $query, array $columns, string $needle): void
     {
-        foreach ($columns as $column) {
-            $wrappedColumn = $query->getQuery()->getGrammar()->wrap($column);
-            $query->orWhereRaw("LOWER({$wrappedColumn}) LIKE ?", [$needle]);
-        }
+        // Column matches must stay grouped under the relationship constraint.
+        $query->where(function (Builder $matches) use ($columns, $needle) {
+            foreach ($columns as $column) {
+                $wrappedColumn = $matches->getQuery()->getGrammar()->wrap($column);
+                $matches->orWhereRaw("LOWER({$wrappedColumn}) LIKE ?", [$needle]);
+            }
+        });
     }
 
     protected function escapeLike(string $value): string
@@ -398,7 +402,7 @@ class ArchiveController extends Controller
         ]);
 
         $topics = $category->topics->map(fn (ArchiveTopic $topic) => $this->presentTopicCard($topic))->values();
-        $directEntries = $category->directEntries->map(fn (ArchiveEntry $entry) => $this->presentEntryCard($entry))->values();
+        $directEntries = $category->directEntries->map(fn (ArchiveEntry $entry) => $this->presentEntryCard($entry, $category))->values();
         $topicVisibleEntriesCount = (int) $topics->sum(fn (array $topic) => $topic['visible_entries_count'] ?? 0);
         $directVisibleEntriesCount = (int) ($category->visible_direct_entries_count ?? $directEntries->count());
 
@@ -460,7 +464,7 @@ class ArchiveController extends Controller
         ]);
     }
 
-    protected function presentEntryCard(ArchiveEntry $entry): array
+    protected function presentEntryCard(ArchiveEntry $entry, ?ArchiveCategory $categoryContext = null): array
     {
         $entry->loadMissing([
             'topic:id,title,slug,minimum_rank_level',
@@ -468,7 +472,8 @@ class ArchiveController extends Controller
             'tags:id,name,slug',
         ]);
 
-        $primaryCategory = $entry->primaryCategory();
+        // A document can appear in several categories; keep readers in the one they opened.
+        $primaryCategory = $categoryContext ?? $entry->primaryCategory();
         $href = $entry->topic
             ? route('archive.entry', [
                 'topic' => $entry->topic,

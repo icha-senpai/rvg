@@ -20,7 +20,7 @@
         <meta property="twitter:url" content="{{ config('app.public_url') }}/?v=2">
         <meta name="twitter:description" content="Private Star Citizen organization. Access restricted.">
         <meta name="twitter:image" content="{{ config('app.public_url') }}/images/PNG_Primaryly_Logo.png">
-        <title inertia>{{ config('app.name', 'Horizon Interstellar') }}</title>
+        <title data-inertia>{{ config('app.name', 'Horizon Interstellar') }}</title>
 
         <link rel="icon" type="image/png" href="{{ asset('images/PNG_Symbolly_logo.png') }}">
         <link rel="preconnect" href="https://fonts.googleapis.com">

@@ -14,7 +14,7 @@
 
     <!-- Availability Dot -->
     <div
-      class="w-3 h-3 rounded-full"
+      class="w-3 h-3 rounded-md"
       :style="{
         background: available
           ? 'rgba(34, 197, 94, 0.75)'   // green-400-ish

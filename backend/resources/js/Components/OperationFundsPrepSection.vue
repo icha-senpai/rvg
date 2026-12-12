@@ -364,7 +364,7 @@ function togglePrepOpen() {
 <template>
   <section
     v-if="prep?.is_available && operation?.status !== 'completed' && operation?.status !== 'canceled'"
-    class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-5"
+    class="hz-surface-welcome rounded-md border border-white/[0.055] p-5"
   >
     <button
       type="button"
@@ -387,7 +387,7 @@ function togglePrepOpen() {
         <HorizonBadge variant="muted">
           {{ formatMoney(assignedMoneyTotal) }}
         </HorizonBadge>
-        <div class="hz-surface-welcome flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.055] text-sm font-bold text-horizon-white transition-transform duration-200" :class="prepOpen ? 'rotate-180' : ''">
+        <div class="hz-surface-welcome flex h-9 w-9 items-center justify-center rounded-md border border-white/[0.055] text-sm font-bold text-horizon-white transition-transform duration-200" :class="prepOpen ? 'rotate-180' : ''">
           ⌄
         </div>
       </div>
@@ -395,21 +395,21 @@ function togglePrepOpen() {
 
     <div v-if="prepOpen" class="mt-4 space-y-4">
       <div class="grid gap-3 sm:grid-cols-3">
-        <HorizonFormBlock label="Prep Saved" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-[1rem] px-4 py-3" :helper="prepActivity?.updated_by ?? 'No saved prep draft yet.'">
+        <HorizonFormBlock label="Prep Saved" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-md px-4 py-3" :helper="prepActivity?.updated_by ?? 'No saved prep draft yet.'">
           <div class="text-sm font-semibold text-horizon-white">{{ prepUpdatedLabel ?? 'Not yet' }}</div>
         </HorizonFormBlock>
 
-        <HorizonFormBlock label="Live Recipients" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-[1rem] px-4 py-3" helper="Current live-roster members available for quick splits.">
+        <HorizonFormBlock label="Live Recipients" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-md px-4 py-3" helper="Current live-roster members available for quick splits.">
           <div class="text-sm font-semibold text-horizon-white">{{ participantTargets.length }}</div>
         </HorizonFormBlock>
 
-        <HorizonFormBlock label="Needs Review" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-[1rem] px-4 py-3" helper="Rows without a destination yet.">
+        <HorizonFormBlock label="Needs Review" label-class="text-[10px] tracking-[0.16em]" panel-class="rounded-md px-4 py-3" helper="Rows without a destination yet.">
           <div class="text-sm font-semibold text-horizon-white">{{ unassignedRowCount }}</div>
         </HorizonFormBlock>
       </div>
 
       <div class="space-y-4">
-      <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
+      <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
         <div class="flex items-center justify-between gap-3">
           <div>
             <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Live Roster Quick Add</div>
@@ -424,7 +424,7 @@ function togglePrepOpen() {
           <div
             v-for="participant in participantTargets"
             :key="participant.value"
-            class="hz-surface-welcome rounded-[1rem] border border-white/[0.055] px-3 py-3"
+            class="hz-surface-welcome rounded-md border border-white/[0.055] px-3 py-3"
           >
             <div class="text-sm font-semibold text-horizon-white">{{ participant.label }}</div>
             <div class="mt-3 flex flex-wrap gap-2">
@@ -442,13 +442,13 @@ function togglePrepOpen() {
 
         <div
           v-else
-          class="hz-surface-welcome hz-divider-subtle mt-4 rounded-[1rem] border border-dashed border-white/15 px-4 py-4 text-sm text-text-secondary"
+          class="hz-surface-welcome hz-divider-subtle mt-4 rounded-md border border-dashed border-white/15 px-4 py-4 text-sm text-text-secondary"
         >
           Nobody on the live roster is available for quick-add payouts yet.
         </div>
       </div>
 
-      <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
+      <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
         <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Prep Helpers</div>
         <div class="mt-1 text-sm text-text-secondary">
           Treat the helper amount as the total pot. Horizon’s 10 percent comes off the top before live-roster splits.
@@ -485,10 +485,10 @@ function togglePrepOpen() {
             </HorizonButton>
           </div>
 
-          <div class="hz-surface-welcome rounded-[1rem] border border-white/[0.055] px-4 py-3">
+          <div class="hz-surface-welcome rounded-md border border-white/[0.055] px-4 py-3">
             <div class="text-[10px] font-bold uppercase tracking-[0.16em] text-text-muted">Helper Math</div>
             <div class="mt-3 grid gap-3 sm:grid-cols-2">
-              <HorizonFormBlock label="Live Split" label-class="text-[10px] tracking-[0.14em]" panel-class="rounded-[0.9rem] bg-white/[0.02] px-3 py-3">
+              <HorizonFormBlock label="Live Split" label-class="text-[10px] tracking-[0.14em]" panel-class="rounded-md bg-white/[0.02] px-3 py-3">
                 <div class="text-sm font-semibold text-horizon-white">
                   {{ attendeeSplitPreview !== null ? formatMoney(attendeeSplitPreview) : 'Add an amount' }}
                 </div>
@@ -497,7 +497,7 @@ function togglePrepOpen() {
                 </div>
               </HorizonFormBlock>
 
-              <HorizonFormBlock label="Horizon Reserve" label-class="text-[10px] tracking-[0.14em]" panel-class="rounded-[0.9rem] bg-white/[0.02] px-3 py-3">
+              <HorizonFormBlock label="Horizon Reserve" label-class="text-[10px] tracking-[0.14em]" panel-class="rounded-md bg-white/[0.02] px-3 py-3">
                 <div class="text-sm font-semibold text-horizon-white">
                   {{ horizonReservePreview !== null ? formatMoney(horizonReservePreview) : 'Add an amount' }}
                 </div>
@@ -511,7 +511,7 @@ function togglePrepOpen() {
       </div>
       </div>
 
-      <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
+      <div class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
         <div class="flex items-center justify-between gap-3">
           <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Prep Money Rows</div>
 
@@ -524,7 +524,7 @@ function togglePrepOpen() {
           <div
             v-for="row in moneyRows"
             :key="row.row_key"
-            class="hz-surface-welcome rounded-[1rem] border border-white/[0.055] p-4"
+            class="hz-surface-welcome rounded-md border border-white/[0.055] p-4"
           >
             <div class="grid gap-3 md:grid-cols-2">
               <HorizonSelect
@@ -564,13 +564,13 @@ function togglePrepOpen() {
 
         <div
           v-else
-          class="hz-surface-welcome hz-divider-subtle mt-4 rounded-[1rem] border border-dashed border-white/15 px-4 py-5 text-sm text-text-secondary"
+          class="hz-surface-welcome hz-divider-subtle mt-4 rounded-md border border-dashed border-white/15 px-4 py-5 text-sm text-text-secondary"
         >
           No funds prep rows yet.
         </div>
       </div>
 
-      <div class="hz-surface-welcome flex flex-wrap items-center justify-between gap-3 rounded-[1rem] border border-white/[0.055] px-4 py-4">
+      <div class="hz-surface-welcome flex flex-wrap items-center justify-between gap-3 rounded-md border border-white/[0.055] px-4 py-4">
         <div class="text-sm text-text-secondary">
           Save this early payout draft now, then finish the real settlement after the op closes.
         </div>

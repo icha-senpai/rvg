@@ -6,8 +6,8 @@ import { Ziggy } from '../ziggy'
 
 import HorizonBadge from '@/Components/HorizonBadge.vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
-import HorizonFormBlock from '@/Components/HorizonFormBlock.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
+import HorizonSelect from '@/Components/HorizonSelect.vue'
 
 const aarDraftStore = new Map()
 
@@ -41,11 +41,12 @@ const attendanceDraft = ref([])
 const noShowDraft = ref([])
 const signedOffEarlyDraft = ref([])
 const excusedDraft = ref([])
+const rosterSearch = ref('')
+const rosterFilter = ref('all')
+const addingMember = ref(false)
 const memberSearch = ref('')
-const noShowSearch = ref('')
-const signedOffSearch = ref('')
-const excusedSearch = ref('')
 const saving = ref(false)
+const saveError = ref('')
 const attendanceLocked = computed(() => !!props.operation?.operation_settlement?.locked_attendance)
 const canEditAttendance = computed(() => props.canManage && !attendanceLocked.value)
 
@@ -85,10 +86,6 @@ const signedUpUsers = computed(() => {
     })
 })
 
-const signedUpUserIds = computed(() => {
-  return new Set(signedUpUsers.value.map(user => Number(user.id)))
-})
-
 const signedUpUserLookup = computed(() => {
   return new Map(signedUpUsers.value.map(user => [Number(user.id), user]))
 })
@@ -119,10 +116,6 @@ const noShowUserIds = computed(() => {
   return noShowUsers.value.map(user => Number(user.id))
 })
 
-const noShowLookup = computed(() => {
-  return new Map(noShowUsers.value.map(user => [Number(user.id), user]))
-})
-
 const signedOffEarlyUsers = computed(() => {
   const lookup = new Map((props.verifiedMembers ?? []).map(user => [Number(user.id), user]))
   const roster = props.operation?.after_action_signed_off_early ?? []
@@ -132,10 +125,6 @@ const signedOffEarlyUsers = computed(() => {
 
 const signedOffEarlyUserIds = computed(() => {
   return signedOffEarlyUsers.value.map(user => Number(user.id))
-})
-
-const signedOffEarlyLookup = computed(() => {
-  return new Map(signedOffEarlyUsers.value.map(user => [Number(user.id), user]))
 })
 
 const excusedUsers = computed(() => {
@@ -149,165 +138,67 @@ const excusedUserIds = computed(() => {
   return excusedUsers.value.map(user => Number(user.id))
 })
 
-const excusedLookup = computed(() => {
-  return new Map(excusedUsers.value.map(user => [Number(user.id), user]))
+const attendanceGroups = [
+  { key: 'attended', label: 'Attended', variant: 'success', draft: attendanceDraft, saved: attendanceUserIds },
+  { key: 'no-show', label: 'No-show', variant: 'danger', draft: noShowDraft, saved: noShowUserIds },
+  { key: 'excused', label: 'Excused', variant: 'warning', draft: excusedDraft, saved: excusedUserIds },
+  { key: 'signed-off', label: 'Signed off early', variant: 'muted', draft: signedOffEarlyDraft, saved: signedOffEarlyUserIds },
+]
+const unrecorded = { key: 'unrecorded', label: 'Not recorded', variant: 'muted' }
+const attendanceGroupByKey = new Map(attendanceGroups.map(group => [group.key, group]))
+const verifiedMemberIds = computed(() => new Set(props.verifiedMembers.map(user => Number(user.id))))
+const recordedStatuses = computed(() => {
+  const statuses = new Map()
+  for (const group of attendanceGroups) {
+    for (const userId of group.draft.value) statuses.set(Number(userId), group)
+  }
+  return statuses
 })
+const rosterRows = computed(() => {
+  const members = new Map(signedUpUserLookup.value)
+  for (const user of [...attendanceUsers.value, ...noShowUsers.value, ...excusedUsers.value, ...signedOffEarlyUsers.value]) {
+    if (!members.has(Number(user.id))) members.set(Number(user.id), user)
+  }
+  for (const user of props.verifiedMembers) {
+    const id = Number(user.id)
+    if (recordedStatuses.value.has(id) && !members.has(id)) members.set(id, user)
+  }
 
-const filteredVerifiedMembers = computed(() => {
+  return [...members].map(([id, user]) => ({
+    id,
+    user,
+    signedUp: signedUpUserLookup.value.has(id),
+    status: recordedStatuses.value.get(id) ?? unrecorded,
+  }))
+})
+const rosterCounts = computed(() => {
+  const counts = { all: rosterRows.value.length }
+  for (const row of rosterRows.value) counts[row.status.key] = (counts[row.status.key] ?? 0) + 1
+  return counts
+})
+const rosterFilters = [{ key: 'all', label: 'All' }, ...attendanceGroups, unrecorded]
+const filteredRoster = computed(() => {
+  const search = rosterSearch.value.trim().toLowerCase()
+  return rosterRows.value.filter(row =>
+    (rosterFilter.value === 'all' || row.status.key === rosterFilter.value) && matchesMember(row.user, search))
+})
+const additionalMembers = computed(() => {
   const search = memberSearch.value.trim().toLowerCase()
-  const selectedIds = new Set([
-    ...attendanceDraft.value.map(id => Number(id)),
-    ...noShowDraft.value.map(id => Number(id)),
-    ...signedOffEarlyDraft.value.map(id => Number(id)),
-    ...excusedDraft.value.map(id => Number(id)),
-  ])
+  if (!search) return []
 
-  return (props.verifiedMembers ?? [])
-    .filter(user => !selectedIds.has(Number(user.id)))
-    .filter((user) => {
-      if (!search) return true
-
-      const haystack = [
-        user?.rsi_handle,
-        user?.discord_name,
-        user?.name,
-        String(user?.id ?? ''),
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-
-      return haystack.includes(search)
-    })
-    .slice(0, 8)
-})
-
-const filteredNoShowMembers = computed(() => {
-  const search = noShowSearch.value.trim().toLowerCase()
-  const noShowIds = new Set(noShowDraft.value.map(id => Number(id)))
-  const signedOffIds = new Set(signedOffEarlyDraft.value.map(id => Number(id)))
-  const excusedIds = new Set(excusedDraft.value.map(id => Number(id)))
-
-  return signedUpUsers.value
-    .filter(Boolean)
-    .filter(user => !noShowIds.has(Number(user.id)))
-    .filter(user => !signedOffIds.has(Number(user.id)))
-    .filter(user => !excusedIds.has(Number(user.id)))
-    .filter((user) => {
-      if (!search) return true
-
-      const haystack = [
-        user?.rsi_handle,
-        user?.discord_name,
-        user?.name,
-        String(user?.id ?? ''),
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-
-      return haystack.includes(search)
-    })
-    .slice(0, 8)
-})
-
-const filteredSignedOffMembers = computed(() => {
-  const search = signedOffSearch.value.trim().toLowerCase()
-  const signedOffIds = new Set(signedOffEarlyDraft.value.map(id => Number(id)))
-  const noShowIds = new Set(noShowDraft.value.map(id => Number(id)))
-  const excusedIds = new Set(excusedDraft.value.map(id => Number(id)))
-
-  return signedUpUsers.value
-    .filter(Boolean)
-    .filter(user => !signedOffIds.has(Number(user.id)))
-    .filter(user => !noShowIds.has(Number(user.id)))
-    .filter(user => !excusedIds.has(Number(user.id)))
-    .filter((user) => {
-      if (!search) return true
-
-      const haystack = [
-        user?.rsi_handle,
-        user?.discord_name,
-        user?.name,
-        String(user?.id ?? ''),
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-
-      return haystack.includes(search)
-    })
-    .slice(0, 8)
-})
-
-const filteredExcusedMembers = computed(() => {
-  const search = excusedSearch.value.trim().toLowerCase()
-  const excusedIds = new Set(excusedDraft.value.map(id => Number(id)))
-  const noShowIds = new Set(noShowDraft.value.map(id => Number(id)))
-  const signedOffIds = new Set(signedOffEarlyDraft.value.map(id => Number(id)))
-
-  return signedUpUsers.value
-    .filter(Boolean)
-    .filter(user => !excusedIds.has(Number(user.id)))
-    .filter(user => !noShowIds.has(Number(user.id)))
-    .filter(user => !signedOffIds.has(Number(user.id)))
-    .filter((user) => {
-      if (!search) return true
-
-      const haystack = [
-        user?.rsi_handle,
-        user?.discord_name,
-        user?.name,
-        String(user?.id ?? ''),
-      ]
-        .filter(Boolean)
-        .join(' ')
-        .toLowerCase()
-
-      return haystack.includes(search)
-    })
+  return props.verifiedMembers
+    .filter(user => !signedUpUserLookup.value.has(Number(user.id)) && !recordedStatuses.value.has(Number(user.id)))
+    .filter(user => matchesMember(user, search))
     .slice(0, 8)
 })
 
 const hasChanges = computed(() => {
-  const existingIds = attendanceUserIds.value
-  const existingNoShowIds = noShowUserIds.value
-  const existingSignedOffIds = signedOffEarlyUserIds.value
-  const existingExcusedIds = excusedUserIds.value
-
   if ((reportDraft.value ?? '') !== (props.operation?.after_action_report ?? '')) {
     return true
   }
 
-  if (attendanceDraft.value.length !== existingIds.length) {
-    return true
-  }
-
-  if (noShowDraft.value.length !== existingNoShowIds.length) {
-    return true
-  }
-
-  if (signedOffEarlyDraft.value.length !== existingSignedOffIds.length) {
-    return true
-  }
-
-  if (excusedDraft.value.length !== existingExcusedIds.length) {
-    return true
-  }
-
-  if (attendanceDraft.value.some((id, index) => Number(id) !== Number(existingIds[index]))) {
-    return true
-  }
-
-  if (noShowDraft.value.some((id, index) => Number(id) !== Number(existingNoShowIds[index]))) {
-    return true
-  }
-
-  if (signedOffEarlyDraft.value.some((id, index) => Number(id) !== Number(existingSignedOffIds[index]))) {
-    return true
-  }
-
-  return excusedDraft.value.some((id, index) => Number(id) !== Number(existingExcusedIds[index]))
+  return canEditAttendance.value && attendanceGroups.some(({ draft, saved }) =>
+    draft.value.length !== saved.value.length || draft.value.some(id => !saved.value.includes(Number(id))))
 })
 
 const updatedAtLabel = computed(() => {
@@ -328,7 +219,7 @@ const updatedAtLabel = computed(() => {
 })
 
 function defaultReportTemplate(outcome) {
-  const outcomeLabel = outcome === 'failed' ? 'Failure' : 'Success'
+  const outcomeLabel = outcome === 'failed' ? 'Failure' : outcome === 'success' ? 'Success' : 'Completed'
 
   return `Outcome: ${outcomeLabel}
 
@@ -351,10 +242,6 @@ function persistAarDraft(signature = currentAarSignature()) {
     noShowDraft: [...noShowDraft.value],
     signedOffEarlyDraft: [...signedOffEarlyDraft.value],
     excusedDraft: [...excusedDraft.value],
-    memberSearch: memberSearch.value,
-    noShowSearch: noShowSearch.value,
-    signedOffSearch: signedOffSearch.value,
-    excusedSearch: excusedSearch.value,
   })
 }
 
@@ -375,20 +262,16 @@ watch(
 
     if (storedDraft?.signature === nextSignature) {
       reportDraft.value = storedDraft.reportDraft ?? reportDraft.value
-      attendanceDraft.value = Array.isArray(storedDraft.attendanceDraft) ? [...storedDraft.attendanceDraft] : attendanceDraft.value
-      noShowDraft.value = Array.isArray(storedDraft.noShowDraft) ? [...storedDraft.noShowDraft] : noShowDraft.value
-      signedOffEarlyDraft.value = Array.isArray(storedDraft.signedOffEarlyDraft) ? [...storedDraft.signedOffEarlyDraft] : signedOffEarlyDraft.value
-      excusedDraft.value = Array.isArray(storedDraft.excusedDraft) ? [...storedDraft.excusedDraft] : excusedDraft.value
-      memberSearch.value = storedDraft.memberSearch ?? memberSearch.value
-      noShowSearch.value = storedDraft.noShowSearch ?? noShowSearch.value
-      signedOffSearch.value = storedDraft.signedOffSearch ?? signedOffSearch.value
-      excusedSearch.value = storedDraft.excusedSearch ?? excusedSearch.value
+      attendanceDraft.value = canEditAttendance.value ? [...storedDraft.attendanceDraft] : attendanceUserIds.value
+      noShowDraft.value = canEditAttendance.value ? [...storedDraft.noShowDraft] : noShowUserIds.value
+      signedOffEarlyDraft.value = canEditAttendance.value ? [...storedDraft.signedOffEarlyDraft] : signedOffEarlyUserIds.value
+      excusedDraft.value = canEditAttendance.value ? [...storedDraft.excusedDraft] : excusedUserIds.value
       return
     }
 
     const existingReport = String(props.operation?.after_action_report ?? '')
 
-    reportDraft.value = existingReport.trim()
+    reportDraft.value = existingReport.trim() || props.operation?.after_action_report_updated_at || !props.canManage
       ? existingReport
       : defaultReportTemplate(props.operation?.completion_outcome)
 
@@ -396,10 +279,6 @@ watch(
     noShowDraft.value = noShowUserIds.value
     signedOffEarlyDraft.value = signedOffEarlyUserIds.value
     excusedDraft.value = excusedUserIds.value
-    memberSearch.value = ''
-    noShowSearch.value = ''
-    signedOffSearch.value = ''
-    excusedSearch.value = ''
     persistAarDraft(nextSignature)
   },
   { immediate: true }
@@ -412,10 +291,6 @@ watch(
     JSON.stringify(noShowDraft.value),
     JSON.stringify(signedOffEarlyDraft.value),
     JSON.stringify(excusedDraft.value),
-    memberSearch.value,
-    noShowSearch.value,
-    signedOffSearch.value,
-    excusedSearch.value,
   ],
   () => {
     persistAarDraft()
@@ -428,14 +303,22 @@ watch(
     JSON.stringify(attendanceDraft.value),
     JSON.stringify(props.verifiedMembers ?? []),
     JSON.stringify(props.operation?.after_action_attendance ?? []),
+    canEditAttendance.value,
   ],
   () => {
-    emit('attendance-draft-change', attendanceDraft.value
+    emit('attendance-draft-change', (canEditAttendance.value ? attendanceDraft.value : attendanceUserIds.value)
       .map((userId) => attendanceUser(userId))
       .filter(Boolean))
   },
   { immediate: true }
 )
+
+watch(attendanceLocked, (locked) => {
+  if (!locked) return
+  // A finalized settlement must not keep using attendance edits that were never saved.
+  for (const { draft, saved } of attendanceGroups) draft.value = [...saved.value]
+  addingMember.value = false
+}, { immediate: true })
 
 function memberName(user) {
   return user?.rsi_handle ?? user?.discord_name ?? user?.name ?? `User #${user?.id ?? 'Unknown'}`
@@ -456,122 +339,54 @@ function attendanceUser(userId) {
     ?? null
 }
 
-function noShowUser(userId) {
-  return signedUpUserLookup.value.get(Number(userId))
-    ?? noShowLookup.value.get(Number(userId))
-    ?? (props.verifiedMembers ?? []).find(user => Number(user.id) === Number(userId))
-    ?? null
+function matchesMember(user, search) {
+  return !search || [user?.rsi_handle, user?.discord_name, user?.name, user?.id]
+    .filter(Boolean).join(' ').toLowerCase().includes(search)
 }
 
-function signedOffEarlyUser(userId) {
-  return signedUpUserLookup.value.get(Number(userId))
-    ?? signedOffEarlyLookup.value.get(Number(userId))
-    ?? (props.verifiedMembers ?? []).find(user => Number(user.id) === Number(userId))
-    ?? null
-}
+function setAttendanceStatus(userId, key) {
+  if (!canEditAttendance.value || saving.value) return
 
-function excusedUser(userId) {
-  return signedUpUserLookup.value.get(Number(userId))
-    ?? excusedLookup.value.get(Number(userId))
-    ?? (props.verifiedMembers ?? []).find(user => Number(user.id) === Number(userId))
-    ?? null
-}
-
-function addAttendance(userId) {
   const id = Number(userId)
-  if (!Number.isFinite(id)) return
-  if (attendanceDraft.value.includes(id)) return
+  const target = attendanceGroupByKey.get(key)
+  if (!target && key !== unrecorded.key) return
+  if (!verifiedMemberIds.value.has(id) && key !== unrecorded.key) return
+  if (target && key !== 'attended' && !signedUpUserLookup.value.has(id)) return
+  if ((recordedStatuses.value.get(id)?.key ?? unrecorded.key) === key) return
 
-  noShowDraft.value = noShowDraft.value.filter(existingId => Number(existingId) !== id)
-  signedOffEarlyDraft.value = signedOffEarlyDraft.value.filter(existingId => Number(existingId) !== id)
-  excusedDraft.value = excusedDraft.value.filter(existingId => Number(existingId) !== id)
-  attendanceDraft.value = [...attendanceDraft.value, id]
+  for (const { draft } of attendanceGroups) draft.value = draft.value.filter(existingId => Number(existingId) !== id)
+  if (target) target.draft.value = [...target.draft.value, id]
+  saveError.value = ''
+}
+
+function statusOptions(row) {
+  return [unrecorded, ...attendanceGroups].map(({ key, label }) => ({
+    value: key,
+    label,
+    disabled: key !== unrecorded.key && (!verifiedMemberIds.value.has(row.id) || (key !== 'attended' && !row.signedUp)),
+  }))
+}
+
+function addMember(userId) {
+  setAttendanceStatus(userId, 'attended')
+  rosterFilter.value = 'all'
+  rosterSearch.value = ''
   memberSearch.value = ''
-}
-
-function removeAttendance(userId) {
-  attendanceDraft.value = attendanceDraft.value.filter(id => Number(id) !== Number(userId))
-}
-
-function addNoShow(userId) {
-  const id = Number(userId)
-  if (!Number.isFinite(id)) return
-  if (noShowDraft.value.includes(id)) return
-
-  attendanceDraft.value = attendanceDraft.value.filter(existingId => Number(existingId) !== id)
-  signedOffEarlyDraft.value = signedOffEarlyDraft.value.filter(existingId => Number(existingId) !== id)
-  excusedDraft.value = excusedDraft.value.filter(existingId => Number(existingId) !== id)
-  noShowDraft.value = [...noShowDraft.value, id]
-  noShowSearch.value = ''
-}
-
-function removeNoShow(userId) {
-  noShowDraft.value = noShowDraft.value.filter(id => Number(id) !== Number(userId))
-}
-
-function addSignedOffEarly(userId) {
-  const id = Number(userId)
-  if (!Number.isFinite(id)) return
-  if (signedOffEarlyDraft.value.includes(id)) return
-
-  attendanceDraft.value = attendanceDraft.value.filter(existingId => Number(existingId) !== id)
-  noShowDraft.value = noShowDraft.value.filter(existingId => Number(existingId) !== id)
-  excusedDraft.value = excusedDraft.value.filter(existingId => Number(existingId) !== id)
-  signedOffEarlyDraft.value = [...signedOffEarlyDraft.value, id]
-  signedOffSearch.value = ''
-}
-
-function removeSignedOffEarly(userId) {
-  signedOffEarlyDraft.value = signedOffEarlyDraft.value.filter(id => Number(id) !== Number(userId))
-}
-
-function addExcused(userId) {
-  const id = Number(userId)
-  if (!Number.isFinite(id)) return
-  if (excusedDraft.value.includes(id)) return
-
-  attendanceDraft.value = attendanceDraft.value.filter(existingId => Number(existingId) !== id)
-  noShowDraft.value = noShowDraft.value.filter(existingId => Number(existingId) !== id)
-  signedOffEarlyDraft.value = signedOffEarlyDraft.value.filter(existingId => Number(existingId) !== id)
-  excusedDraft.value = [...excusedDraft.value, id]
-  excusedSearch.value = ''
-}
-
-function removeExcused(userId) {
-  excusedDraft.value = excusedDraft.value.filter(id => Number(id) !== Number(userId))
-}
-
-function moveNoShowToSignedOffEarly(userId) {
-  removeNoShow(userId)
-  addSignedOffEarly(userId)
-}
-
-function moveSignedOffEarlyToNoShow(userId) {
-  removeSignedOffEarly(userId)
-  addNoShow(userId)
-}
-
-function moveNoShowToExcused(userId) {
-  removeNoShow(userId)
-  addExcused(userId)
-}
-
-function moveExcusedToNoShow(userId) {
-  removeExcused(userId)
-  addNoShow(userId)
+  addingMember.value = false
 }
 
 function saveAfterActionReport() {
-  if (!props.operation?.id || saving.value || !props.canManage) return
+  if (!props.operation?.id || saving.value || !props.canManage || !hasChanges.value) return
 
   saving.value = true
+  saveError.value = ''
 
   router.put(route('operations.aar.update', props.operation.id, Ziggy), {
     after_action_report: reportDraft.value,
-    attendance_user_ids: attendanceDraft.value,
-    no_show_user_ids: noShowDraft.value,
-    signed_off_early_user_ids: signedOffEarlyDraft.value,
-    excused_user_ids: excusedDraft.value,
+    attendance_user_ids: canEditAttendance.value ? attendanceDraft.value : attendanceUserIds.value,
+    no_show_user_ids: canEditAttendance.value ? noShowDraft.value : noShowUserIds.value,
+    signed_off_early_user_ids: canEditAttendance.value ? signedOffEarlyDraft.value : signedOffEarlyUserIds.value,
+    excused_user_ids: canEditAttendance.value ? excusedDraft.value : excusedUserIds.value,
   }, {
     preserveScroll: true,
     preserveState: true,
@@ -580,9 +395,7 @@ function saveAfterActionReport() {
       const firstError = Object.values(errors ?? {})[0]
       const message = Array.isArray(firstError) ? firstError[0] : firstError
 
-      window.hzNotifyError?.({
-        message: message ?? 'Failed to update the After Action Report.',
-      })
+      saveError.value = message ?? 'Failed to update the After Action Report.'
     },
     onFinish: () => {
       saving.value = false
@@ -593,681 +406,128 @@ function saveAfterActionReport() {
 
 <template>
   <section
-    v-if="operation?.status === 'completed'"
-    :class="compact
-      ? 'hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4'
-      : 'hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-4 md:p-5'"
+    v-if="operation.status === 'completed'"
+    class="@container rounded-md border border-white/[0.08] hz-surface-welcome"
+    aria-label="After Action Report"
   >
-    <div v-if="!compact" class="flex flex-col gap-3 md:flex-row md:items-start md:justify-between">
-      <div>
-        <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-          After Action
-        </div>
-
-        <h3 class="mt-1 text-xl font-black text-horizon-white">
-          After Action Report
-        </h3>
-
-        <p class="mt-2 max-w-3xl text-sm text-text-secondary">
-          Capture what happened, who actually attended, and the follow-up takeaways for this operation.
-        </p>
+    <header class="flex flex-wrap items-start justify-between gap-3 border-b border-white/[0.08] px-4 py-4 md:px-5">
+      <div class="min-w-0">
+        <h3 :class="compact ? 'text-base font-bold text-horizon-white' : 'hz-title-lg'">After Action Report</h3>
+        <p v-if="updatedAtLabel" class="mt-1 text-xs text-text-secondary">Updated {{ updatedAtLabel }}</p>
       </div>
-
-      <HorizonBadge variant="muted">
-        {{ attendanceDraft.length }} attended · {{ noShowDraft.length }} no-show · {{ excusedDraft.length }} excused · {{ signedOffEarlyDraft.length }} signed off early
+      <HorizonBadge :variant="operation.completion_outcome === 'success' ? 'success' : operation.completion_outcome === 'failed' ? 'danger' : 'muted'">
+        {{ operation.completion_outcome === 'success' ? 'Success' : operation.completion_outcome === 'failed' ? 'Failed' : 'Completed' }}
       </HorizonBadge>
-    </div>
-
-    <div :class="compact ? 'grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]' : 'mt-5 grid gap-4 xl:grid-cols-[minmax(0,1fr)_22rem]'">
-      <div class="space-y-4">
-        <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
-          <div class="flex items-center justify-between gap-3">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-              Report
-            </div>
-
-            <div
-              v-if="updatedAtLabel"
-              class="text-[11px] font-semibold uppercase tracking-[0.16em] text-text-muted"
-            >
-              Updated {{ updatedAtLabel }}
-            </div>
-          </div>
-
-          <HorizonInput
-            v-if="canManage"
-            v-model="reportDraft"
-            type="textarea"
-            rows="12"
-            class="mt-3"
-            placeholder="Write the outcome, lessons learned, logistics notes, and follow-up actions..."
-          />
-
-          <div
-            v-else
-            class="hz-surface-welcome mt-3 min-h-52 rounded-[1rem] border border-white/[0.055] p-4 text-sm leading-7 text-text-secondary"
-          >
-            <div v-if="operation?.after_action_report" class="whitespace-pre-line">
-              {{ operation.after_action_report }}
-            </div>
-
-            <div v-else class="italic text-text-muted">
-              No After Action Report has been written yet.
-            </div>
-          </div>
-        </div>
-
-        <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-              Attendance
-            </div>
-
-            <div class="text-xs text-text-secondary">
-              Signed up: {{ signedUpUsers.length }} · Final attendance: {{ attendanceDraft.length }} · No-show: {{ noShowDraft.length }} · Excused: {{ excusedDraft.length }} · Signed off early: {{ signedOffEarlyDraft.length }}
-            </div>
-          </div>
-
-          <div class="mt-3 flex flex-wrap gap-2">
-            <div
-              v-for="userId in attendanceDraft"
-              :key="userId"
-              class="hz-surface-welcome flex items-center gap-2 rounded-full border border-white/[0.055] px-2.5 py-1.5"
-            >
-              <img
-                v-if="memberAvatar(attendanceUser(userId))"
-                :src="memberAvatar(attendanceUser(userId))"
-                alt=""
-                class="h-7 w-7 rounded-full object-cover"
-                loading="lazy"
-              />
-
-              <div
-                v-else
-                class="hz-shell-avatar flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-black"
-              >
-                {{ memberInitial(attendanceUser(userId)) }}
-              </div>
-
-              <div class="min-w-0">
-                <div class="truncate text-sm font-semibold text-horizon-white">
-                  {{ memberName(attendanceUser(userId)) }}
-                </div>
-                <div class="text-[11px] uppercase tracking-[0.14em] text-text-muted">
-                  {{ signedUpUserIds.has(Number(userId)) ? 'Signed Up' : 'Added Later' }}
-                </div>
-              </div>
-
-              <button
-                v-if="canEditAttendance"
-                type="button"
-                class="rounded-full border border-white/[0.055] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary hover:text-horizon-white"
-                @click="removeAttendance(userId)"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-
-          <div
-            v-if="!attendanceDraft.length"
-            class="hz-surface-welcome hz-divider-subtle mt-3 rounded-[1rem] border border-dashed border-white/15 px-4 py-5 text-sm text-text-secondary"
-          >
-            No final attendance has been recorded yet.
-          </div>
-
-          <div
-            v-if="canEditAttendance"
-            class="hz-surface-welcome mt-4 space-y-3 rounded-[1rem] border border-white/[0.055] p-4"
-          >
-            <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
-              Add Verified Member
-            </div>
-
-            <HorizonInput
-              v-model="memberSearch"
-              placeholder="Search verified members by handle, Discord, name, or ID..."
-            />
-
-            <div class="grid gap-2">
-              <button
-                v-for="member in filteredVerifiedMembers"
-                :key="member.id"
-                type="button"
-                class="hz-surface-welcome hz-shell-hover flex items-center justify-between gap-3 rounded-[1rem] border border-white/[0.055] px-3 py-2 text-left transition"
-                @click="addAttendance(member.id)"
-              >
-                <div class="flex min-w-0 items-center gap-3">
-                  <img
-                    v-if="memberAvatar(member)"
-                    :src="memberAvatar(member)"
-                    alt=""
-                    class="h-8 w-8 rounded-full object-cover"
-                    loading="lazy"
-                  />
-
-                  <div
-                    v-else
-                    class="hz-shell-avatar flex h-8 w-8 items-center justify-center rounded-full text-xs font-black"
-                  >
-                    {{ memberInitial(member) }}
-                  </div>
-
-                  <div class="min-w-0">
-                    <div class="truncate text-sm font-semibold text-horizon-white">
-                      {{ memberName(member) }}
-                    </div>
-                    <div class="text-xs text-text-muted">
-                      Member #{{ member.id }}
-                    </div>
-                  </div>
-                </div>
-
-                <span class="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
-                  Add
-                </span>
-              </button>
-            </div>
-
-            <div
-              v-if="memberSearch && !filteredVerifiedMembers.length"
-              class="hz-divider-subtle rounded-[1rem] border border-dashed px-4 py-3 text-sm text-text-secondary"
-            >
-              No verified members matched that search.
-            </div>
-          </div>
-
-          <div
-            v-else-if="attendanceLocked"
-            class="mt-4 rounded-[1rem] border border-emerald-300/20 bg-emerald-300/8 px-4 py-3 text-sm text-text-secondary"
-          >
-            Final attendance is locked because the operation settlement has already been finalized.
-          </div>
-        </div>
-
-        <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-              No Show
-            </div>
-
-            <div class="text-xs text-text-secondary">
-              Signed up but absent: {{ noShowDraft.length }}
-            </div>
-          </div>
-
-          <div class="mt-3 flex flex-wrap gap-2">
-            <div
-              v-for="userId in noShowDraft"
-              :key="`no-show-${userId}`"
-              class="hz-surface-welcome flex items-center gap-2 rounded-full border border-white/[0.055] px-2.5 py-1.5"
-            >
-              <img
-                v-if="memberAvatar(noShowUser(userId))"
-                :src="memberAvatar(noShowUser(userId))"
-                alt=""
-                class="h-7 w-7 rounded-full object-cover"
-                loading="lazy"
-              />
-
-              <div
-                v-else
-                class="hz-shell-avatar flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-black"
-              >
-                {{ memberInitial(noShowUser(userId)) }}
-              </div>
-
-              <div class="min-w-0">
-                <div class="truncate text-sm font-semibold text-horizon-white">
-                  {{ memberName(noShowUser(userId)) }}
-                </div>
-                <div class="text-[11px] uppercase tracking-[0.14em] text-text-muted">
-                  Signed Up · No Show
-                </div>
-              </div>
-
-              <button
-                v-if="canEditAttendance"
-                type="button"
-                class="rounded-full border border-white/[0.055] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary hover:text-horizon-white"
-                @click="moveNoShowToExcused(userId)"
-              >
-                Move To Excused
-              </button>
-
-              <button
-                v-if="canEditAttendance"
-                type="button"
-                class="rounded-full border border-white/[0.055] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary hover:text-horizon-white"
-                @click="moveNoShowToSignedOffEarly(userId)"
-              >
-                Move To Signed Off
-              </button>
-
-              <button
-                v-if="canEditAttendance"
-                type="button"
-                class="rounded-full border border-white/[0.055] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary hover:text-horizon-white"
-                @click="removeNoShow(userId)"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-
-          <div
-            v-if="!noShowDraft.length"
-            class="hz-surface-welcome hz-divider-subtle mt-3 rounded-[1rem] border border-dashed border-white/15 px-4 py-5 text-sm text-text-secondary"
-          >
-            No no-shows have been recorded yet.
-          </div>
-
-          <div
-            v-if="canEditAttendance"
-            class="hz-surface-welcome mt-4 space-y-3 rounded-[1rem] border border-white/[0.055] p-4"
-          >
-            <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
-              Add No Show
-            </div>
-
-            <HorizonInput
-              v-model="noShowSearch"
-              placeholder="Search signed-up members by handle, Discord, name, or ID..."
-            />
-
-            <div class="grid gap-2">
-              <button
-                v-for="member in filteredNoShowMembers"
-                :key="`no-show-member-${member.id}`"
-                type="button"
-                class="hz-surface-welcome hz-shell-hover flex items-center justify-between gap-3 rounded-[1rem] border border-white/[0.055] px-3 py-2 text-left transition"
-                @click="addNoShow(member.id)"
-              >
-                <div class="flex min-w-0 items-center gap-3">
-                  <img
-                    v-if="memberAvatar(member)"
-                    :src="memberAvatar(member)"
-                    alt=""
-                    class="h-8 w-8 rounded-full object-cover"
-                    loading="lazy"
-                  />
-
-                  <div
-                    v-else
-                    class="hz-shell-avatar flex h-8 w-8 items-center justify-center rounded-full text-xs font-black"
-                  >
-                    {{ memberInitial(member) }}
-                  </div>
-
-                  <div class="min-w-0">
-                    <div class="truncate text-sm font-semibold text-horizon-white">
-                      {{ memberName(member) }}
-                    </div>
-                    <div class="text-xs text-text-muted">
-                      Member #{{ member.id }}
-                    </div>
-                  </div>
-                </div>
-
-                <span class="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
-                  Add
-                </span>
-              </button>
-            </div>
-
-            <div
-              v-if="noShowSearch && !filteredNoShowMembers.length"
-              class="hz-divider-subtle rounded-[1rem] border border-dashed px-4 py-3 text-sm text-text-secondary"
-            >
-              No signed-up members matched that search.
-            </div>
-          </div>
-
-          <div
-            v-else-if="attendanceLocked"
-            class="mt-4 rounded-[1rem] border border-emerald-300/20 bg-emerald-300/8 px-4 py-3 text-sm text-text-secondary"
-          >
-            No-show tracking is locked until the settlement is reopened.
-          </div>
-        </div>
-
-        <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-              Excused
-            </div>
-
-            <div class="text-xs text-text-secondary">
-              Signed up but excused: {{ excusedDraft.length }}
-            </div>
-          </div>
-
-          <div class="mt-3 flex flex-wrap gap-2">
-            <div
-              v-for="userId in excusedDraft"
-              :key="`excused-${userId}`"
-              class="hz-surface-welcome flex items-center gap-2 rounded-full border border-white/[0.055] px-2.5 py-1.5"
-            >
-              <img
-                v-if="memberAvatar(excusedUser(userId))"
-                :src="memberAvatar(excusedUser(userId))"
-                alt=""
-                class="h-7 w-7 rounded-full object-cover"
-                loading="lazy"
-              />
-
-              <div
-                v-else
-                class="hz-shell-avatar flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-black"
-              >
-                {{ memberInitial(excusedUser(userId)) }}
-              </div>
-
-              <div class="min-w-0">
-                <div class="truncate text-sm font-semibold text-horizon-white">
-                  {{ memberName(excusedUser(userId)) }}
-                </div>
-                <div class="text-[11px] uppercase tracking-[0.14em] text-text-muted">
-                  Signed Up · Excused
-                </div>
-              </div>
-
-              <button
-                v-if="canEditAttendance"
-                type="button"
-                class="rounded-full border border-white/[0.055] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary hover:text-horizon-white"
-                @click="moveExcusedToNoShow(userId)"
-              >
-                Move To No Show
-              </button>
-
-              <button
-                v-if="canEditAttendance"
-                type="button"
-                class="rounded-full border border-white/[0.055] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary hover:text-horizon-white"
-                @click="removeExcused(userId)"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-
-          <div
-            v-if="!excusedDraft.length"
-            class="hz-surface-welcome hz-divider-subtle mt-3 rounded-[1rem] border border-dashed border-white/15 px-4 py-5 text-sm text-text-secondary"
-          >
-            No excused members have been recorded yet.
-          </div>
-
-          <div
-            v-if="canEditAttendance"
-            class="hz-surface-welcome mt-4 space-y-3 rounded-[1rem] border border-white/[0.055] p-4"
-          >
-            <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
-              Add Excused
-            </div>
-
-            <HorizonInput
-              v-model="excusedSearch"
-              placeholder="Search signed-up members by handle, Discord, name, or ID..."
-            />
-
-            <div class="grid gap-2">
-              <button
-                v-for="member in filteredExcusedMembers"
-                :key="`excused-member-${member.id}`"
-                type="button"
-                class="hz-surface-welcome hz-shell-hover flex items-center justify-between gap-3 rounded-[1rem] border border-white/[0.055] px-3 py-2 text-left transition"
-                @click="addExcused(member.id)"
-              >
-                <div class="flex min-w-0 items-center gap-3">
-                  <img
-                    v-if="memberAvatar(member)"
-                    :src="memberAvatar(member)"
-                    alt=""
-                    class="h-8 w-8 rounded-full object-cover"
-                    loading="lazy"
-                  />
-
-                  <div
-                    v-else
-                    class="hz-shell-avatar flex h-8 w-8 items-center justify-center rounded-full text-xs font-black"
-                  >
-                    {{ memberInitial(member) }}
-                  </div>
-
-                  <div class="min-w-0">
-                    <div class="truncate text-sm font-semibold text-horizon-white">
-                      {{ memberName(member) }}
-                    </div>
-                    <div class="text-xs text-text-muted">
-                      Member #{{ member.id }}
-                    </div>
-                  </div>
-                </div>
-
-                <span class="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
-                  Add
-                </span>
-              </button>
-            </div>
-
-            <div
-              v-if="excusedSearch && !filteredExcusedMembers.length"
-              class="hz-divider-subtle rounded-[1rem] border border-dashed px-4 py-3 text-sm text-text-secondary"
-            >
-              No signed-up members matched that search.
-            </div>
-          </div>
-
-          <div
-            v-else-if="attendanceLocked"
-            class="mt-4 rounded-[1rem] border border-emerald-300/20 bg-emerald-300/8 px-4 py-3 text-sm text-text-secondary"
-          >
-            Excused tracking is locked until the settlement is reopened.
-          </div>
-        </div>
-
-        <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
-          <div class="flex flex-wrap items-center justify-between gap-3">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-              Signed Off Early
-            </div>
-
-            <div class="text-xs text-text-secondary">
-              Signed up but backed out before start: {{ signedOffEarlyDraft.length }}
-            </div>
-          </div>
-
-          <div class="mt-3 flex flex-wrap gap-2">
-            <div
-              v-for="userId in signedOffEarlyDraft"
-              :key="`signed-off-${userId}`"
-              class="hz-surface-welcome flex items-center gap-2 rounded-full border border-white/[0.055] px-2.5 py-1.5"
-            >
-              <img
-                v-if="memberAvatar(signedOffEarlyUser(userId))"
-                :src="memberAvatar(signedOffEarlyUser(userId))"
-                alt=""
-                class="h-7 w-7 rounded-full object-cover"
-                loading="lazy"
-              />
-
-              <div
-                v-else
-                class="hz-shell-avatar flex h-7 w-7 items-center justify-center rounded-full text-[11px] font-black"
-              >
-                {{ memberInitial(signedOffEarlyUser(userId)) }}
-              </div>
-
-              <div class="min-w-0">
-                <div class="truncate text-sm font-semibold text-horizon-white">
-                  {{ memberName(signedOffEarlyUser(userId)) }}
-                </div>
-                <div class="text-[11px] uppercase tracking-[0.14em] text-text-muted">
-                  Signed Up · Signed Off Early
-                </div>
-              </div>
-
-              <button
-                v-if="canEditAttendance"
-                type="button"
-                class="rounded-full border border-white/[0.055] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary hover:text-horizon-white"
-                @click="moveSignedOffEarlyToNoShow(userId)"
-              >
-                Move To No Show
-              </button>
-
-              <button
-                v-if="canEditAttendance"
-                type="button"
-                class="rounded-full border border-white/[0.055] px-2 py-0.5 text-[11px] font-bold uppercase tracking-[0.14em] text-text-secondary hover:text-horizon-white"
-                @click="removeSignedOffEarly(userId)"
-              >
-                Remove
-              </button>
-            </div>
-          </div>
-
-          <div
-            v-if="!signedOffEarlyDraft.length"
-            class="hz-surface-welcome hz-divider-subtle mt-3 rounded-[1rem] border border-dashed border-white/15 px-4 py-5 text-sm text-text-secondary"
-          >
-            No signed-off-early members have been recorded yet.
-          </div>
-
-          <div
-            v-if="canEditAttendance"
-            class="hz-surface-welcome mt-4 space-y-3 rounded-[1rem] border border-white/[0.055] p-4"
-          >
-            <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">
-              Add Signed Off Early
-            </div>
-
-            <HorizonInput
-              v-model="signedOffSearch"
-              placeholder="Search signed-up members by handle, Discord, name, or ID..."
-            />
-
-            <div class="grid gap-2">
-              <button
-                v-for="member in filteredSignedOffMembers"
-                :key="`signed-off-member-${member.id}`"
-                type="button"
-                class="hz-surface-welcome hz-shell-hover flex items-center justify-between gap-3 rounded-[1rem] border border-white/[0.055] px-3 py-2 text-left transition"
-                @click="addSignedOffEarly(member.id)"
-              >
-                <div class="flex min-w-0 items-center gap-3">
-                  <img
-                    v-if="memberAvatar(member)"
-                    :src="memberAvatar(member)"
-                    alt=""
-                    class="h-8 w-8 rounded-full object-cover"
-                    loading="lazy"
-                  />
-
-                  <div
-                    v-else
-                    class="hz-shell-avatar flex h-8 w-8 items-center justify-center rounded-full text-xs font-black"
-                  >
-                    {{ memberInitial(member) }}
-                  </div>
-
-                  <div class="min-w-0">
-                    <div class="truncate text-sm font-semibold text-horizon-white">
-                      {{ memberName(member) }}
-                    </div>
-                    <div class="text-xs text-text-muted">
-                      Member #{{ member.id }}
-                    </div>
-                  </div>
-                </div>
-
-                <span class="text-xs font-bold uppercase tracking-[0.14em] text-text-secondary">
-                  Add
-                </span>
-              </button>
-            </div>
-
-            <div
-              v-if="signedOffSearch && !filteredSignedOffMembers.length"
-              class="hz-divider-subtle rounded-[1rem] border border-dashed px-4 py-3 text-sm text-text-secondary"
-            >
-              No signed-up members matched that search.
-            </div>
-          </div>
-
-          <div
-            v-else-if="attendanceLocked"
-            class="mt-4 rounded-[1rem] border border-emerald-300/20 bg-emerald-300/8 px-4 py-3 text-sm text-text-secondary"
-          >
-            Signed-off-early tracking is locked until the settlement is reopened.
-          </div>
-        </div>
-      </div>
-
-      <aside class="space-y-4">
-        <div class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
-          <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-            Roster Snapshot
-          </div>
-
-          <div class="mt-3 grid gap-3">
-            <HorizonFormBlock label="Signed Up" label-class="text-[11px] tracking-[0.14em]">
-              <div class="text-2xl font-black text-horizon-white">
-                {{ signedUpUsers.length }}
-              </div>
-            </HorizonFormBlock>
-
-            <HorizonFormBlock label="Final Attendance" label-class="text-[11px] tracking-[0.14em]">
-              <div class="text-2xl font-black text-horizon-white">
-                {{ attendanceDraft.length }}
-              </div>
-            </HorizonFormBlock>
-
-            <HorizonFormBlock label="No Show" panel-class="border-red-300/15" label-class="text-[11px] tracking-[0.14em]">
-              <div class="text-2xl font-black text-horizon-white">
-                {{ noShowDraft.length }}
-              </div>
-            </HorizonFormBlock>
-
-            <HorizonFormBlock label="Excused" panel-class="border-amber-300/15" label-class="text-[11px] tracking-[0.14em]">
-              <div class="text-2xl font-black text-horizon-white">
-                {{ excusedDraft.length }}
-              </div>
-            </HorizonFormBlock>
-
-            <HorizonFormBlock label="Signed Off Early" panel-class="border-amber-300/15" label-class="text-[11px] tracking-[0.14em]">
-              <div class="text-2xl font-black text-horizon-white">
-                {{ signedOffEarlyDraft.length }}
-              </div>
-            </HorizonFormBlock>
-          </div>
-        </div>
-
-        <div
+    </header>
+
+    <div class="grid items-start gap-5 p-4 md:p-5 @min-[64rem]:grid-cols-[minmax(0,1fr)_minmax(0,1.15fr)]">
+      <section aria-label="Written report" class="min-w-0">
+        <h4 class="text-sm font-bold text-horizon-white">Written Report</h4>
+        <HorizonInput
           v-if="canManage"
-          class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4"
-        >
-          <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-            Actions
+          v-model="reportDraft"
+          type="textarea"
+          rows="12"
+          aria-label="Written report"
+          class="mt-3 min-h-64 resize-y"
+          placeholder="Write the outcome, lessons learned, and follow-up actions..."
+          :disabled="saving"
+        />
+        <p v-else-if="operation.after_action_report" class="mt-3 whitespace-pre-wrap break-words text-sm leading-relaxed text-text-secondary">
+          {{ operation.after_action_report }}
+        </p>
+        <p v-else class="mt-3 rounded-md border border-dashed border-white/15 p-3 text-sm text-text-secondary">
+          No report has been written yet.
+        </p>
+      </section>
+
+      <section aria-label="Attendance" class="min-w-0 border-t border-white/[0.08] pt-4 @min-[64rem]:border-t-0 @min-[64rem]:border-l @min-[64rem]:pt-0 @min-[64rem]:pl-5">
+        <div class="flex flex-wrap items-start justify-between gap-2">
+          <div>
+            <h4 class="text-sm font-bold text-horizon-white">Attendance</h4>
+            <p class="mt-1 text-xs text-text-secondary">{{ signedUpUsers.length }} signed up</p>
           </div>
-
-          <p class="mt-2 text-sm text-text-secondary">
-            Save the written report, attendance, no-show, excused, and signed-off-early rosters together.
-          </p>
-
           <HorizonButton
-            variant="primary"
-            size="sm"
-            class="mt-4 w-full"
-            :disabled="saving || !hasChanges"
-            @click="saveAfterActionReport"
+            v-if="canEditAttendance"
+            type="button"
+            variant="outline"
+            size="xs"
+            :aria-expanded="addingMember"
+            :disabled="saving"
+            @click="addingMember = !addingMember"
           >
-            {{ saving ? 'Saving…' : 'Save AAR' }}
+            {{ addingMember ? 'Close member search' : 'Add verified member' }}
           </HorizonButton>
         </div>
-      </aside>
+        <p v-if="attendanceLocked" class="mt-3 rounded-md border border-emerald-300/20 bg-emerald-300/8 px-3 py-2 text-xs text-text-secondary">
+          Attendance is locked because the settlement has been finalized. The written report can still be updated by an authorized editor.
+        </p>
+
+        <div v-if="canEditAttendance && addingMember" class="mt-3 rounded-md border border-white/[0.08] bg-white/[0.025] p-3">
+          <HorizonInput v-model="memberSearch" type="search" aria-label="Find a verified member" placeholder="Search verified members..." :disabled="saving" />
+          <p v-if="!memberSearch.trim()" class="mt-2 text-xs text-text-secondary">Use this to record someone who attended without signing up.</p>
+          <ul v-else-if="additionalMembers.length" class="mt-2 divide-y divide-white/[0.06]">
+            <li v-for="member in additionalMembers" :key="member.id" class="flex items-center justify-between gap-2 py-1">
+              <span class="min-w-0 break-words text-sm text-horizon-white">{{ memberName(member) }}</span>
+              <HorizonButton type="button" variant="ghost" size="xs" :aria-label="`Add ${memberName(member)} as attended`" :disabled="saving" @click="addMember(member.id)">
+                Add
+              </HorizonButton>
+            </li>
+          </ul>
+          <p v-else class="mt-2 text-xs text-text-secondary">No additional verified members match.</p>
+        </div>
+
+        <div class="mt-3 flex flex-wrap gap-1.5" role="group" aria-label="Filter attendance">
+          <HorizonButton
+            v-for="filter in rosterFilters"
+            :key="filter.key"
+            type="button"
+            size="xs"
+            :variant="filter.key === rosterFilter ? 'primary' : 'ghost'"
+            :aria-pressed="filter.key === rosterFilter"
+            @click="rosterFilter = filter.key"
+          >
+            {{ filter.label }} <span class="ml-1 tabular-nums">{{ rosterCounts[filter.key] ?? 0 }}</span>
+          </HorizonButton>
+        </div>
+        <HorizonInput v-model="rosterSearch" type="search" aria-label="Search attendance roster" placeholder="Search roster..." class="mt-3" />
+
+        <ul v-if="filteredRoster.length" class="mt-3 divide-y divide-white/[0.06] rounded-md border border-white/[0.08]">
+          <li v-for="row in filteredRoster" :key="row.id" class="flex flex-wrap items-center justify-between gap-x-2 gap-y-1 px-3 py-2">
+            <div class="flex min-w-0 flex-1 items-center gap-2">
+              <img v-if="memberAvatar(row.user)" :src="memberAvatar(row.user)" alt="" class="h-7 w-7 shrink-0 rounded-md object-cover" loading="lazy" />
+              <span v-else aria-hidden="true" class="hz-shell-avatar flex h-7 w-7 shrink-0 items-center justify-center rounded-md text-xs font-bold">{{ memberInitial(row.user) }}</span>
+              <div class="min-w-0">
+                <div class="break-words text-sm font-semibold text-horizon-white">{{ memberName(row.user) }}</div>
+                <div v-if="!row.signedUp" class="text-xs text-text-muted">Added later</div>
+              </div>
+            </div>
+
+            <HorizonSelect
+              v-if="canEditAttendance && (verifiedMemberIds.has(row.id) || row.status.key !== unrecorded.key)"
+              :model-value="row.status.key"
+              :options="statusOptions(row)"
+              :aria-label="`Attendance for ${memberName(row.user)}`"
+              :disabled="saving"
+              size="sm"
+              class="w-40 max-w-full"
+              @update:model-value="setAttendanceStatus(row.id, $event)"
+            />
+            <HorizonBadge v-else :variant="row.status.variant" size="xs">{{ row.status.label }}</HorizonBadge>
+          </li>
+        </ul>
+        <p v-else class="mt-3 rounded-md border border-dashed border-white/15 p-3 text-sm text-text-secondary">
+          {{ rosterRows.length ? 'No members match this view.' : 'No participants have been recorded yet.' }}
+        </p>
+      </section>
     </div>
+
+    <footer v-if="canManage" class="flex flex-wrap items-center justify-between gap-3 rounded-b-md border-t border-white/[0.08] bg-white/[0.025] px-4 py-3 md:px-5">
+      <p class="text-xs text-text-secondary" role="status">{{ hasChanges ? 'Unsaved changes' : 'All changes saved' }}</p>
+      <HorizonButton type="button" size="sm" :disabled="saving || !hasChanges" @click="saveAfterActionReport">
+        {{ saving ? 'Saving...' : 'Save AAR' }}
+      </HorizonButton>
+      <p v-if="saveError" class="w-full text-sm text-red-300" role="alert">{{ saveError }}</p>
+    </footer>
   </section>
 </template>

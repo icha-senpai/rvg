@@ -14,7 +14,7 @@
 
     <!-- Accent line (visual indicator) -->
     <div
-      class="w-1.5 h-6 rounded-full"
+      class="w-1.5 h-6 rounded-md"
       style="background: var(--color-horizon-blue-light);"
     ></div>
   </div>

@@ -15,7 +15,7 @@
       v-if="pickerOpen"
       class="hz-popover-surface mt-2 w-full overflow-visible rounded-xl"
     >
-      <div class="hz-shell-header flex items-center justify-between gap-2 border-b px-3 py-3">
+      <div class="hz-shell-header flex items-center justify-between gap-2 rounded-t-md border-b px-3 py-3">
         <button
           type="button"
           class="hz-surface-soft hz-shell-hover rounded-lg px-2 py-1"
@@ -55,7 +55,7 @@
                 ? 'bg-[color:var(--horizon-sunset-blue)] text-horizon-white border border-[color:var(--horizon-sunset-blue)] font-semibold'
                     : 'text-[var(--color-text-primary)] hover:bg-[color:var(--color-hover-frost)]'),
               (!cell.isBlank && cell.isTodayHighlight && !cell.isSelected)
-                ? 'w-10 justify-self-center rounded-full border border-[color:var(--horizon-sunset-blue)] text-[color:var(--horizon-sunset-blue)] font-semibold hover:bg-transparent sm:w-9'
+                ? 'w-10 justify-self-center rounded-md border border-[color:var(--horizon-sunset-blue)] text-[color:var(--horizon-sunset-blue)] font-semibold hover:bg-transparent sm:w-9'
                 : '',
             ]"
             @click="!cell.isBlank && selectDay(cell.day)"
@@ -65,7 +65,7 @@
         </div>
       </div>
 
-      <div class="hz-shell-header border-t px-3 py-3">
+      <div class="hz-shell-header rounded-b-md border-t px-3 py-3">
         <div class="hz-stack-sm">
           <div class="flex flex-col gap-3 sm:flex-row sm:items-end sm:gap-2">
             <div class="hz-stack-xs w-20">
@@ -514,7 +514,6 @@ onBeforeUnmount(() => {
   window.removeEventListener('scroll', handleViewportChanged, true)
 })
 </script>
-
 
 
 

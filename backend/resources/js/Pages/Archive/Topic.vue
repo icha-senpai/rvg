@@ -1,15 +1,18 @@
 <script setup>
 import { computed, ref, watch } from 'vue'
-import { Link, router } from '@inertiajs/vue3'
+import { router } from '@inertiajs/vue3'
 import { route } from 'ziggy-js'
 import HorizonBadge from '@/Components/HorizonBadge.vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonContainer from '@/Components/HorizonContainer.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
 import HorizonSelect from '@/Components/HorizonSelect.vue'
+import ArchiveBreadcrumbs from './Components/ArchiveBreadcrumbs.vue'
+import ArchiveDocumentList from './Components/ArchiveDocumentList.vue'
 
 const props = defineProps({
   topic: Object,
+  category: { type: Object, default: null },
   entries: { type: Array, default: () => [] },
   tagOptions: { type: Array, default: () => [] },
   filters: { type: Object, default: () => ({}) },
@@ -108,91 +111,54 @@ function clearFilters() {
 <template>
   <HorizonContainer class="py-8 md:py-10">
     <div class="mx-auto max-w-7xl space-y-8">
-      <Link :href="route('archive.index')" class="inline-flex items-center rounded-xl border border-white/[0.055] bg-white/[0.024] px-4 py-2 text-sm font-semibold text-text-secondary hover:border-[color:var(--horizon-sunset-blue)]/35 hover:text-horizon-white">
-        ← Back to Archive
-      </Link>
+      <ArchiveBreadcrumbs :parents="[{ label: category?.name, href: category?.href }]" :current="topic.title" />
 
-      <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055] ">
+      <header class="hz-surface-welcome relative overflow-hidden rounded-md border border-white/[0.055]">
         <div class="pointer-events-none absolute inset-0 opacity-40">
           <div class="absolute left-8 top-0 h-px w-56 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
           <div class="absolute bottom-0 right-10 h-px w-72 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
         </div>
 
-        <div v-if="topic.banner_image_path" class="relative h-48 overflow-hidden border-b border-white/10 md:h-64">
-          <img :src="topic.banner_image_path" :alt="topic.title" class="h-full w-full object-cover" />
+        <div v-if="topic.banner_image_path" class="relative h-28 overflow-hidden border-b border-white/10 sm:h-40 lg:h-48">
+          <img :src="topic.banner_image_path" alt="" class="h-full w-full object-cover" />
           <div class="absolute inset-0 bg-gradient-to-t from-[color:var(--horizon-void-900)] via-[color:var(--horizon-void-900)]/55 to-transparent"></div>
         </div>
 
-        <div class="relative p-6 md:p-8">
-          <div class="flex flex-wrap gap-2">
-            <HorizonBadge variant="neutral" uppercase>
-              {{ topic.category_label || 'Archive Topic' }}
-            </HorizonBadge>
-            <HorizonBadge variant="muted">{{ topic.minimum_rank_label }}</HorizonBadge>
-          </div>
-
-          <h1 class="mt-4 text-3xl font-black tracking-tight text-horizon-white md:text-5xl">
+        <div class="relative p-4 sm:p-6">
+          <h1 class="hz-page-title break-words">
             {{ topic.title }}
           </h1>
 
-          <p class="mt-3 max-w-3xl text-sm leading-6 text-text-secondary md:text-base">
-            {{ topic.description || '' }}
+          <p v-if="topic.description" class="mt-3 max-w-3xl text-sm leading-6 text-text-secondary md:text-base">
+            {{ topic.description }}
           </p>
 
-          <div class="mt-5 flex flex-wrap gap-2 text-xs font-semibold text-text-muted">
-            <HorizonBadge variant="muted">{{ entries.length }} visible entries</HorizonBadge>
-            <HorizonBadge v-if="hasActiveFilters" variant="neutral">Filtered</HorizonBadge>
+          <div class="mt-3">
+            <HorizonBadge variant="muted">{{ topic.minimum_rank_label }}</HorizonBadge>
           </div>
         </div>
-      </section>
-
-      <!-- Filters -->
-      <section class="hz-surface-welcome rounded-xl border border-white/[0.055] p-3">
-        <div class="flex flex-col gap-3 md:flex-row md:items-end">
-          <HorizonInput v-model="search" type="search" placeholder="Search entries..." class="md:flex-1" />
-          <div class="flex gap-2">
-            <HorizonSelect v-model="tag" :options="tagSelectOptions" placeholder="Tag" @update:model-value="applyFilters" class="min-w-[8rem]" />
-            <HorizonSelect v-model="sort" :options="sortOptions" placeholder="Sort" @update:model-value="applyFilters" class="min-w-[8rem]" />
-          </div>
-          <div class="flex gap-2">
-            <HorizonButton type="button" size="sm" @click="applyFilters">Apply</HorizonButton>
-            <HorizonButton v-if="hasActiveFilters" type="button" size="sm" variant="ghost" @click="clearFilters">Clear</HorizonButton>
-          </div>
-        </div>
-      </section>
+      </header>
 
       <section class="space-y-4">
-        <div class="flex flex-col gap-2 md:flex-row md:items-end md:justify-between">
-          <div>
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">Entries</div>
-            <h2 class="text-2xl font-black text-horizon-white">Documents and records</h2>
-          </div>
-
-          <div v-if="hasActiveFilters" class="text-sm text-text-secondary">
-            Showing <span class="font-bold text-horizon-white">{{ entries.length }}</span> matching entr{{ entries.length === 1 ? 'y' : 'ies' }}
-          </div>
+        <div class="flex flex-wrap items-center justify-between gap-2">
+          <h2 class="text-2xl font-black text-horizon-white">Documents</h2>
+          <p class="text-sm tabular-nums text-text-secondary" role="status">{{ entries.length }} {{ hasActiveFilters ? 'matching ' : '' }}{{ entries.length === 1 ? 'document' : 'documents' }}</p>
         </div>
 
-        <div v-if="entries.length" class="grid gap-4 md:grid-cols-2 xl:grid-cols-3">
-          <Link v-for="entry in entries" :key="entry.id" :href="entry.href" class="hz-surface-welcome group relative rounded-2xl border border-white/[0.055] p-5 transition hover:-translate-y-0.5 hover:border-[color:var(--horizon-sunset-blue)]/45">
-            <div class="relative flex flex-wrap gap-2">
-              <HorizonBadge variant="info" uppercase>{{ entry.minimum_rank_label }}</HorizonBadge>
-              <HorizonBadge v-for="tagItem in entry.tags" :key="`tag-${entry.id}-${tagItem.id}`" variant="accent">#{{ tagItem.name }}</HorizonBadge>
-            </div>
+        <form role="search" aria-label="Search this topic" class="hz-surface-welcome flex flex-col gap-2 rounded-md border border-white/[0.055] p-3 lg:flex-row lg:items-center" @submit.prevent="applyFilters">
+          <HorizonInput v-model="search" type="search" aria-label="Search this topic" placeholder="Search this topic..." class="lg:min-w-0 lg:flex-1" />
+          <div class="grid grid-cols-2 gap-2 lg:min-w-76">
+            <HorizonSelect v-model="tag" :options="tagSelectOptions" :aria-label="`Filter documents: ${tagSelectOptions.find(option => option.value === tag)?.label ?? 'All tags'}`" @update:model-value="applyFilters" class="min-w-0" />
+            <HorizonSelect v-model="sort" :options="sortOptions" :aria-label="`Sort documents: ${sortOptions.find(option => option.value === sort)?.label ?? 'Topic order'}`" @update:model-value="applyFilters" class="min-w-0" />
+          </div>
+          <HorizonButton v-if="hasActiveFilters" type="button" size="sm" variant="ghost" @click="clearFilters">Clear Filters</HorizonButton>
+        </form>
 
-            <h3 class="relative mt-3 text-xl font-black text-horizon-white group-hover:text-[color:var(--horizon-sunset-blue)]">{{ entry.title }}</h3>
-            <p class="relative mt-2 line-clamp-3 text-sm leading-6 text-text-secondary">{{ entry.excerpt || 'No excerpt has been written for this archive entry yet.' }}</p>
-            <div v-if="entry.updated_label" class="relative mt-4 text-xs font-semibold text-text-muted">Updated {{ entry.updated_label }}</div>
-          </Link>
-        </div>
-
-        <div v-else class="hz-surface-welcome rounded-2xl border border-white/[0.055] p-6 text-sm text-text-secondary">
-          No visible entries matched this topic and filter set.
+        <ArchiveDocumentList v-if="entries.length" :entries="entries" />
+        <div v-else class="hz-surface-welcome rounded-md border border-dashed border-white/15 p-5 text-sm text-text-secondary">
+          {{ hasActiveFilters ? 'No documents match these filters.' : 'No documents are visible in this topic.' }}
         </div>
       </section>
     </div>
   </HorizonContainer>
 </template>
-
-
-

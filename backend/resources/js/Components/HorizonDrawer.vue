@@ -47,7 +47,7 @@ onUnmounted(() => {
     <!-- Drawer -->
     <aside
       :class="[
-        'relative z-50 flex h-full w-full flex-col overflow-hidden',
+        'relative z-50 flex h-full w-full flex-col overflow-hidden rounded-md',
         'hz-surface-welcome border-l border-white/[0.055] shadow-[0_24px_80px_rgba(0,0,0,0.38)]',
         'md:w-[78%] xl:w-[68%] 2xl:w-[58%]',
         closing ? 'hz-animate-drawer-out' : 'hz-animate-drawer-in',

@@ -17,15 +17,15 @@
         </div>
 
         <div class="mt-2 flex flex-wrap gap-2">
-          <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+          <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
             #{{ detailItem?.id }}
           </span>
 
-          <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+          <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
             {{ detailItem ? collectionLabel(detailItem.collection) : '' }}
           </span>
 
-          <span class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-text-secondary">
+          <span class="rounded-md border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-text-secondary">
             {{ detailItem?.human_size }}
           </span>
         </div>
@@ -34,7 +34,7 @@
 
     <div class="relative flex-1 overflow-y-auto p-5">
         <div class="grid gap-5 lg:grid-cols-[minmax(0,1fr)_22rem]">
-          <section class="hz-surface-welcome overflow-hidden rounded-[1.5rem] border border-white/[0.055]">
+          <section class="hz-surface-welcome overflow-hidden rounded-md border border-white/[0.055]">
             <img
               :src="detailItem.medium_url || detailItem.url"
               :alt="detailItem.alt_text || detailItem.original_filename"
@@ -54,7 +54,7 @@
           </section>
 
           <aside class="space-y-5">
-            <section class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+            <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
               <div class="mb-4">
                 <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
                   Asset Details
@@ -91,7 +91,7 @@
               </div>
             </section>
 
-            <section class="hz-surface-welcome rounded-[1.5rem] border border-[color:var(--horizon-sunset-blue)]/20 p-4">
+            <section class="hz-surface-welcome rounded-md border border-[color:var(--horizon-sunset-blue)]/20 p-4">
               <div class="mb-4">
                 <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
                   Editable Metadata
@@ -131,7 +131,7 @@
               </div>
             </section>
 
-            <section class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-4">
+            <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-4">
               <div class="mb-4">
                 <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
                   URLs

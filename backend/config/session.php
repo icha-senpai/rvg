@@ -214,4 +214,7 @@ return [
 
     'partitioned' => env('SESSION_PARTITIONED_COOKIE', false),
 
+    // Use Laravel 13's default so session payloads don't deserialize PHP objects.
+    'serialization' => 'json',
+
 ];

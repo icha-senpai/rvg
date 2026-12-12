@@ -1,23 +1,17 @@
 <template>
   <div class="hz-stack-sm">
-    <label v-if="label" class="hz-section-label">
+    <label v-if="label && type !== 'select'" class="hz-section-label">
       {{ label }}
     </label>
 
-    <select
+    <HorizonSelect
       v-if="type === 'select'"
       v-model="model"
       v-bind="$attrs"
-      class="hz-input cursor-pointer"
-    >
-      <option
-        v-for="opt in options"
-        :key="String(opt.value)"
-        :value="opt.value"
-      >
-        {{ opt.label }}
-      </option>
-    </select>
+      :label="label"
+      :options="options"
+      :placeholder="placeholder"
+    />
 
     <textarea
       v-else-if="type === 'textarea'"
@@ -39,6 +33,8 @@
 </template>
 
 <script setup>
+import HorizonSelect from '@/Components/HorizonSelect.vue'
+
 defineOptions({
   inheritAttrs: false,
 })
@@ -55,7 +51,6 @@ defineProps({
   },
 })
 </script>
-
 
 
 

@@ -4,6 +4,7 @@ import { Link, router } from '@inertiajs/vue3'
 import { route } from 'ziggy-js'
 
 import AfterActionReportSection from '@/Components/AfterActionReportSection.vue'
+import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
 import OperationSettlementSection from '@/Components/OperationSettlementSection.vue'
 
@@ -59,8 +60,6 @@ watch(
 const currentSection = computed(() => {
   if (activeOperationsSection.value === 'cancellations') {
     return {
-      eyebrow: 'Canceled Operations',
-      title: 'Cancellation Reasons',
       description: 'Review recently canceled operations and the recorded reason for each cancellation.',
       emptyTitle: 'No Canceled Operations',
       emptyDescription: 'Canceled operations with a recorded reason will show up here for admin review.',
@@ -69,9 +68,7 @@ const currentSection = computed(() => {
   }
 
   return {
-    eyebrow: 'Completed Operations',
-    title: 'After Action Reports',
-    description: 'Review finished operations, correct final attendance, and update the written AAR from the admin command surface.',
+    description: 'Review written reports, final attendance, and settlements for completed operations.',
     emptyTitle: 'No Completed Operations',
     emptyDescription: 'Finished operations with a success or failed outcome will show up here for AAR maintenance.',
     searchPlaceholder: 'Search by operation, creator, squadron, outcome, or ID...',
@@ -193,59 +190,37 @@ function selectOperationsSection(section) {
 
 <template>
   <div class="space-y-5">
-    <div class="grid gap-4 xl:grid-cols-[minmax(0,1fr)_auto] xl:items-end">
-      <div>
-        <div class="text-xs font-bold uppercase tracking-[0.2em] text-text-muted">
-          {{ currentSection.eyebrow }}
-        </div>
-
-        <h3 class="mt-1 text-2xl font-black text-horizon-white">
-          {{ currentSection.title }}
-        </h3>
-
-        <p class="mt-2 max-w-3xl text-sm text-text-secondary">
-          {{ currentSection.description }}
-        </p>
-      </div>
-
-      <div class="xl:min-w-[20rem]">
-        <HorizonInput
-          v-model="search"
-          :placeholder="currentSection.searchPlaceholder"
-        />
-      </div>
-    </div>
-
-    <div class="relative border-t border-white/[0.055] px-0 pb-0 pt-4">
-      <div class="flex flex-wrap gap-2">
-        <button
+    <section class="hz-surface-welcome space-y-3 rounded-md border border-white/[0.08] p-4 sm:p-5">
+      <h2 class="text-xl font-black text-horizon-white">Operation Records</h2>
+      <div role="group" aria-label="Operation record types" class="flex flex-wrap gap-2">
+        <HorizonButton
           type="button"
-          class="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition"
-          :class="activeOperationsSection === 'aar'
-            ? 'border-emerald-300/35 bg-emerald-300/10 text-horizon-white'
-            : 'border-white/[0.055] bg-white/[0.024] text-text-secondary hover:bg-white/[0.04] hover:text-horizon-white'"
+          size="sm"
+          :variant="activeOperationsSection === 'aar' ? 'secondary' : 'ghost'"
+          :aria-pressed="activeOperationsSection === 'aar'"
           @click="selectOperationsSection('aar')"
         >
-          AAR
-        </button>
+          After Action Reports <span class="text-xs text-text-secondary">{{ operations.length }}</span>
+        </HorizonButton>
 
-        <button
+        <HorizonButton
           type="button"
-          class="rounded-full border px-4 py-2 text-xs font-bold uppercase tracking-[0.16em] transition"
-          :class="activeOperationsSection === 'cancellations'
-            ? 'border-red-300/35 bg-red-300/10 text-horizon-white'
-            : 'border-white/[0.055] bg-white/[0.024] text-text-secondary hover:bg-white/[0.04] hover:text-horizon-white'"
+          size="sm"
+          :variant="activeOperationsSection === 'cancellations' ? 'secondary' : 'ghost'"
+          :aria-pressed="activeOperationsSection === 'cancellations'"
           @click="selectOperationsSection('cancellations')"
         >
-          Cancellations
-        </button>
+          Cancellations <span class="text-xs text-text-secondary">{{ canceledOperations.length }}</span>
+        </HorizonButton>
       </div>
-    </div>
+      <p class="text-sm text-text-secondary">{{ currentSection.description }}</p>
+      <HorizonInput v-model="search" type="search" aria-label="Find operation records" :placeholder="currentSection.searchPlaceholder" />
+    </section>
 
     <template v-if="activeOperationsSection === 'aar'">
       <div
         v-if="!filteredOperations.length"
-        class="rounded-[1.5rem] border border-dashed border-white/15 bg-white/[0.02] p-8 text-center"
+        class="rounded-md border border-dashed border-white/15 bg-white/[0.02] p-8 text-center"
       >
         <div class="text-sm font-bold uppercase tracking-[0.2em] text-text-muted">
           {{ currentSection.emptyTitle }}
@@ -259,66 +234,35 @@ function selectOperationsSection(section) {
       <article
         v-for="operation in filteredOperations"
         :key="`${operation.id}-${operation.after_action_report_updated_at ?? 'na'}`"
-        class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-4 md:p-5"
+        class="hz-surface-welcome rounded-md border border-white/[0.055] p-4 md:p-5"
       >
-        <div
-          class="cursor-pointer"
-          tabindex="0"
-          role="button"
-          @click="toggleOperation(operation.id)"
-          @keydown.enter.prevent="toggleOperation(operation.id)"
-          @keydown.space.prevent="toggleOperation(operation.id)"
-        >
-          <div class="flex flex-col gap-4 border-b border-white/[0.055] pb-4 md:flex-row md:items-start md:justify-between">
-            <div>
-              <div class="flex flex-wrap items-center gap-2 text-xs font-bold uppercase tracking-[0.18em] text-text-muted">
-                <span>#{{ operation.id }}</span>
-                <span class="text-text-secondary">•</span>
-                <span>{{ formatOutcome(operation.completion_outcome) }}</span>
-              </div>
-
-              <h4 class="mt-2 text-2xl font-black text-horizon-white">
-                {{ operation.title }}
-              </h4>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <div class="min-w-0">
+            <h3 class="break-words text-lg font-black text-horizon-white">{{ operation.title }}</h3>
+            <div class="mt-1 flex flex-wrap gap-x-2 gap-y-1 text-xs text-text-secondary">
+              <span>#{{ operation.id }} &middot; {{ formatOutcome(operation.completion_outcome) }}</span>
+              <span>{{ operation.squadron?.name ?? 'Global Operation' }}</span>
+              <span>By {{ creatorName(operation) }}</span>
+              <span>Completed {{ formatDate(operation.ends_at ?? operation.starts_at) }}</span>
             </div>
-
-            <div class="grid gap-3 sm:grid-cols-2 md:min-w-[24rem]">
-              <div class="rounded-[1rem] border border-white/[0.055] bg-white/[0.024] px-4 py-3">
-                <div class="text-xs uppercase tracking-[0.14em] text-text-muted">Creator</div>
-                <div class="mt-1 text-sm font-semibold text-horizon-white">{{ creatorName(operation) }}</div>
-              </div>
-
-              <div class="rounded-[1rem] border border-white/[0.055] bg-white/[0.024] px-4 py-3">
-                <div class="text-xs uppercase tracking-[0.14em] text-text-muted">Completed</div>
-                <div class="mt-1 text-sm font-semibold text-horizon-white">{{ formatDate(operation.ends_at ?? operation.starts_at) }}</div>
-              </div>
-            </div>
+          </div>
+          <div class="flex flex-wrap gap-2">
+            <HorizonButton
+              type="button"
+              variant="secondary"
+              size="sm"
+              :aria-expanded="Number(openOperationId) === Number(operation.id)"
+              :aria-controls="`admin-operation-${operation.id}`"
+              @click="toggleOperation(operation.id)"
+            >
+              {{ Number(openOperationId) === Number(operation.id) ? 'Close AAR' : 'Open AAR' }}
+            </HorizonButton>
+            <Link :href="route('operations.show', operation.id)" class="hz-btn hz-btn-sm hz-btn-ghost rounded-md">Open Operation</Link>
           </div>
         </div>
 
-        <div class="mt-4 flex flex-wrap gap-2">
-          <span class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-text-secondary">
-            {{ operation.squadron?.name ?? 'Global Operation' }}
-          </span>
-
-          <button
-            type="button"
-            class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-bold text-horizon-white transition hover:bg-white/[0.04]"
-            @click.stop="toggleOperation(operation.id)"
-          >
-            {{ Number(openOperationId) === Number(operation.id) ? 'Close AAR' : 'Open AAR' }}
-          </button>
-
-          <Link
-            :href="route('operations.show', operation.id)"
-            class="rounded-full border border-[color:var(--horizon-sunset-blue)]/35 bg-white/[0.042] px-3 py-1 text-xs font-bold text-horizon-white transition hover:bg-[color:var(--horizon-sunset-blue)]/15"
-            @click.stop
-          >
-            Open Operation
-          </Link>
-        </div>
-
-        <div v-if="Number(openOperationId) === Number(operation.id)" class="mt-5 space-y-4">
+        <div :id="`admin-operation-${operation.id}`" :hidden="Number(openOperationId) !== Number(operation.id)" class="mt-4 space-y-4 border-t border-white/[0.08] pt-4">
+          <template v-if="Number(openOperationId) === Number(operation.id)">
           <AfterActionReportSection
             :operation="operation"
             :verified-members="verifiedMembers"
@@ -342,6 +286,7 @@ function selectOperationsSection(section) {
             :reload-only="['operations']"
             :compact="true"
           />
+          </template>
         </div>
       </article>
     </template>
@@ -349,7 +294,7 @@ function selectOperationsSection(section) {
     <template v-else>
       <div
         v-if="!filteredCanceledOperations.length"
-        class="rounded-[1.5rem] border border-dashed border-white/15 bg-white/[0.02] p-8 text-center"
+        class="rounded-md border border-dashed border-white/15 bg-white/[0.02] p-8 text-center"
       >
         <div class="text-sm font-bold uppercase tracking-[0.2em] text-text-muted">
           {{ currentSection.emptyTitle }}
@@ -363,7 +308,7 @@ function selectOperationsSection(section) {
       <article
         v-for="operation in filteredCanceledOperations"
         :key="`canceled-${operation.id}`"
-        class="rounded-[1.75rem] border border-red-300/15 bg-red-300/5 p-4 md:p-5"
+        class="rounded-md border border-red-300/15 bg-red-300/5 p-4 md:p-5"
       >
         <div class="flex flex-col gap-4 border-b border-red-300/15 pb-4 md:flex-row md:items-start md:justify-between">
           <div>
@@ -379,12 +324,12 @@ function selectOperationsSection(section) {
           </div>
 
           <div class="grid gap-3 sm:grid-cols-2 md:min-w-[24rem]">
-            <div class="rounded-[1rem] border border-white/[0.055] bg-white/[0.024] px-4 py-3">
+            <div class="rounded-md border border-white/[0.055] bg-white/[0.024] px-4 py-3">
               <div class="text-xs uppercase tracking-[0.14em] text-text-muted">Creator</div>
               <div class="mt-1 text-sm font-semibold text-horizon-white">{{ creatorName(operation) }}</div>
             </div>
 
-            <div class="rounded-[1rem] border border-white/[0.055] bg-white/[0.024] px-4 py-3">
+            <div class="rounded-md border border-white/[0.055] bg-white/[0.024] px-4 py-3">
               <div class="text-xs uppercase tracking-[0.14em] text-text-muted">Canceled</div>
               <div class="mt-1 text-sm font-semibold text-horizon-white">{{ formatDate(operation.ends_at ?? operation.starts_at) }}</div>
             </div>
@@ -392,19 +337,19 @@ function selectOperationsSection(section) {
         </div>
 
         <div class="mt-4 flex flex-wrap gap-2">
-          <span class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-text-secondary">
+          <span class="rounded-md border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-text-secondary">
             {{ operation.squadron?.name ?? 'Global Operation' }}
           </span>
 
           <Link
             :href="route('operations.show', operation.id)"
-            class="rounded-full border border-[color:var(--horizon-sunset-blue)]/35 bg-white/[0.042] px-3 py-1 text-xs font-bold text-horizon-white transition hover:bg-[color:var(--horizon-sunset-blue)]/15"
+            class="rounded-md border border-[color:var(--horizon-sunset-blue)]/35 bg-white/[0.042] px-3 py-1 text-xs font-bold text-horizon-white transition hover:bg-[color:var(--horizon-sunset-blue)]/15"
           >
             Open Operation
           </Link>
         </div>
 
-        <div class="mt-4 rounded-[1rem] border border-red-300/15 bg-black/10 p-4">
+        <div class="mt-4 rounded-md border border-red-300/15 bg-black/10 p-4">
           <div class="text-xs font-bold uppercase tracking-[0.16em] text-red-200/75">
             Cancellation Reason
           </div>

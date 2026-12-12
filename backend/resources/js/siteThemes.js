@@ -17,6 +17,15 @@ export const coreSiteThemes = [
     secondary: '#7ea6ff',
     text: '#f8fafc',
   },
+  {
+    value: 'holiday',
+    label: 'Holiday',
+    description: 'Evergreen panels with cranberry accents, candlelight gold, and warm ivory text.',
+    dark: '#0d2019',
+    primary: '#a9374d',
+    secondary: '#efc985',
+    text: '#fff4e1',
+  },
 ]
 
 const manufacturerPalettes = [

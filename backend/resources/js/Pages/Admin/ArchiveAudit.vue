@@ -5,6 +5,7 @@ import { route } from 'ziggy-js'
 
 import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonContainer from '@/Components/HorizonContainer.vue'
+import HorizonDisclosure from '@/Components/HorizonDisclosure.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
 import HorizonSelect from '@/Components/HorizonSelect.vue'
 
@@ -61,7 +62,7 @@ function prettyMeta(meta) {
 <template>
   <HorizonContainer class="py-8 md:py-10">
     <div class="mx-auto max-w-7xl space-y-8">
-      <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055] p-6 md:p-8">
+      <section class="hz-surface-welcome relative overflow-hidden rounded-md border border-white/[0.055] p-6 md:p-8">
         <div class="pointer-events-none absolute inset-0 opacity-40">
           <div class="absolute left-8 top-0 h-px w-48 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
           <div class="absolute bottom-0 right-10 h-px w-64 bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
@@ -69,17 +70,13 @@ function prettyMeta(meta) {
 
         <div class="flex flex-col gap-4 md:flex-row md:items-end md:justify-between">
           <div>
-            <div class="text-xs font-bold uppercase tracking-[0.24em] text-text-muted">Archive Security Trail</div>
-            <h1 class="mt-2 text-3xl font-black text-horizon-white md:text-5xl">Archive Audit Log</h1>
-            <p class="mt-3 max-w-3xl text-sm leading-6 text-text-secondary md:text-base">
-              Review topic, entry, category, and tag changes made through the Archive admin tools.
-            </p>
+            <h1 class="hz-page-title">Archive Audit Log</h1>
 
             <div class="mt-4 flex flex-wrap gap-2">
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+              <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
                 {{ totalLogs }} Logged Events
               </span>
-              <span class="rounded-full border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
+              <span class="rounded-md border border-white/[0.055] bg-white/[0.024] px-3 py-1 text-xs font-semibold text-[color:var(--horizon-text-primary)]">
                 {{ activeFilterCount }} Active Filter{{ activeFilterCount === 1 ? '' : 's' }}
               </span>
             </div>
@@ -116,8 +113,8 @@ function prettyMeta(meta) {
           <div class="grid gap-4 border-b border-white/10 p-5 lg:grid-cols-[minmax(0,1fr)_auto]">
             <div>
               <div class="flex flex-wrap gap-2">
-                <span class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-bold text-[color:var(--horizon-sunset-blue)]">{{ log.action }}</span>
-                <span class="rounded-full border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">{{ log.created_label }}</span>
+                <span class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-bold text-[color:var(--horizon-sunset-blue)]">{{ log.action }}</span>
+                <span class="rounded-md border border-white/10 px-3 py-1 text-xs font-semibold text-text-muted">{{ log.created_label }}</span>
               </div>
 
               <h2 class="mt-3 text-xl font-black text-horizon-white">{{ log.summary }}</h2>
@@ -128,10 +125,10 @@ function prettyMeta(meta) {
             </div>
           </div>
 
-          <details class="group">
-            <summary class="cursor-pointer px-5 py-3 text-sm font-bold text-text-secondary hover:text-horizon-white">View metadata</summary>
+          <HorizonDisclosure class="px-3 py-2">
+            <template #label>View metadata</template>
             <pre class="max-h-96 overflow-auto border-t border-white/10 bg-black/30 p-5 text-xs leading-5 text-text-secondary">{{ prettyMeta(log.meta) }}</pre>
-          </details>
+          </HorizonDisclosure>
         </article>
 
         <div v-if="!rows.length" class="hz-surface-welcome rounded-3xl border border-white/[0.055] p-6 text-sm text-text-secondary">
@@ -157,8 +154,6 @@ function prettyMeta(meta) {
     </div>
   </HorizonContainer>
 </template>
-
-
 
 
 

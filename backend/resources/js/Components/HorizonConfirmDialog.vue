@@ -181,6 +181,7 @@ defineExpose({ show, close, finish })
 
       <div class="hz-row justify-end gap-2 pt-2">
         <HorizonButton
+          v-if="cancelLabel"
           variant="secondary"
           size="sm"
           :disabled="resolving"
@@ -201,7 +202,6 @@ defineExpose({ show, close, finish })
     </div>
   </div>
 </template>
-
 
 
 

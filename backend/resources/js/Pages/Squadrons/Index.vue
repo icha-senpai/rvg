@@ -52,18 +52,15 @@ function squadronHref(squadron) {
     <div class="mx-auto max-w-7xl space-y-8">
       <!-- Header -->
       <div class="border-b border-white/[0.055] pb-5">
-        <div class="text-xs font-bold uppercase tracking-[0.2em] text-[color:var(--horizon-text-secondary)]">
+        <h1 class="hz-page-title">
           Horizon Squadron Registry
-        </div>
-        <h1 class="mt-2 text-3xl font-black tracking-tight text-horizon-white md:text-4xl">
-          Squadrons
         </h1>
       </div>
 
       <!-- Empty state -->
       <section
         v-if="!squadrons.length"
-        class="hz-surface-welcome rounded-[2rem] border border-white/[0.055] p-6 text-text-secondary"
+        class="hz-surface-welcome rounded-md border border-white/[0.055] p-6 text-text-secondary"
       >
         No squadrons are currently listed.
       </section>
@@ -77,15 +74,15 @@ function squadronHref(squadron) {
           class="hz-surface-welcome group relative flex min-h-full flex-col overflow-hidden rounded-2xl border border-white/[0.055] transition hover:border-white/[0.08]"
         >
           <!-- Emblem area -->
-          <div class="relative aspect-square w-full overflow-hidden bg-[color:var(--horizon-void-800)]">
-
-            <img
-              v-if="squadron.emblem_url"
-              :src="squadron.emblem?.medium_url || squadron.emblem?.url || squadron.emblem_url"
-              :alt="squadron.emblem?.alt_text || `${squadron.name} emblem`"
-              class="relative h-full w-full object-contain p-5 transition duration-200 group-hover:scale-[1.03]"
-              loading="lazy"
-            />
+          <div class="relative aspect-square w-full overflow-hidden rounded-md bg-[color:var(--horizon-void-800)]">
+            <div v-if="squadron.emblem_url" class="absolute inset-5">
+              <img
+                :src="squadron.emblem?.medium_url || squadron.emblem?.url || squadron.emblem_url"
+                :alt="squadron.emblem?.alt_text || `${squadron.name} emblem`"
+                class="h-full w-full rounded-md object-cover transition duration-200 group-hover:scale-[1.03]"
+                loading="lazy"
+              />
+            </div>
 
             <div
               v-else
@@ -104,7 +101,7 @@ function squadronHref(squadron) {
                 </h2>
 
                 <span
-                  class="shrink-0 rounded-full px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide"
+                  class="shrink-0 rounded-md px-2.5 py-1 text-[11px] font-bold uppercase tracking-wide"
                   :class="squadron.recruiting
                     ? 'border border-emerald-300/25 bg-emerald-300/10 text-emerald-100'
                     : 'border-transparent bg-white/[0.042] shadow-none text-text-secondary'"
@@ -152,7 +149,7 @@ function squadronHref(squadron) {
                 View Dossier
               </div>
 
-              <div class="rounded-full border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-bold text-[color:var(--horizon-text-primary)] transition group-hover:border-white/[0.055] group-hover:bg-white/[0.042]">
+              <div class="rounded-md border border-white/[0.055] bg-white/[0.042] px-3 py-1 text-xs font-bold text-[color:var(--horizon-text-primary)] transition group-hover:border-white/[0.055] group-hover:bg-white/[0.042]">
                 Open →
               </div>
             </div>
@@ -162,9 +159,5 @@ function squadronHref(squadron) {
     </div>
   </HorizonContainer>
 </template>
-
-
-
-
 
 

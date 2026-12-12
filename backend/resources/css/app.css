@@ -149,13 +149,15 @@
   --ease-smooth: cubic-bezier(0.4, 0, 0.2, 1);
   --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
 
-  /* Radius scale */
-  --radius-xs: 6px;
-  --radius-sm: 10px;
+  /* Match the Horizon button radius across the UI. */
+  --radius-xs: var(--radius-md);
+  --radius-sm: var(--radius-md);
   --radius-md: 14px;
-  --radius-lg: 18px;
-  --radius-xl: 28px;
-  --radius-2xl: 36px;
+  --radius-lg: var(--radius-md);
+  --radius-xl: var(--radius-md);
+  --radius-2xl: var(--radius-md);
+  --radius-3xl: var(--radius-md);
+  --radius-4xl: var(--radius-md);
 
   /* Spacing */
   --space-xs: 0.25rem;
@@ -181,19 +183,20 @@
   /* Shared surface tokens */
   --color-grid-overlay: rgba(11, 13, 20, 0.75);
   --color-grid-base: var(--horizon-void-900);
-  --color-glass-surface-sm: rgba(23, 28, 36, 0.5);
-  --color-glass-surface-md: rgba(23, 28, 36, 0.55);
-  --color-glass-surface-lg: rgba(23, 28, 36, 0.65);
-  --color-surface-accent: color-mix(in srgb, var(--horizon-sunset-blue) 18%, transparent);
+  --color-glass-surface-sm: var(--color-bg-base);
+  --color-glass-surface-md: var(--color-bg-surface);
+  --color-glass-surface-lg: var(--color-bg-elevated);
+  --color-surface-accent: color-mix(in srgb, var(--horizon-sunset-blue) 18%, var(--color-bg-surface));
   --color-panel-surface: var(--color-surface-accent);
   --color-panel-deep-surface: var(--color-surface-accent);
   --color-surface-border: rgba(255, 255, 255, 0.055);
   --color-panel-border: var(--color-surface-border);
-  --color-input-bg: rgba(27, 32, 53, 0.72);
+  --color-input-bg: color-mix(in srgb, #1b2035 72%, var(--color-bg-surface));
   --color-hover-frost: rgba(255, 255, 255, 0.045);
-  --color-popover-surface: color-mix(in srgb, var(--color-bg-surface) 94%, transparent);
-  --color-surface-soft: color-mix(in srgb, var(--color-bg-elevated) 76%, transparent);
-  --color-surface-soft-strong: color-mix(in srgb, var(--color-bg-elevated) 88%, transparent);
+  --color-popover-surface: var(--color-bg-surface);
+  --color-sidebar-popover-surface: color-mix(in srgb, var(--color-bg-surface) 94%, transparent);
+  --color-surface-soft: color-mix(in srgb, var(--color-bg-elevated) 76%, var(--color-bg-surface));
+  --color-surface-soft-strong: color-mix(in srgb, var(--color-bg-elevated) 88%, var(--color-bg-surface));
   --color-surface-deep: color-mix(in srgb, var(--color-bg-surface) 84%, var(--color-bg-base));
   --color-divider-subtle: color-mix(in srgb, var(--color-text-primary) 11%, transparent);
   --color-shell-surface: linear-gradient(180deg, color-mix(in srgb, var(--color-bg-elevated) 94%, transparent), color-mix(in srgb, var(--color-bg-base) 100%, transparent));
@@ -240,16 +243,13 @@
   --color-border: #222b3b;
   --color-grid-overlay: rgba(5, 7, 12, 0.84);
   --color-grid-base: #05070c;
-  --color-glass-surface-sm: rgba(9, 12, 19, 0.58);
-  --color-glass-surface-md: rgba(9, 12, 19, 0.66);
-  --color-glass-surface-lg: rgba(9, 12, 19, 0.76);
-  --color-surface-accent: color-mix(in srgb, var(--horizon-sunset-blue) 10%, rgba(255, 255, 255, 0.02));
+  --color-surface-accent: color-mix(in srgb, var(--horizon-sunset-blue) 10%, color-mix(in srgb, white 2%, var(--color-bg-base)));
   --color-surface-border: rgba(255, 255, 255, 0.08);
-  --color-input-bg: rgba(15, 18, 26, 0.88);
+  --color-input-bg: color-mix(in srgb, #0f121a 88%, var(--color-surface-accent));
   --color-hover-frost: rgba(255, 255, 255, 0.06);
-  --color-popover-surface: color-mix(in srgb, var(--color-bg-surface) 96%, transparent);
-  --color-surface-soft: color-mix(in srgb, var(--color-bg-elevated) 78%, transparent);
-  --color-surface-soft-strong: color-mix(in srgb, var(--color-bg-elevated) 90%, transparent);
+  --color-sidebar-popover-surface: color-mix(in srgb, var(--color-bg-surface) 96%, transparent);
+  --color-surface-soft: color-mix(in srgb, var(--color-bg-elevated) 78%, var(--color-bg-surface));
+  --color-surface-soft-strong: color-mix(in srgb, var(--color-bg-elevated) 90%, var(--color-bg-surface));
   --color-surface-deep: color-mix(in srgb, var(--color-bg-surface) 90%, var(--color-bg-base));
   --color-divider-subtle: rgba(255, 255, 255, 0.11);
   --color-shell-surface: linear-gradient(180deg, color-mix(in srgb, var(--color-bg-elevated) 96%, transparent), color-mix(in srgb, var(--color-bg-base) 100%, transparent));
@@ -262,6 +262,8 @@
   --color-scrollbar-thumb-hover: rgba(255, 255, 255, 0.28);
 }
 
+:root[data-site-theme='holiday'],
+[data-site-theme='holiday'],
 :root[data-site-theme='aegis'],
 [data-site-theme='aegis'],
 :root[data-site-theme='anvil'],
@@ -335,16 +337,13 @@
   --color-border: color-mix(in srgb, var(--site-theme-primary) 18%, rgba(255, 255, 255, 0.08));
   --color-grid-overlay: color-mix(in srgb, var(--site-theme-dark) 84%, transparent);
   --color-grid-base: color-mix(in srgb, var(--site-theme-dark) 78%, #020305);
-  --color-glass-surface-sm: color-mix(in srgb, var(--site-theme-dark) 54%, transparent);
-  --color-glass-surface-md: color-mix(in srgb, var(--site-theme-dark) 60%, transparent);
-  --color-glass-surface-lg: color-mix(in srgb, var(--site-theme-dark) 70%, transparent);
-  --color-surface-accent: color-mix(in srgb, var(--site-theme-primary) 16%, transparent);
+  --color-surface-accent: color-mix(in srgb, var(--site-theme-primary) 16%, var(--color-bg-surface));
   --color-surface-border: color-mix(in srgb, var(--site-theme-primary) 24%, rgba(255, 255, 255, 0.08));
-  --color-input-bg: color-mix(in srgb, var(--site-theme-dark) 60%, rgba(15, 18, 26, 0.88));
+  --color-input-bg: color-mix(in srgb, var(--site-theme-dark) 60%, #0f121a);
   --color-hover-frost: color-mix(in srgb, var(--site-theme-secondary) 10%, rgba(255, 255, 255, 0.04));
-  --color-popover-surface: color-mix(in srgb, var(--color-bg-surface) 96%, transparent);
-  --color-surface-soft: color-mix(in srgb, var(--color-bg-elevated) 74%, transparent);
-  --color-surface-soft-strong: color-mix(in srgb, var(--color-bg-elevated) 88%, transparent);
+  --color-sidebar-popover-surface: color-mix(in srgb, var(--color-bg-surface) 96%, transparent);
+  --color-surface-soft: color-mix(in srgb, var(--color-bg-elevated) 74%, var(--color-bg-surface));
+  --color-surface-soft-strong: color-mix(in srgb, var(--color-bg-elevated) 88%, var(--color-bg-surface));
   --color-surface-deep: color-mix(in srgb, var(--color-bg-surface) 88%, var(--color-bg-base));
   --color-divider-subtle: color-mix(in srgb, var(--site-theme-primary) 14%, rgba(255, 255, 255, 0.08));
   --color-shell-surface: linear-gradient(180deg, color-mix(in srgb, var(--color-bg-elevated) 96%, transparent), color-mix(in srgb, var(--color-bg-base) 100%, transparent));
@@ -361,6 +360,16 @@
     0 0 40px color-mix(in srgb, var(--site-theme-secondary) 18%, transparent);
 }
 
+
+:root[data-site-theme='holiday'],
+[data-site-theme='holiday'] {
+  --site-theme-primary: #a9374d;
+  --site-theme-secondary: #efc985;
+  --site-theme-dark: #0d2019;
+  --site-theme-text: #fff4e1;
+  --color-surface-accent: color-mix(in srgb, #1f503c 36%, var(--color-bg-surface));
+  --color-button-primary-hover: color-mix(in srgb, var(--site-theme-primary) 82%, black);
+}
 
 :root[data-site-theme='aegis'],
 [data-site-theme='aegis'] {
@@ -572,17 +581,14 @@
 -------------------------------------------------------------------------- */
 
 .hz-glass-sm {
-  backdrop-filter: blur(4px);
   background: var(--color-glass-surface-sm);
 }
 
 .hz-glass-md {
-  backdrop-filter: blur(8px);
   background: var(--color-glass-surface-md);
 }
 
 .hz-glass-lg {
-  backdrop-filter: blur(12px);
   background: var(--color-glass-surface-lg);
 }
 
@@ -649,7 +655,7 @@
 .hz-rte-content img {
   height: auto;
   max-width: 100%;
-  border-radius: 1rem;
+  border-radius: var(--radius-md);
   border: 1px solid rgba(255, 255, 255, 0.12);
 }
 
@@ -740,7 +746,7 @@
   margin: 1rem 0;
   padding: 1rem 1.1rem;
   border: 1px solid var(--color-rte-callout-border);
-  border-radius: 1rem;
+  border-radius: var(--radius-md);
   background: var(--color-bg-elevated) !important;
   box-shadow: inset 0 0 0 1px color-mix(in srgb, var(--color-rte-callout-border) 45%, transparent);
 }
@@ -880,6 +886,10 @@
 /* --------------------------------------------------------------------------
    TYPOGRAPHY UTILITIES
 -------------------------------------------------------------------------- */
+.hz-page-title {
+  @apply wrap-anywhere text-[33px] font-bold uppercase tracking-[0.28em] text-white;
+}
+
 .hz-title-xxl { font-size: var(--text-title-xxl); font-weight: 600; color: var(--color-horizon-offwhite); }
 .hz-title-xl { font-size: var(--text-title-xl); font-weight: 600; color: var(--color-horizon-offwhite); }
 .hz-title-lg { font-size: var(--text-title-lg); font-weight: 600; color: var(--color-horizon-offwhite); }
@@ -1011,7 +1021,6 @@
     padding: var(--space-lg);
     border-radius: var(--radius-lg);
     border: 1px solid var(--color-panel-border);
-    backdrop-filter: blur(12px);
   }
 
   /* PANELS -------------------------------------------------- */
@@ -1019,7 +1028,7 @@
     display: inline-flex;
     align-items: center;
     justify-content: center;
-    border-radius: 9999px;
+    border-radius: var(--radius-md);
     padding: 0.15rem 0.5rem;
     font-size: var(--text-tiny);
     font-weight: 700;
@@ -1067,7 +1076,7 @@
     background-color: var(--color-input-bg) !important;
     color: var(--color-text-primary) !important;
     border: 1px solid var(--color-surface-border) !important;
-    border-radius: 0.5rem !important;
+    border-radius: var(--radius-md) !important;
     padding: 0.5rem 0.75rem !important;
     appearance: none !important;
     box-shadow: none !important;
@@ -1191,7 +1200,6 @@
   .hz-shadow-deep { box-shadow: var(--shadow-deep); }
   .hz-shadow-ambient { box-shadow: var(--shadow-medium); }
   .hz-neon-glow { box-shadow: var(--shadow-neon); }
-  .hz-surface-welcome { background: rgba(30, 64, 175, 0.18); }
   .hz-surface-welcome { background: var(--color-surface-accent); }
   .hz-surface-soft {
     background: var(--color-surface-soft);
@@ -1243,6 +1251,18 @@
     border: 1px solid var(--color-surface-border);
     box-shadow: var(--shadow-deep);
   }
+  :where([data-profile-menu-root]) .hz-popover-surface {
+    background: var(--color-sidebar-popover-surface);
+  }
+  :where(.hz-popover-surface) .hz-shell-header:where(:not([data-profile-menu-root] *)) {
+    background: var(--color-popover-surface);
+  }
+  .hz-select-button:where(:not([data-profile-menu-root] *)) {
+    background: var(--color-input-bg);
+  }
+  .hz-select-button:where(:not([data-profile-menu-root] *)):hover {
+    background: color-mix(in srgb, white 4%, var(--color-input-bg));
+  }
 
   .hz-surface-angled {
     position: relative;
@@ -1281,7 +1301,7 @@
     bottom: 0;
     width: var(--hz-angled-bar-width, 0);
     height: 0.625rem;
-    border-top-right-radius: 0.375rem;
+    border-top-right-radius: var(--radius-md);
     background: var(--horizon-sunset-blue);
     box-shadow: 0 0 18px rgba(64, 178, 255, 0.45);
     pointer-events: none;
@@ -1326,8 +1346,7 @@
     position: relative;
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.06);
-    background: rgba(30, 64, 175, 0.18);
-    background: color-mix(in srgb, var(--horizon-sunset-blue) 18%, transparent);
+    background: color-mix(in srgb, var(--horizon-sunset-blue) 18%, var(--color-bg-base));
     box-shadow: none;
   }
 
@@ -1337,13 +1356,11 @@
   }
 
   .hz-ledger-shell .hz-ledger-panel {
-    background: rgba(30, 64, 175, 0.14);
-    background: color-mix(in srgb, var(--horizon-sunset-blue) 14%, transparent);
+    background: color-mix(in srgb, var(--horizon-sunset-blue) 14%, var(--color-bg-surface));
   }
 
   .hz-ledger-shell .hz-ledger-panel-soft {
-    background: rgba(30, 64, 175, 0.12);
-    background: color-mix(in srgb, var(--horizon-sunset-blue) 12%, transparent);
+    background: color-mix(in srgb, var(--horizon-sunset-blue) 12%, var(--color-bg-surface));
   }
 
   .hz-ledger-panel {
@@ -1352,10 +1369,7 @@
     border: 1px solid rgba(255, 255, 255, 0.055);
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.032), rgba(255, 255, 255, 0.012)),
-      rgba(30, 64, 175, 0.14);
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.032), rgba(255, 255, 255, 0.012)),
-      color-mix(in srgb, var(--horizon-sunset-blue) 14%, transparent);
+      color-mix(in srgb, var(--horizon-sunset-blue) 14%, var(--color-bg-surface));
     box-shadow: 0 18px 48px rgba(0, 0, 0, 0.22);
   }
 
@@ -1365,10 +1379,7 @@
     border: 1px solid rgba(255, 255, 255, 0.055);
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.015)),
-      rgba(30, 64, 175, 0.1);
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.038), rgba(255, 255, 255, 0.015)),
-      color-mix(in srgb, var(--horizon-sunset-blue) 10%, transparent);
+      color-mix(in srgb, var(--horizon-sunset-blue) 10%, var(--color-bg-surface));
   }
 
   .hz-ledger-panel-muted {
@@ -1376,17 +1387,14 @@
     overflow: hidden;
     border: 1px solid rgba(255, 255, 255, 0.055);
     background:
-      linear-gradient(180deg, rgba(9, 12, 20, 0.78), rgba(9, 12, 20, 0.46));
+      linear-gradient(180deg, var(--color-bg-base), var(--color-bg-surface));
   }
 
   .hz-ledger-tabbar {
     border: 1px solid rgba(255, 255, 255, 0.055);
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0.012)),
-      rgba(30, 64, 175, 0.12);
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.028), rgba(255, 255, 255, 0.012)),
-      color-mix(in srgb, var(--horizon-sunset-blue) 12%, transparent);
+      color-mix(in srgb, var(--horizon-sunset-blue) 12%, var(--color-bg-surface));
     box-shadow: 0 18px 44px rgba(0, 0, 0, 0.2);
   }
 
@@ -1394,10 +1402,7 @@
     border-color: rgba(64, 178, 255, 0.28);
     background:
       linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.018)),
-      rgba(30, 64, 175, 0.24);
-    background:
-      linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.018)),
-      color-mix(in srgb, var(--horizon-sunset-blue) 24%, transparent);
+      color-mix(in srgb, var(--horizon-sunset-blue) 24%, var(--color-bg-surface));
     color: var(--color-horizon-white);
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.18);
   }
@@ -1426,11 +1431,10 @@
   .hz-overlay-light {
     background: var(--color-surface-soft-strong);
     border: 1px solid var(--color-surface-border);
-    backdrop-filter: blur(10px);
   }
 
   .hz-holo-panel {
-    background: var(--color-shell-surface);
+    background: var(--color-surface-soft-strong);
     border: 1px solid color-mix(in srgb, var(--horizon-sunset-blue) 22%, transparent);
     box-shadow: var(--shadow-soft);
   }
@@ -1601,7 +1605,7 @@
   .overflow-y-auto::-webkit-scrollbar-thumb,
   .overflow-x-auto::-webkit-scrollbar-thumb {
     background-color: var(--color-scrollbar-thumb);
-    border-radius: 9999px;
+    border-radius: var(--radius-md);
     border: 2px solid transparent;
     background-clip: content-box;
   }

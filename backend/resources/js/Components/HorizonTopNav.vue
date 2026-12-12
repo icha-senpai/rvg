@@ -6,7 +6,7 @@
     <!-- Brand -->
     <div class="flex items-center gap-3">
       <div
-        class="w-2.5 h-2.5 rounded-full"
+        class="w-2.5 h-2.5 rounded-md"
         style="background: var(--color-horizon-blue-light);"
       ></div>
 

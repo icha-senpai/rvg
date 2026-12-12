@@ -1,7 +1,9 @@
 <script setup>
+import HorizonBadge from '@/Components/HorizonBadge.vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
 import HorizonConfirmDialog from '@/Components/HorizonConfirmDialog.vue'
 import HorizonContainer from '@/Components/HorizonContainer.vue'
+import HorizonDisclosure from '@/Components/HorizonDisclosure.vue'
 import OperationFundsPrepSection from '@/Components/OperationFundsPrepSection.vue'
 import HorizonInput from '@/Components/HorizonInput.vue'
 import HorizonSelect from '@/Components/HorizonSelect.vue'
@@ -22,7 +24,6 @@ const operation = computed(() => props.operation ?? {})
 const runtime = computed(() => props.runtime ?? {})
 const runtimeParticipants = computed(() => Array.isArray(runtime.value?.participants) ? runtime.value.participants : [])
 const rosterParticipants = computed(() => Array.isArray(props.participants) ? props.participants : runtimeParticipants.value)
-const summary = computed(() => runtime.value?.summary ?? {})
 const syncRuns = computed(() => Array.isArray(runtime.value?.sync_runs) ? runtime.value.sync_runs : [])
 const lastSyncRun = computed(() => runtime.value?.last_sync_run ?? null)
 const lobbyChannelIds = computed(() => Array.isArray(runtime.value?.lobby_channel_ids) ? runtime.value.lobby_channel_ids : [])
@@ -37,7 +38,9 @@ const participantAssignments = ref({})
 const participantStatusDrafts = ref({})
 const participantStatusProcessing = ref({})
 const managedSlotAssignments = reactive({})
-const rosterManagementOpen = ref(false)
+const rosterFilter = ref('all')
+const rosterSearch = ref('')
+const editingParticipantId = ref(null)
 const slotUpdateParticipantId = ref(null)
 const nextDraftKey = ref(1)
 const startConfirmDialog = ref(null)
@@ -45,10 +48,9 @@ const cancelConfirmDialog = ref(null)
 const completeDialogOpen = ref(false)
 const selectedWalkInUserId = ref(null)
 
-watch(runtime, (value) => {
-  const sourceChannels = Array.isArray(value?.discord_channels) ? value.discord_channels : []
-
-  channelDrafts.value = sourceChannels.map((channel) => ({
+const savedChannels = computed(() => Array.isArray(runtime.value?.discord_channels) ? runtime.value.discord_channels : [])
+watch(() => JSON.stringify(savedChannels.value), () => {
+  channelDrafts.value = savedChannels.value.map((channel) => ({
     id: channel.id ?? null,
     client_key: channel.client_key ?? `saved-${channel.id}`,
     name: channel.name ?? '',
@@ -56,27 +58,52 @@ watch(runtime, (value) => {
   }))
 
   nextDraftKey.value = channelDrafts.value.length + 1
+}, { immediate: true })
 
+watch(runtimeParticipants, (participants, previousParticipants = []) => {
+  const previousChannelKeys = new Map(previousParticipants.map(participant => [
+    participant.id,
+    participant.operation_discord_channel_key ?? '',
+  ]))
   const assignments = {}
   const statusDrafts = {}
-  runtimeParticipants.value.forEach((participant) => {
-    assignments[participant.id] = participant.operation_discord_channel_key ?? ''
+  participants.forEach((participant) => {
+    const savedKey = participant.operation_discord_channel_key ?? ''
+    // Attendance and role saves can refresh the roster without saving channel drafts.
+    assignments[participant.id] = previousChannelKeys.get(participant.id) === savedKey
+      ? participantAssignments.value[participant.id] ?? savedKey
+      : savedKey
     statusDrafts[participant.id] = editableRuntimeState(participant)
   })
   participantAssignments.value = assignments
   participantStatusDrafts.value = statusDrafts
-}, { immediate: true, deep: true })
+}, { immediate: true })
 
-const presentParticipants = computed(() => runtimeParticipants.value.filter((participant) => participant?.synced_in_at))
-const noShowParticipants = computed(() => runtimeParticipants.value.filter((participant) => participant?.runtime_status === 'no_show'))
-const excusedParticipants = computed(() => runtimeParticipants.value.filter((participant) => participant?.runtime_status === 'excused'))
-const signedOffParticipants = computed(() => runtimeParticipants.value.filter((participant) => participant?.runtime_status === 'signed_off_before_start'))
-const waitingParticipants = computed(() => runtimeParticipants.value.filter((participant) => {
-  if (participant?.runtime_status === 'signed_off_before_start') return false
-  if (participant?.runtime_status === 'no_show') return false
-  if (participant?.runtime_status === 'excused') return false
-  return !participant?.synced_in_at
-}))
+const rosterGroups = [
+  { key: 'all', label: 'All' },
+  { key: 'present', label: 'Present' },
+  { key: 'waiting', label: 'Waiting' },
+  { key: 'no_show', label: 'Not here' },
+  { key: 'excused', label: 'Excused' },
+  { key: 'technical_issue', label: 'Tech issues' },
+  { key: 'signed_off_before_start', label: 'Signed off' },
+  { key: 'operation_finished', label: 'Finished' },
+]
+const rosterCounts = computed(() => {
+  const counts = { all: runtimeParticipants.value.length }
+  for (const participant of runtimeParticipants.value) {
+    const key = editableRuntimeState(participant)
+    counts[key] = (counts[key] ?? 0) + 1
+  }
+  return counts
+})
+const filteredRoster = computed(() => {
+  const query = rosterSearch.value.trim().toLowerCase()
+  return runtimeParticipants.value.filter(participant => {
+    if (rosterFilter.value !== 'all' && editableRuntimeState(participant) !== rosterFilter.value) return false
+    return !query || participantName(participant).toLowerCase().includes(query)
+  })
+})
 
 const canStartOperation = computed(() => operation.value?.status === 'published')
 const canCompleteOperation = computed(() => operation.value?.status === 'in_progress')
@@ -102,25 +129,7 @@ const operationRoles = computed(() => {
       }))
     : []
 })
-const rosterAssignmentCount = computed(() => {
-  return rosterParticipants.value.filter((participant) => filledSlot(participant?.slot)).length
-})
-const rosterParticipantsBySlot = computed(() => {
-  return rosterParticipants.value.reduce((groups, participant) => {
-    const slotName = normalizeSlotName(participant?.slot)
-    if (!slotName) return groups
-
-    if (!groups[slotName]) {
-      groups[slotName] = []
-    }
-
-    groups[slotName].push(participant)
-    return groups
-  }, {})
-})
-const rosterUnassignedParticipants = computed(() => {
-  return rosterParticipants.value.filter((participant) => !filledSlot(participant?.slot))
-})
+const assignableParticipantIds = computed(() => new Set(rosterParticipants.value.map(participant => participant.id)))
 const channelSyncLabel = computed(() => {
   if (operation.value?.status === 'in_progress') return 'Move All Members'
   if (channelDrafts.value.some((channel) => channel.discord_channel_id)) return 'Move All Members'
@@ -227,6 +236,11 @@ function participantRole(participant) {
   return participant?.role?.role_display_name ?? participant?.slot ?? null
 }
 
+function participantChannel(participant) {
+  const key = participantAssignments.value[participant.id]
+  return channelOptions.value.find(option => option.value === key)?.label ?? 'Unassigned'
+}
+
 function filledSlot(value) {
   return typeof value === 'string' && value.trim().length > 0
 }
@@ -272,11 +286,7 @@ function roleCapacityLabel(role, selectedRoleId = null) {
   if (!role) return ''
 
   const roleId = String(role.id ?? '')
-  const isSelectedRole = String(selectedRoleId ?? '') === roleId
-
-  if (role.is_full && !isSelectedRole) {
-    return `${role.role_display_name} - FULL`
-  }
+  if (selectedRoleId === roleId) return role.role_display_name
 
   if (typeof role.remaining_spots === 'number') {
     const noun = role.remaining_spots === 1 ? 'spot' : 'spots'
@@ -288,11 +298,13 @@ function roleCapacityLabel(role, selectedRoleId = null) {
 
 function roleOptionsFor(selectedRoleId = null) {
   return [
-    { label: 'No Role', value: '' },
-    ...operationRoles.value.map((role) => ({
-      label: roleCapacityLabel(role, selectedRoleId),
-      value: String(role.id),
-    })),
+    { label: 'Unassigned', value: '' },
+    ...operationRoles.value
+      .filter(role => !role.is_full || String(role.id) === selectedRoleId)
+      .map(role => ({
+        label: roleCapacityLabel(role, selectedRoleId),
+        value: String(role.id),
+      })),
   ]
 }
 
@@ -438,7 +450,7 @@ function saveParticipantStatus(participant) {
 
 function updateParticipantSlot(participant) {
   if (!participant?.id) return
-  if (!canAssignSlots.value) return
+  if (runtimeButtonsHidden.value || !canAssignSlots.value || !assignableParticipantIds.value.has(participant.id)) return
   if (slotUpdateParticipantId.value) return
   if (!participantSlotChanged(participant)) return
 
@@ -599,9 +611,9 @@ watch(
 <template>
   <Head :title="`Run Tool - ${operation.title ?? 'Operation'}`" />
 
-  <HorizonContainer class="py-8 md:py-10">
+  <HorizonContainer class="px-4 pb-8 pt-16 md:px-8 md:py-10">
     <div class="mx-auto flex w-full max-w-7xl flex-col gap-6">
-      <section class="hz-surface-welcome relative overflow-hidden rounded-[2rem] border border-white/[0.055]">
+      <section class="hz-surface-welcome relative overflow-hidden rounded-md border border-white/[0.055]">
         <div class="pointer-events-none absolute inset-0 opacity-20">
           <div class="absolute inset-x-8 top-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-blue)] to-transparent"></div>
           <div class="absolute inset-x-10 bottom-0 h-px bg-gradient-to-r from-transparent via-[color:var(--horizon-sunset-magenta)] to-transparent"></div>
@@ -616,30 +628,24 @@ watch(
               </ProgressPill>
             </div>
 
-            <div class="text-3xl font-black tracking-tight text-horizon-white">
+            <h1 class="hz-page-title">
               {{ operation.title || `Operation #${operation.id}` }}
-            </div>
+            </h1>
 
-            <div class="flex flex-wrap gap-2 text-sm text-text-secondary">
-              <span class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1.5">Lobby 1: {{ lobbyChannelIds[0] || 'Not set' }}</span>
-              <span class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1.5">Lobby 2: {{ lobbyChannelIds[1] || 'Not set' }}</span>
-              <span class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1.5">Last sync: {{ formatDateTime(lastSyncRun?.synced_at) }}</span>
-            </div>
+            <p class="text-sm text-text-secondary">
+              {{ lobbyChannelIds.filter(Boolean).length }} lobbies configured
+              <span aria-hidden="true">&middot;</span>
+              Last sync: {{ formatDateTime(lastSyncRun?.synced_at) }}
+            </p>
           </div>
 
-          <div class="flex flex-wrap gap-3">
-            <a :href="route('operations.show', operation.id)">
-              <HorizonButton variant="outline">
-                Back to Operation
-              </HorizonButton>
+          <div class="flex flex-wrap items-center gap-2">
+            <a :href="route('operations.show', operation.id)" class="rounded-md px-2 py-1 text-sm font-semibold text-text-secondary hover:text-horizon-white">
+              Back to Operation
             </a>
 
             <HorizonButton v-if="!runtimeButtonsHidden" variant="outline" :disabled="syncProcessing" @click="syncLobby">
               {{ syncProcessing ? 'Syncing…' : 'Sync Lobbies' }}
-            </HorizonButton>
-
-            <HorizonButton v-if="!runtimeButtonsHidden" variant="primary" :disabled="channelSyncProcessing" @click="syncChannels">
-              {{ channelSyncProcessing ? 'Syncing…' : channelSyncLabel }}
             </HorizonButton>
 
             <HorizonButton v-if="!runtimeButtonsHidden && canStartOperation" variant="primary" :disabled="transitionProcessing" @click="askStartOperation">
@@ -650,7 +656,7 @@ watch(
               {{ transitionProcessing ? 'Finishing…' : 'Finish Operation' }}
             </HorizonButton>
 
-            <HorizonButton v-if="!runtimeButtonsHidden && canCancelOperation" variant="danger" :disabled="transitionProcessing" @click="askCancelOperation">
+            <HorizonButton v-if="!runtimeButtonsHidden && canCancelOperation" variant="ghost" :disabled="transitionProcessing" @click="askCancelOperation">
               {{ transitionProcessing ? 'Canceling…' : 'Cancel Operation' }}
             </HorizonButton>
           </div>
@@ -658,149 +664,127 @@ watch(
       </section>
 
       <div class="space-y-6">
-        <OperationFundsPrepSection
-          :operation="operation"
-          :funds-prep="props.fundsPrep"
-          :runtime-participants="runtimeParticipants"
-        />
-
-        <section
-          v-if="canViewSlots"
-          class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-5"
-        >
-          <button
-            type="button"
-            class="flex w-full items-start justify-between gap-4 text-left"
-            :aria-expanded="rosterManagementOpen"
-            @click="rosterManagementOpen = !rosterManagementOpen"
-          >
+        <section class="@container hz-surface-welcome rounded-md border border-white/[0.055] p-4 md:p-6">
+          <div class="flex flex-wrap items-end justify-between gap-3">
             <div>
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Roster Management</div>
-              <div class="mt-2 text-lg font-black text-horizon-white">Adjust the roles and slots people picked during signups</div>
-              <p class="mt-3 max-w-4xl text-sm text-text-secondary">
-                This mirrors the roster assignment area, so you can reshuffle people in the run tool without backing out to the operation page.
-              </p>
+              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Roster Snapshot</div>
+              <h2 class="hz-title-lg mt-1">Live Roster</h2>
             </div>
+            <label class="w-full sm:w-60">
+              <span class="sr-only">Search roster</span>
+              <HorizonInput v-model="rosterSearch" type="search" aria-label="Search roster" placeholder="Search roster..." />
+            </label>
+          </div>
 
-            <div class="flex shrink-0 flex-wrap items-center justify-end gap-2">
-              <div class="hz-surface-welcome rounded-full border border-white/[0.055] px-3 py-1 text-xs font-semibold text-text-secondary">
-                {{ rosterAssignmentCount }}/{{ rosterParticipants.length }} assigned
-              </div>
-              <div class="hz-surface-welcome flex h-9 w-9 items-center justify-center rounded-full border border-white/[0.055] text-sm font-bold text-horizon-white transition-transform duration-200" :class="rosterManagementOpen ? 'rotate-180' : ''">
-                ⌄
-              </div>
+          <div class="mt-4 flex flex-wrap gap-2" role="group" aria-label="Filter by attendance">
+            <HorizonButton
+              v-for="group in rosterGroups"
+              v-show="['all', 'present', 'waiting', 'no_show'].includes(group.key) || rosterCounts[group.key] || rosterFilter === group.key"
+              :key="group.key"
+              type="button"
+              size="xs"
+              :variant="rosterFilter === group.key ? 'primary' : 'outline'"
+              :aria-pressed="rosterFilter === group.key"
+              @click="rosterFilter = group.key"
+            >
+              {{ group.label }} <span class="ml-1 tabular-nums">{{ rosterCounts[group.key] ?? 0 }}</span>
+            </HorizonButton>
+          </div>
+
+          <div v-if="canViewSlots && operationRoles.length" class="mt-3 flex flex-wrap gap-1.5" aria-label="Role capacity">
+            <HorizonBadge v-for="role in operationRoles" :key="role.id" size="xs" variant="muted">
+              {{ role.capacity == null ? role.role_display_name : `${role.role_display_name} ${role.filled_count}/${role.capacity}` }}
+            </HorizonBadge>
+          </div>
+
+          <div class="mt-4 rounded-md border border-white/[0.055]">
+            <div v-if="filteredRoster.length" aria-hidden="true" class="hidden grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_7rem_5rem] gap-3 rounded-t-md bg-white/[0.04] px-3 py-2 text-xs font-bold text-text-secondary @min-[40rem]:grid">
+              <span>Member</span><span>Role</span><span>Voice channel</span><span>Attendance</span><span></span>
             </div>
-          </button>
-
-          <div v-if="rosterManagementOpen" class="mt-4 space-y-5">
-            <div v-if="(operation.slots || []).length" class="space-y-4">
-              <div
-                v-for="slotName in operation.slots || []"
-                :key="slotName"
-                class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4"
-              >
-                <div class="flex items-center justify-between gap-3 text-sm">
-                  <span class="font-semibold text-horizon-white">{{ slotName }}</span>
-                  <span class="text-xs text-text-muted">{{ (rosterParticipantsBySlot[slotName] || []).length }}</span>
-                </div>
-
-                <div class="mt-3 space-y-2">
-                  <div
-                    v-for="participant in rosterParticipantsBySlot[slotName] || []"
-                    :key="`slot-${slotName}-${participant.id}`"
-                    class="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.04] px-1 py-3 first:border-t-0"
-                  >
-                    <div class="flex min-w-0 items-center gap-2">
-                      <img v-if="participantAvatar(participant)" :src="participantAvatar(participant)" :alt="participantName(participant)" class="h-7 w-7 shrink-0 rounded-full object-cover" loading="lazy" />
-                      <div v-else class="hz-shell-avatar flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold">{{ participantInitial(participant) }}</div>
-                      <span class="truncate text-sm text-horizon-white">{{ participantName(participant) }}</span>
-                    </div>
-
-                    <div class="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-                      <ProgressPill :variant="runtimeStatusVariant(participant.runtime_status, participant.synced_in_at)" size="sm">
-                        {{ runtimeStatusLabel(participant) }}
-                      </ProgressPill>
-
-                      <template v-if="canAssignSlots">
-                        <div class="w-full sm:min-w-[12rem]">
-                          <HorizonSelect
-                            v-model="managedSlotAssignments[participant.id]"
-                            :options="roleOptionsFor(roleIdForParticipant(participant))"
-                            size="sm"
-                          />
-                        </div>
-                        <HorizonButton
-                          variant="outline"
-                          size="sm"
-                          :disabled="slotUpdateParticipantId === participant.id || !participantSlotChanged(participant)"
-                          @click="updateParticipantSlot(participant)"
-                        >
-                          {{ slotUpdateParticipantId === participant.id ? 'Moving…' : 'Move' }}
-                        </HorizonButton>
-                      </template>
-                    </div>
-                  </div>
-
-                  <div v-if="!(rosterParticipantsBySlot[slotName] || []).length" class="border-t border-dashed border-white/[0.08] px-1 py-4 text-sm italic text-text-muted">
-                    Empty
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div v-else class="rounded-[1.25rem] border border-dashed border-white/15 bg-white/[0.025] px-4 py-5 text-sm text-text-secondary">
-              No slots defined for this operation yet.
-            </div>
-
-            <div v-if="rosterUnassignedParticipants.length" class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4">
-              <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">No Role</div>
-
-              <div class="mt-3 space-y-2">
-                <div
-                  v-for="participant in rosterUnassignedParticipants"
-                  :key="`unassigned-${participant.id}`"
-                  class="flex flex-wrap items-center justify-between gap-3 border-t border-white/[0.04] px-1 py-3 first:border-t-0"
-                >
+            <ul v-if="filteredRoster.length" class="divide-y divide-white/[0.055]">
+              <li v-for="participant in filteredRoster" :key="participant.id" class="px-3 py-2">
+                <div class="grid grid-cols-[minmax(0,1fr)_auto] items-center gap-x-3 gap-y-1 @min-[40rem]:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)_minmax(0,1fr)_7rem_5rem]">
                   <div class="flex min-w-0 items-center gap-2">
-                    <img v-if="participantAvatar(participant)" :src="participantAvatar(participant)" :alt="participantName(participant)" class="h-7 w-7 shrink-0 rounded-full object-cover" loading="lazy" />
-                    <div v-else class="hz-shell-avatar flex h-7 w-7 shrink-0 items-center justify-center rounded-full text-[10px] font-bold">{{ participantInitial(participant) }}</div>
-                    <span class="truncate text-sm text-horizon-white">{{ participantName(participant) }}</span>
+                    <img v-if="participantAvatar(participant)" :src="participantAvatar(participant)" alt="" class="h-8 w-8 shrink-0 rounded-md object-cover" loading="lazy">
+                    <span v-else aria-hidden="true" class="hz-shell-avatar flex h-8 w-8 shrink-0 items-center justify-center rounded-md text-xs font-bold">{{ participantInitial(participant) }}</span>
+                    <div class="min-w-0">
+                      <div class="break-words text-sm font-semibold text-horizon-white">{{ participantName(participant) }}</div>
+                      <div v-if="!participant.user?.discord_id" class="text-xs text-text-muted">No Discord link</div>
+                    </div>
                   </div>
-
-                  <div class="flex w-full flex-col items-stretch gap-2 sm:w-auto sm:flex-row sm:flex-wrap sm:items-center sm:justify-end">
-                    <ProgressPill :variant="runtimeStatusVariant(participant.runtime_status, participant.synced_in_at)" size="sm">
+                  <div class="col-start-1 row-start-2 break-words text-xs text-text-secondary @min-[40rem]:col-start-auto @min-[40rem]:row-start-auto @min-[40rem]:text-sm">
+                    <span class="@min-[40rem]:sr-only">Role: </span>{{ canViewSlots ? participantRole(participant) || 'Unassigned' : 'Hidden' }}
+                  </div>
+                  <div class="col-start-1 row-start-3 break-words text-xs text-text-secondary @min-[40rem]:col-start-auto @min-[40rem]:row-start-auto @min-[40rem]:text-sm">
+                    <span class="@min-[40rem]:sr-only">Voice: </span>{{ participantChannel(participant) }}
+                  </div>
+                  <div class="col-start-2 row-start-1 justify-self-end @min-[40rem]:col-start-auto @min-[40rem]:row-start-auto @min-[40rem]:justify-self-start">
+                    <ProgressPill :title="participant.synced_in_at ? `Synced ${formatDateTime(participant.synced_in_at)}` : null" :variant="runtimeStatusVariant(participant.runtime_status, participant.synced_in_at)" size="sm">
                       {{ runtimeStatusLabel(participant) }}
                     </ProgressPill>
+                  </div>
+                  <HorizonButton
+                    v-if="!runtimeButtonsHidden"
+                    type="button"
+                    variant="ghost"
+                    size="xs"
+                    class="col-start-2 row-start-2 row-span-2 justify-self-end @min-[40rem]:col-start-auto @min-[40rem]:row-start-auto @min-[40rem]:row-span-1"
+                    :aria-label="`Manage ${participantName(participant)}`"
+                    :aria-expanded="editingParticipantId === participant.id"
+                    @click="editingParticipantId = editingParticipantId === participant.id ? null : participant.id"
+                  >
+                    {{ editingParticipantId === participant.id ? 'Close' : 'Manage' }}
+                  </HorizonButton>
+                </div>
 
-                    <template v-if="canAssignSlots">
-                      <div class="w-full sm:min-w-[12rem]">
-                        <HorizonSelect
-                          v-model="managedSlotAssignments[participant.id]"
-                          :options="roleOptionsFor(roleIdForParticipant(participant))"
-                          size="sm"
-                        />
-                      </div>
-                      <HorizonButton
-                        variant="outline"
-                        size="sm"
-                        :disabled="slotUpdateParticipantId === participant.id || !participantSlotChanged(participant)"
-                        @click="updateParticipantSlot(participant)"
-                      >
-                        {{ slotUpdateParticipantId === participant.id ? 'Moving…' : 'Move' }}
-                      </HorizonButton>
-                    </template>
+                <div v-if="!runtimeButtonsHidden && editingParticipantId === participant.id" class="mt-3 grid gap-3 rounded-md bg-white/[0.035] p-3 @min-[48rem]:grid-cols-3">
+                  <div class="min-w-0 space-y-2">
+                    <HorizonSelect v-model="participantStatusDrafts[participant.id]" :options="runtimeStatusOptions" label="Attendance" size="sm" />
+                    <HorizonButton variant="outline" size="xs" :disabled="participantStatusProcessing[participant.id] || !participantStatusChanged(participant)" @click="saveParticipantStatus(participant)">
+                      {{ participantStatusProcessing[participant.id] ? 'Saving…' : 'Save Status' }}
+                    </HorizonButton>
+                  </div>
+                  <div v-if="canViewSlots && canAssignSlots && assignableParticipantIds.has(participant.id)" class="min-w-0 space-y-2">
+                    <HorizonSelect v-model="managedSlotAssignments[participant.id]" :options="roleOptionsFor(roleIdForParticipant(participant))" label="Role" size="sm" />
+                    <HorizonButton variant="outline" size="xs" :disabled="slotUpdateParticipantId !== null || !participantSlotChanged(participant)" @click="updateParticipantSlot(participant)">
+                      {{ slotUpdateParticipantId === participant.id ? 'Moving…' : 'Save Role' }}
+                    </HorizonButton>
+                  </div>
+                  <div class="min-w-0 space-y-2">
+                    <HorizonSelect v-model="participantAssignments[participant.id]" :options="channelOptions" label="Voice channel" size="sm" />
+                    <HorizonButton variant="outline" size="xs" :disabled="saveLayoutProcessing" @click="saveLayout">Save Channel Layout</HorizonButton>
                   </div>
                 </div>
-              </div>
+              </li>
+            </ul>
+            <p v-else class="p-4 text-sm text-text-secondary">
+              {{ runtimeParticipants.length ? 'No members match this view.' : 'No participants on the roster yet.' }}
+            </p>
+          </div>
+
+          <div v-if="!runtimeButtonsHidden" class="mt-4 border-t border-white/[0.055] pt-4">
+            <h3 class="text-sm font-semibold text-horizon-white">Walk-ins</h3>
+            <div class="mt-2 grid max-w-lg gap-2 sm:grid-cols-[minmax(0,1fr)_auto]">
+              <HorizonSelect
+                v-model="selectedWalkInUserId"
+                :options="walkInMemberOptions"
+                placeholder="Select a verified member"
+                searchable
+                search-placeholder="Search verified members..."
+                empty-label="No extra verified members are available."
+              />
+              <HorizonButton variant="primary" :disabled="walkInProcessing || !selectedWalkInUserId" @click="addWalkIn">
+                {{ walkInProcessing ? 'Adding…' : 'Add Walk-In' }}
+              </HorizonButton>
             </div>
           </div>
         </section>
 
-        <section class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-5 md:p-6">
-          <div class="flex items-center justify-between gap-3">
+        <section class="hz-surface-welcome rounded-md border border-white/[0.055] p-5 md:p-6">
+          <div class="flex flex-wrap items-center justify-between gap-3">
             <div>
-              <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Discord Channel Layout</div>
-              <div class="mt-2 text-lg font-black text-horizon-white">Create channels and assign synced people to them</div>
+              <h2 class="hz-title-lg">Discord Channel Layout</h2>
+              <p class="mt-1 text-sm text-text-secondary">Assign channels from the live roster.</p>
             </div>
 
             <div v-if="!runtimeButtonsHidden" class="flex flex-wrap justify-end gap-2">
@@ -811,6 +795,9 @@ watch(
               <HorizonButton variant="outline" :disabled="saveLayoutProcessing" @click="saveLayout">
                 {{ saveLayoutProcessing ? 'Saving…' : 'Save Channel Layout' }}
               </HorizonButton>
+              <HorizonButton variant="primary" :disabled="channelSyncProcessing" @click="syncChannels">
+                {{ channelSyncProcessing ? 'Syncing…' : channelSyncLabel }}
+              </HorizonButton>
             </div>
           </div>
 
@@ -818,15 +805,15 @@ watch(
             Only members who were actually synced in and have a linked Discord account will get join permission and be moved when you run the Discord channel sync.
           </p>
 
-          <div class="mt-6 space-y-4">
+          <div class="mt-4 grid gap-3 lg:grid-cols-2">
             <div
               v-for="channel in channelDrafts"
               :key="channel.client_key"
-              class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4"
+              class="hz-surface-welcome rounded-md border border-white/[0.055] p-4"
             >
               <div class="flex flex-wrap items-start justify-between gap-3">
                 <div class="min-w-0 flex-1">
-                  <HorizonInput v-model="channel.name" placeholder="Voice channel name" />
+                  <HorizonInput v-model="channel.name" placeholder="Voice channel name" :disabled="runtimeButtonsHidden" />
                   <div class="mt-2 text-xs text-text-secondary">
                     Discord channel id: {{ channel.discord_channel_id || 'Not created yet' }}
                   </div>
@@ -837,211 +824,51 @@ watch(
                 </HorizonButton>
               </div>
 
-              <div class="mt-4">
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Assigned Members</div>
-                <div class="mt-3 grid gap-3 md:grid-cols-2">
-                  <div
-                    v-for="participant in participantsForChannel(channel.client_key)"
-                    :key="`channel-${channel.client_key}-${participant.id}`"
-                    class="hz-surface-welcome rounded-[1rem] border border-white/[0.055] px-3 py-3"
-                  >
-                    <div class="flex items-center gap-3">
-                      <img v-if="participantAvatar(participant)" :src="participantAvatar(participant)" :alt="participantName(participant)" class="h-10 w-10 rounded-full object-cover" loading="lazy" />
-                      <div v-else class="hz-shell-avatar flex h-10 w-10 items-center justify-center rounded-full text-sm font-black">{{ participantInitial(participant) }}</div>
-                      <div class="min-w-0">
-                        <div class="truncate text-sm font-semibold text-horizon-white">{{ participantName(participant) }}</div>
-                        <div class="text-xs text-text-secondary">{{ participantRole(participant) || 'No role set' }}</div>
-                      </div>
-                    </div>
-                  </div>
-
-                  <div v-if="!participantsForChannel(channel.client_key).length" class="rounded-[1rem] border border-dashed border-white/15 bg-white/[0.025] px-4 py-4 text-sm text-text-secondary">
-                    Nobody assigned to this channel yet.
-                  </div>
-                </div>
-              </div>
+              <HorizonDisclosure class="mt-3 border-t border-white/[0.055] pt-3">
+                <template #label>
+                  {{ participantsForChannel(channel.client_key).length }} assigned
+                </template>
+                <ul class="mt-2 space-y-1 text-sm text-horizon-white">
+                  <li v-for="participant in participantsForChannel(channel.client_key)" :key="participant.id">{{ participantName(participant) }}</li>
+                </ul>
+                <p v-if="!participantsForChannel(channel.client_key).length" class="text-xs text-text-secondary">Nobody assigned yet.</p>
+              </HorizonDisclosure>
             </div>
 
-            <div v-if="!channelDrafts.length" class="rounded-[1.25rem] border border-dashed border-white/15 bg-white/[0.025] px-4 py-5 text-sm text-text-secondary">
+            <div v-if="!channelDrafts.length" class="col-span-full rounded-md border border-dashed border-white/15 bg-white/[0.025] px-4 py-5 text-sm text-text-secondary">
               No operation Discord channels configured yet.
             </div>
           </div>
         </section>
 
-        <section class="hz-surface-welcome rounded-[1.75rem] border border-white/[0.055] p-5 md:p-6">
-          <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Assign Members</div>
-          <div class="mt-2 text-lg font-black text-horizon-white">Choose which operation channel each person belongs in</div>
+        <OperationFundsPrepSection
+          :operation="operation"
+          :funds-prep="props.fundsPrep"
+          :runtime-participants="runtimeParticipants"
+        />
 
-          <div class="mt-6 grid gap-4">
-            <div
-              v-for="participant in runtimeParticipants"
-              :key="`assignment-${participant.id}`"
-              class="hz-surface-welcome rounded-[1.25rem] border border-white/[0.055] p-4"
-            >
-              <div class="flex flex-wrap items-start justify-between gap-4">
-                <div class="flex min-w-0 items-center gap-3">
-                  <img v-if="participantAvatar(participant)" :src="participantAvatar(participant)" :alt="participantName(participant)" class="h-11 w-11 rounded-full object-cover" loading="lazy" />
-                  <div v-else class="hz-shell-avatar flex h-11 w-11 items-center justify-center rounded-full text-sm font-black">{{ participantInitial(participant) }}</div>
-                  <div class="min-w-0">
-                    <div class="truncate text-sm font-semibold text-horizon-white">{{ participantName(participant) }}</div>
-                    <div class="text-xs text-text-secondary">{{ participantRole(participant) || 'No role set' }}</div>
-                  </div>
-                </div>
-
-                <ProgressPill :variant="runtimeStatusVariant(participant.runtime_status, participant.synced_in_at)" size="sm">
-                  {{ runtimeStatusLabel(participant) }}
-                </ProgressPill>
-              </div>
-
-              <div class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_14rem] md:items-end">
-                <div class="text-sm text-text-secondary">
-                  {{ participant.synced_in_at ? `Synced ${formatDateTime(participant.synced_in_at)}` : 'Not currently synced into the live op roster.' }}
-                </div>
-
-                <HorizonSelect
-                  v-model="participantAssignments[participant.id]"
-                  :options="channelOptions"
-                  placeholder="Assign channel"
-                  size="sm"
-                />
-              </div>
-
-              <div v-if="!runtimeButtonsHidden" class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-                <HorizonSelect
-                  v-model="participantStatusDrafts[participant.id]"
-                  :options="runtimeStatusOptions"
-                  placeholder="Choose live status"
-                  size="sm"
-                />
-
-                <HorizonButton
-                  variant="outline"
-                  :disabled="participantStatusProcessing[participant.id] || !participantStatusChanged(participant)"
-                  @click="saveParticipantStatus(participant)"
-                >
-                  {{ participantStatusProcessing[participant.id] ? 'Saving…' : 'Save Status' }}
-                </HorizonButton>
-              </div>
-            </div>
+        <HorizonDisclosure class="hz-surface-welcome rounded-md border border-white/[0.055] p-4 md:p-5">
+          <template #label>
+            Sync History <span class="ml-2 font-normal text-text-secondary">({{ syncRuns.length }})</span>
+          </template>
+          <div class="mt-3 flex flex-wrap gap-x-4 gap-y-1 text-xs text-text-secondary">
+            <span>Lobby 1: {{ lobbyChannelIds[0] || 'Not set' }}</span>
+            <span>Lobby 2: {{ lobbyChannelIds[1] || 'Not set' }}</span>
           </div>
-        </section>
-
-        <section
-          v-if="!runtimeButtonsHidden"
-          class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-5"
-        >
-          <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Walk-Ins</div>
-          <div class="mt-2 text-lg font-black text-horizon-white">Add someone straight to the live roster</div>
-          <p class="mt-3 text-sm text-text-secondary">
-            Use this when somebody shows up for the op but was not on the original sign-up list.
-          </p>
-
-          <div class="mt-4 grid gap-3 md:grid-cols-[minmax(0,1fr)_auto] md:items-end">
-            <HorizonSelect
-              v-model="selectedWalkInUserId"
-              :options="walkInMemberOptions"
-              placeholder="Select a verified member"
-              searchable
-              search-placeholder="Search verified members..."
-              empty-label="No extra verified members are available."
-            />
-
-            <HorizonButton variant="primary" :disabled="walkInProcessing || !selectedWalkInUserId" @click="addWalkIn">
-              {{ walkInProcessing ? 'Adding…' : 'Add Walk-In' }}
-            </HorizonButton>
-          </div>
-        </section>
-
-          <section class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-5">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Latest Sync</div>
-            <div class="mt-4 space-y-3 text-sm text-text-secondary">
-              <div>When: <span class="font-semibold text-horizon-white">{{ formatDateTime(lastSyncRun?.synced_at) }}</span></div>
-              <div>Present: <span class="font-semibold text-horizon-white">{{ lastSyncRun?.present_user_ids?.length ?? 0 }}</span></div>
-              <div>Not here: <span class="font-semibold text-horizon-white">{{ lastSyncRun?.no_show_user_ids?.length ?? 0 }}</span></div>
-              <div>Walk in: <span class="font-semibold text-horizon-white">{{ lastSyncRun?.walk_in_user_ids?.length ?? 0 }}</span></div>
-              <div>By: <span class="font-semibold text-horizon-white">{{ lastSyncRun?.synced_by?.name ?? 'Unknown' }}</span></div>
-            </div>
-          </section>
-
-          <section class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-5">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Sync History</div>
-            <div class="mt-4 space-y-3">
-              <div
-                v-for="syncRun in syncRuns"
-                :key="syncRun.id"
-                class="hz-surface-welcome rounded-[1.15rem] border border-white/[0.055] p-4"
-              >
-                <div class="flex items-center justify-between gap-3">
-                  <div class="text-sm font-semibold text-horizon-white">{{ formatDateTime(syncRun.synced_at) }}</div>
-                  <div class="text-xs text-text-secondary">{{ syncRun.synced_by?.name ?? 'Unknown' }}</div>
-                </div>
-                <div class="mt-3 flex flex-wrap gap-2 text-xs text-text-secondary">
-                  <span>{{ syncRun.present_user_ids?.length ?? 0 }} present</span>
-                  <span>{{ syncRun.no_show_user_ids?.length ?? 0 }} not here</span>
-                  <span>{{ syncRun.walk_in_user_ids?.length ?? 0 }} walk-in</span>
-                </div>
+          <ul v-if="syncRuns.length" class="mt-3 divide-y divide-white/[0.055]">
+            <li v-for="syncRun in syncRuns" :key="syncRun.id" class="flex flex-wrap items-center justify-between gap-2 py-2">
+              <div class="text-sm font-semibold text-horizon-white">
+                {{ formatDateTime(syncRun.synced_at) }} <span class="ml-2 text-xs font-normal text-text-secondary">{{ syncRun.synced_by?.name ?? 'Unknown' }}</span>
               </div>
-
-              <div v-if="!syncRuns.length" class="rounded-[1.15rem] border border-dashed border-white/15 bg-white/[0.025] px-4 py-5 text-sm text-text-secondary">
-                No sync history yet.
+              <div class="flex flex-wrap gap-2 text-xs text-text-secondary">
+                <span>{{ syncRun.present_user_ids?.length ?? 0 }} present</span>
+                <span>{{ syncRun.no_show_user_ids?.length ?? 0 }} not here</span>
+                <span>{{ syncRun.walk_in_user_ids?.length ?? 0 }} walk-in</span>
               </div>
-            </div>
-          </section>
-
-          <section class="hz-surface-welcome rounded-[1.5rem] border border-white/[0.055] p-5">
-            <div class="text-xs font-bold uppercase tracking-[0.18em] text-text-muted">Roster Snapshot</div>
-            <div class="mt-4 space-y-4">
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Present</div>
-                <div class="mt-3 space-y-2">
-                  <div v-for="participant in presentParticipants" :key="`present-${participant.id}`" class="run-tool-status-card run-tool-status-card--success rounded-[1rem] px-3 py-3 text-sm text-horizon-white">
-                    {{ participantName(participant) }}
-                  </div>
-                  <div v-if="!presentParticipants.length" class="rounded-[1rem] border border-dashed border-white/15 bg-white/[0.025] px-3 py-3 text-sm text-text-secondary">Nobody present yet.</div>
-                </div>
-              </div>
-
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Waiting / Unsynced</div>
-                <div class="mt-3 space-y-2">
-                  <div v-for="participant in waitingParticipants" :key="`waiting-${participant.id}`" class="hz-surface-welcome rounded-[1rem] border border-white/[0.055] px-3 py-3 text-sm text-horizon-white">
-                    {{ participantName(participant) }}
-                  </div>
-                  <div v-if="!waitingParticipants.length" class="rounded-[1rem] border border-dashed border-white/15 bg-white/[0.025] px-3 py-3 text-sm text-text-secondary">Nobody waiting right now.</div>
-                </div>
-              </div>
-
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">No Show</div>
-                <div class="mt-3 space-y-2">
-                  <div v-for="participant in noShowParticipants" :key="`no-show-${participant.id}`" class="run-tool-status-card run-tool-status-card--danger rounded-[1rem] px-3 py-3 text-sm text-horizon-white">
-                    {{ participantName(participant) }}
-                  </div>
-                  <div v-if="!noShowParticipants.length" class="rounded-[1rem] border border-dashed border-white/15 bg-white/[0.025] px-3 py-3 text-sm text-text-secondary">Nobody marked no-show.</div>
-                </div>
-              </div>
-
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Excused</div>
-                <div class="mt-3 space-y-2">
-                  <div v-for="participant in excusedParticipants" :key="`excused-${participant.id}`" class="run-tool-status-card run-tool-status-card--warning rounded-[1rem] px-3 py-3 text-sm text-horizon-white">
-                    {{ participantName(participant) }}
-                  </div>
-                  <div v-if="!excusedParticipants.length" class="rounded-[1rem] border border-dashed border-white/15 bg-white/[0.025] px-3 py-3 text-sm text-text-secondary">Nobody marked excused.</div>
-                </div>
-              </div>
-
-              <div>
-                <div class="text-xs font-bold uppercase tracking-[0.16em] text-text-muted">Signed Off</div>
-                <div class="mt-3 space-y-2">
-                  <div v-for="participant in signedOffParticipants" :key="`signed-off-${participant.id}`" class="run-tool-status-card run-tool-status-card--danger rounded-[1rem] px-3 py-3 text-sm text-horizon-white">
-                    {{ participantName(participant) }}
-                  </div>
-                  <div v-if="!signedOffParticipants.length" class="rounded-[1rem] border border-dashed border-white/15 bg-white/[0.025] px-3 py-3 text-sm text-text-secondary">Nobody signed off.</div>
-                </div>
-              </div>
-            </div>
-          </section>
+            </li>
+          </ul>
+          <p v-else class="mt-3 text-sm text-text-secondary">No sync history yet.</p>
+        </HorizonDisclosure>
       </div>
     </div>
   </HorizonContainer>
@@ -1076,7 +903,7 @@ watch(
     class="hz-overlay flex items-center justify-center p-4"
     @click.self="closeCompleteDialog"
   >
-    <div class="w-full max-w-xl rounded-[2rem] border border-white/[0.08] bg-[color:var(--horizon-void-900)] p-6 shadow-[0_24px_90px_rgb(0_0_0/0.45)]">
+    <div class="w-full max-w-xl rounded-md border border-white/[0.08] bg-[color:var(--horizon-void-900)] p-6 shadow-[0_24px_90px_rgb(0_0_0/0.45)]">
       <div class="text-xs font-bold uppercase tracking-[0.22em] text-text-muted">
         Complete Operation
       </div>
@@ -1117,24 +944,3 @@ watch(
     </div>
   </div>
 </template>
-
-<style scoped>
-.run-tool-status-card {
-  border: 1px solid var(--color-surface-border);
-}
-
-.run-tool-status-card--success {
-  border-color: color-mix(in srgb, var(--color-state-success) 30%, transparent);
-  background: color-mix(in srgb, var(--color-state-success-soft) 38%, var(--color-surface-soft));
-}
-
-.run-tool-status-card--danger {
-  border-color: color-mix(in srgb, var(--color-state-danger) 32%, transparent);
-  background: color-mix(in srgb, var(--color-state-danger-soft) 38%, var(--color-surface-soft));
-}
-
-.run-tool-status-card--warning {
-  border-color: color-mix(in srgb, var(--color-state-warning) 30%, transparent);
-  background: color-mix(in srgb, var(--color-state-warning-soft) 34%, var(--color-surface-soft));
-}
-</style>

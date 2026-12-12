@@ -7,7 +7,7 @@
         {{ title }}
       </h3>
 
-      <div class="px-3 py-1 rounded-full bg-[var(--horizon-sunset-blue)] text-[var(--color-horizon-offwhite)] text-xs font-semibold">
+      <div class="px-3 py-1 rounded-md bg-[var(--horizon-sunset-blue)] text-[var(--color-horizon-offwhite)] text-xs font-semibold">
         {{ status }}
       </div>
     </div>

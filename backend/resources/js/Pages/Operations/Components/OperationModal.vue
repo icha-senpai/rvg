@@ -7,7 +7,8 @@ const emit = defineEmits(['close'])
 <template>
   <HorizonModal
     close-label="Close operation modal"
-    max-width-class="max-w-6xl"
+    max-width-class="max-w-6xl lg:max-w-[96rem]"
+    max-height-class="sm:max-h-[88vh] lg:max-h-[calc(100dvh-2rem)]"
     @close="emit('close')"
   >
     <template #header>
