@@ -23,6 +23,7 @@ const archiveNavigation = computed(() => page.props?.archiveNavigation ?? { cate
 const ledgerEnabled = computed(() => Boolean(page.props?.features?.ledger))
 const pendingTransferBadges = computed(() => page.props?.pendingTransferBadges ?? { personal: 0, squadron: 0, organization: 0 })
 const pendingSquadronApplications = computed(() => Number(page.props?.pendingSquadronApplications ?? 0))
+const hasUnreadFeedback = computed(() => Boolean(page.props?.unreadFeedback?.mine || page.props?.unreadFeedback?.inbox))
 const rolePreview = computed(() => page.props?.rolePreview ?? {
   canManage: false,
   activeRoleSlug: null,
@@ -373,6 +374,10 @@ const NAV_ICON_PATHS = Object.freeze({
     { d: 'M3.75 19.25a4.75 4.75 0 0 1 8.5-2.9' },
     { d: 'M13.5 18.25a4 4 0 0 1 5.75-1.35' },
   ],
+  feedback: [
+    { d: 'M5 5h14v10H10l-5 4V5Z' },
+    { d: 'M8 9h8M8 12h5' },
+  ],
   ledger: [
     { d: 'M6.5 5.25h9.25A2.25 2.25 0 0 1 18 7.5v11.25H8.75A2.25 2.25 0 0 0 6.5 21' },
     { d: 'M6.5 5.25A2.25 2.25 0 0 0 4.25 7.5v11.25A2.25 2.25 0 0 1 6.5 21' },
@@ -420,7 +425,7 @@ function navIconPaths(icon) {
 
 function groupHasNotificationDot(group) {
   if (group?.key === 'organization') {
-    return pendingSquadronApplications.value > 0
+    return pendingSquadronApplications.value > 0 || hasUnreadFeedback.value
   }
 
   if (group?.key === 'ledgers') {
@@ -532,6 +537,17 @@ const navGroups = computed(() => {
           isActive: url === '/members' || url === '/members/' || url.startsWith('/members?'),
           tone: 'blue',
           status: 'Roster',
+        },
+        {
+          key: 'feedback',
+          label: 'Feedback',
+          shortLabel: 'Feedback',
+          icon: 'feedback',
+          internalHref: '/feedback',
+          isActive: /^\/feedback(?:[/?]|$)/.test(url),
+          tone: 'indigo',
+          notificationDot: hasUnreadFeedback.value,
+          notificationLabel: 'Unread replies',
         },
       ],
     },
@@ -792,6 +808,7 @@ function openDesktopItem(group, item) {
 }
 
 function getItemHref(item) {
+  if (item.internalHref) return item.internalHref
   if (item.href) return item.href
 
   return route(item.routeName, item.params)
@@ -979,6 +996,9 @@ onBeforeUnmount(() => {
         <path d="M4 6h16M4 12h16M4 18h16" />
       </svg>
       Menu
+      <span v-if="hasUnreadFeedback" class="size-2.5 shrink-0 rounded-md bg-red-500">
+        <span class="sr-only">Unread feedback replies</span>
+      </span>
     </HorizonButton>
     <Link href="/" aria-label="Horizon home" class="min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-[color:var(--horizon-sunset-blue)]">
       <img src="/images/PNG_Horizontally_Logo.png" alt="" class="h-8 max-w-32 object-contain object-right" />
@@ -1146,7 +1166,7 @@ onBeforeUnmount(() => {
                     <span
                       v-if="item.notificationDot"
                       class="h-2.5 w-2.5 shrink-0 rounded-md bg-red-500"
-                    />
+                    ><span v-if="item.notificationLabel" class="sr-only">{{ item.notificationLabel }}</span></span>
                   </span>
 
                   <span
@@ -1547,7 +1567,7 @@ onBeforeUnmount(() => {
                   :title="desktopExpanded ? undefined : item.label"
                 >
                   <span v-if="!desktopExpanded && (item.badge || item.notificationDot)" class="absolute right-1 top-1 size-2 rounded-md bg-red-500">
-                    <span class="sr-only">Pending activity</span>
+                    <span v-if="!item.notificationLabel" class="sr-only">Pending activity</span>
                   </span>
                   <span
                     v-if="item.isActive"
@@ -1570,7 +1590,7 @@ onBeforeUnmount(() => {
                       <span
                         v-if="item.notificationDot"
                         class="h-2.5 w-2.5 shrink-0 rounded-md bg-red-500"
-                      />
+                      ><span v-if="item.notificationLabel" class="sr-only">{{ item.notificationLabel }}</span></span>
                     </span>
                   </span>
 

@@ -30,6 +30,7 @@ use App\Http\Controllers\Web\MemberPromotionController;
 use App\Http\Controllers\Web\MemberSettingsController;
 use App\Http\Controllers\Web\DiscordAuthController;
 use App\Http\Controllers\Web\DevAuthController;
+use App\Http\Controllers\Web\FeedbackController;
 use App\Http\Controllers\Web\LedgerInventoryController;
 use App\Http\Controllers\Web\LedgerShipAssetController;
 use App\Http\Controllers\Web\LedgerTradeController;
@@ -126,6 +127,16 @@ Route::post('/user/{user:rsi_handle}/demote', [MemberPromotionController::class,
 Route::get('/members', [MemberDirectoryController::class, 'index'])
     ->middleware(['auth', 'rsi.verified'])
     ->name('members.index');
+
+Route::middleware(['auth', 'rsi.verified'])->prefix('feedback')->name('feedback.')->group(function () {
+    Route::get('/', [FeedbackController::class, 'index'])->name('index');
+    Route::post('/', [FeedbackController::class, 'store'])->name('store');
+    Route::get('/{feedback}', [FeedbackController::class, 'show'])->whereNumber('feedback')->name('show');
+    Route::post('/{feedback}/replies', [FeedbackController::class, 'reply'])->whereNumber('feedback')->name('reply');
+    Route::patch('/{feedback}/status', [FeedbackController::class, 'review'])->whereNumber('feedback')->name('review');
+    Route::get('/{feedback}/operation-draft', [OperationPageController::class, 'createFromIdea'])->whereNumber('feedback')->name('draft');
+    Route::post('/{feedback}/operation-draft', [OperationPageController::class, 'storeFromIdea'])->whereNumber('feedback')->name('save-draft');
+});
 
 Route::get('/settings', [MemberSettingsController::class, 'show'])
     ->middleware(['auth', 'rsi.verified'])

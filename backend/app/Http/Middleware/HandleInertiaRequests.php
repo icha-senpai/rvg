@@ -8,6 +8,7 @@ use App\Http\Inertia\ArchiveNavigationShareService;
 use App\Http\Inertia\MediaPickerShareService;
 use App\Http\Inertia\PendingInertiaDataService;
 use App\Models\User;
+use App\Services\FeedbackService;
 use App\Services\LedgerFeatureService;
 use App\Services\RolePreviewService;
 use Inertia\Middleware;
@@ -25,6 +26,7 @@ class HandleInertiaRequests extends Middleware
         protected PendingInertiaDataService $pendingData,
         protected LedgerFeatureService $ledgerFeature,
         protected RolePreviewService $rolePreview,
+        protected FeedbackService $feedback,
     ) {}
 
     public function share(Request $request): array
@@ -87,6 +89,7 @@ class HandleInertiaRequests extends Middleware
             'archiveNavigation' => fn () => $this->archiveNavigation->forUser($effectiveUser),
             'pendingTransferBadges' => fn () => $this->pendingData->transferBadgesFor($effectiveUser),
             'pendingSquadronApplications' => fn () => $this->pendingData->pendingSquadronApplicationsFor($effectiveUser),
+            'unreadFeedback' => fn () => $this->feedback->unreadIndicators($effectiveUser),
         ]);
     }
 

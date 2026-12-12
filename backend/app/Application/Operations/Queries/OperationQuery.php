@@ -52,14 +52,14 @@ class OperationQuery
             ->get();
     }
 
-    public function summaryList(string $status = 'active', string $search = '', int $perPage = 12)
+    public function summaryList(string $status = 'active', string $search = '', int $perPage = 12, ?User $viewer = null)
     {
-        return $this->summary->paginate($status, $search, $perPage)[0];
+        return $this->summary->paginate($status, $search, $perPage, $viewer)[0];
     }
 
-    public function dashboardList(string $status = 'active', string $search = '', int $perPage = 12): array
+    public function dashboardList(string $status = 'active', string $search = '', int $perPage = 12, ?User $viewer = null): array
     {
-        return $this->summary->paginateDashboard($status, $search, $perPage);
+        return $this->summary->paginateDashboard($status, $search, $perPage, $viewer);
     }
 
     public function visibleStatuses(): array

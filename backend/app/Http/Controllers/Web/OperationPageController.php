@@ -9,14 +9,17 @@ use App\Application\Operations\Queries\OperationQuery;
 use App\Application\Squadrons\Presenters\SquadronPresenter;
 use App\Http\Controllers\Controller;
 use App\Domain\AccessControl\RoleHierarchy;
+use App\Domain\Operations\Actions\CreateOperationFromIdea;
 use App\Domain\Squadrons\SquadronService;
 use Inertia\Inertia;
 use Illuminate\Http\Request;
 use App\Models\Operation;
+use App\Models\FeedbackSubmission;
 use App\Models\OperationTemplate;
 use App\Models\Squadron;
 use App\Models\User;
 use App\Http\Requests\Operations\OperationStoreRequest;
+use App\Http\Requests\Operations\OperationIdeaDraftRequest;
 use App\Http\Requests\Operations\OperationUpdateRequest;
 use App\Http\Requests\Operations\OperationAfterActionReportUpdateRequest;
 use App\Http\Requests\Operations\OperationSettlementUpsertRequest;
@@ -25,6 +28,7 @@ use App\Http\Requests\Operations\OperationTemplateUpdateRequest;
 
 use App\Domain\Operations\Services\OperationService;
 use App\Domain\Operations\Services\OperationTemplateService;
+use App\Services\FeedbackService;
 
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Str;
@@ -75,7 +79,8 @@ class OperationPageController extends Controller
         $loadDashboard = fn () => $this->query->dashboardList(
             (string) $request->query('status', 'active'),
             (string) $request->query('search', ''),
-            12
+            12,
+            $user
         );
         $dashboardData = function () use (&$dashboard, $loadDashboard) {
             return $dashboard ??= $loadDashboard();
@@ -125,6 +130,32 @@ class OperationPageController extends Controller
             'squadrons' => SquadronPresenter::collection($this->squadrons->listAll()),
             'operationTemplates' => $this->operationTemplatesFor($request->user()),
         ]);
+    }
+
+    public function createFromIdea(Request $request, FeedbackSubmission $feedback, FeedbackService $service)
+    {
+        $this->authorize('convert', $feedback);
+
+        if ($feedback->operation_id) {
+            return to_route('feedback.show', $feedback);
+        }
+
+        return Inertia::render('Operations/Components/MissionEditorForm', [
+            'squadrons' => SquadronPresenter::collection($this->squadrons->listAll()),
+            'operationTemplates' => $this->operationTemplatesFor($request->user()),
+            'ideaDraft' => [
+                'defaults' => $service->draftDefaults($feedback),
+                'save_url' => route('feedback.save-draft', $feedback, false),
+                'back_url' => route('feedback.show', $feedback, false),
+            ],
+        ]);
+    }
+
+    public function storeFromIdea(OperationIdeaDraftRequest $request, FeedbackSubmission $feedback, CreateOperationFromIdea $action)
+    {
+        $action->execute($feedback, $request->validated(), $request->squadron());
+
+        return to_route('feedback.show', $feedback)->with('success', 'This idea is linked to an operation draft.');
     }
 
     /**
