@@ -141,6 +141,7 @@ class WebAuthRedirect
         $normalizedPath = ltrim($path, '/');
 
         return Str::is([
+            'publictest',
             'verify',
             'verify/*',
             'auth/discord',

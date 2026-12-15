@@ -72,6 +72,8 @@ Route::get('/', function () {
     return response()->view('og-shell');
 })->name('home');
 
+Route::inertia('/publictest', 'PublicTest')->name('publictest');
+
 Route::get('/verify', [VerifyController::class, 'show'])->name('verify');
 
 Route::get('/login', function () {
