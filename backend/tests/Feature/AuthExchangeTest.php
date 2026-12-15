@@ -43,7 +43,7 @@ class AuthExchangeTest extends TestCase
 
         $response->assertRedirect('/portal');
         $this->get('/portal')->assertInertia(fn (Assert $page) => $page->component('Welcome'));
-        $this->get('/')->assertInertia(fn (Assert $page) => $page->component('PublicTest'));
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->component('Public'));
     }
 
     public function test_member_logout_ends_the_session_and_returns_to_the_public_homepage(): void

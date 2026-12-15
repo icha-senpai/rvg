@@ -11,7 +11,7 @@ class ExampleTest extends TestCase
     {
         $response = $this->get('/');
 
-        $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('PublicTest'));
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('Public'));
         $this->get('/publictest')->assertRedirect('/');
         $this->get('/portal')->assertRedirect('/login');
     }

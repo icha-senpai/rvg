@@ -69,6 +69,12 @@ onBeforeUnmount(() => {
   reducedMotion.removeEventListener('change', syncMotionPreference)
 })
 
+const socialLinks = {
+  YouTube: 'https://www.youtube.com/@HorizonInterstellarSC',
+  Instagram: 'https://www.instagram.com/horizon.interstellar/',
+  TikTok: 'https://www.tiktok.com/@horizon.interstellar',
+}
+
 const steps = [
   ['Meet the community', 'Say hello on Discord.'],
   ['Find your footing', 'Join one of our beginner guides for an easy start.'],
@@ -236,9 +242,10 @@ const outline = 'inline-flex items-center justify-center gap-5 border border-[#7
         <div class="mb-8 ml-[3.6%] lg:absolute lg:top-6">
           <p class="mb-6 text-2xl font-extrabold text-white uppercase after:mt-3 after:block after:h-1 after:w-11 after:bg-blue-500">Connect</p>
           <div class="flex gap-5">
-            <span v-for="network in ['YouTube', 'Instagram', 'TikTok']" :key="network" class="grid size-20 place-items-center border border-blue-500">
+            <a v-for="(url, network) in socialLinks" :key="network" :href="url" target="_blank" rel="noopener noreferrer"
+              class="grid size-20 place-items-center border border-blue-500 transition-colors hover:bg-[#17365c] focus-visible:outline-2 focus-visible:outline-sky-300">
               <img :src="`/images/public-${network.toLowerCase()}.webp`" :alt="network" loading="lazy" class="size-11 object-contain">
-            </span>
+            </a>
           </div>
         </div>
         <p class="border-t border-[#4974a6] bg-[#061d46]/40 px-[3.6%] py-5 text-[clamp(0.8125rem,1vw,1.125rem)] leading-snug text-balance text-[#8799b8]">

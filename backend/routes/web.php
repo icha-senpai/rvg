@@ -64,7 +64,7 @@ use App\Http\Controllers\Web\Admin\AdminUexSyncController;
 |--------------------------------------------------------------------------
 */
 
-Route::inertia('/', 'PublicTest')->name('home');
+Route::inertia('/', 'Public')->name('home');
 Route::get('/publictest', fn () => redirect()->route('home', request()->query()))->name('publictest');
 
 Route::get('/login', [VerifyController::class, 'show'])->name('login');
