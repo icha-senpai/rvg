@@ -1378,6 +1378,17 @@ onBeforeUnmount(() => {
                 <span>Edit Profile</span>
                 <span class="text-text-muted" aria-hidden="true">✎</span>
               </button>
+
+              <Link
+                :href="route('logout')"
+                method="post"
+                as="button"
+                type="button"
+                class="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-red-300 transition hover:bg-red-500/10"
+              >
+                Log out
+                <span aria-hidden="true">⇥</span>
+              </Link>
             </div>
 
             <div v-if="canManageRolePreview" class="hz-divider-subtle mt-3 border-t pt-3">
@@ -1824,6 +1835,17 @@ onBeforeUnmount(() => {
                 <span>Edit Profile</span>
                 <span class="text-text-muted" aria-hidden="true">✎</span>
               </button>
+
+              <Link
+                :href="route('logout')"
+                method="post"
+                as="button"
+                type="button"
+                class="flex w-full items-center justify-between rounded-md px-3 py-2 text-left text-sm font-semibold text-red-300 transition hover:bg-red-500/10"
+              >
+                Log out
+                <span aria-hidden="true">⇥</span>
+              </Link>
             </div>
 
             <div v-if="canManageRolePreview" class="hz-divider-subtle mt-3 border-t pt-3">

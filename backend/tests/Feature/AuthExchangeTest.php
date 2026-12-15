@@ -46,6 +46,19 @@ class AuthExchangeTest extends TestCase
         $this->get('/')->assertInertia(fn (Assert $page) => $page->component('PublicTest'));
     }
 
+    public function test_member_logout_ends_the_session_and_returns_to_the_public_homepage(): void
+    {
+        $member = User::factory()->create(['rsi_verified_at' => now()]);
+
+        $this->actingAs($member)->withSession(['member_context' => true])
+            ->post('/portal/logout')
+            ->assertRedirect('/')
+            ->assertSessionMissing('member_context');
+
+        $this->assertGuest();
+        $this->get('/portal')->assertRedirect('/login');
+    }
+
     public function test_legacy_verification_url_still_passes_the_previous_deployment_check(): void
     {
         $this->get('/verify')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Verify'));

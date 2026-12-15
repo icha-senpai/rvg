@@ -103,6 +103,10 @@ Route::prefix('dev/auth')->group(function () {
 
 Route::prefix('portal')->group(function () {
     Route::inertia('/', 'Welcome')->name('portal.home');
+    Route::post('/logout', [DiscordAuthController::class, 'logout'])
+        ->middleware('auth')
+        ->withoutMiddleware(\App\Http\Middleware\ApplyRolePreview::class)
+        ->name('logout');
 
     Route::get('/user/{user}', function (string $user, LedgerReferenceService $ledgerReferences) {
         $profileUser = User::query()

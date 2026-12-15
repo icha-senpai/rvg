@@ -10,6 +10,7 @@ use App\Services\DiscordOAuthService;
 use App\Services\DiscordUserSyncService;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\Auth;
+use Inertia\Inertia;
 
 /**
  * Coordinates the Discord login flow for the web app.
@@ -31,6 +32,16 @@ class DiscordAuthController extends Controller
     public function redirect()
     {
         return $this->discord->redirect();
+    }
+
+    public function logout(Request $request)
+    {
+        Auth::logout();
+        $request->session()->invalidate();
+        $request->session()->regenerateToken();
+        Inertia::clearHistory();
+
+        return redirect()->route('home');
     }
 
     /**
