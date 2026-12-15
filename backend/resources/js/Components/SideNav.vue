@@ -539,6 +539,15 @@ const navGroups = computed(() => {
           status: 'Roster',
         },
         {
+          key: 'marketplace',
+          label: 'Marketplace',
+          shortLabel: 'Market',
+          icon: 'shop_bag',
+          internalHref: '/marketplace',
+          isActive: /^\/marketplace(?:[/?]|$)/.test(url),
+          tone: 'indigo',
+        },
+        {
           key: 'feedback',
           label: 'Feedback',
           shortLabel: 'Feedback',

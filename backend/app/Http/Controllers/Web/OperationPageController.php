@@ -29,6 +29,7 @@ use App\Http\Requests\Operations\OperationTemplateUpdateRequest;
 use App\Domain\Operations\Services\OperationService;
 use App\Domain\Operations\Services\OperationTemplateService;
 use App\Services\FeedbackService;
+use App\Services\MarketplaceOperationRewards;
 
 use Illuminate\Foundation\Auth\Access\AuthorizesRequests;
 use Illuminate\Support\Str;
@@ -114,6 +115,7 @@ class OperationPageController extends Controller
             ...$data,
             'authUser' => $user,
             'operationSettlementLootOptions' => $lootOptions,
+            'activityReward' => app(MarketplaceOperationRewards::class)->forPage($user, $operation),
         ]);
     }
 

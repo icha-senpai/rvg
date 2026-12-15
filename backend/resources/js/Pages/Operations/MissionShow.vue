@@ -8,6 +8,7 @@ import HorizonConfirmDialog from '@/Components/HorizonConfirmDialog.vue'
 import AfterActionReportSection from '@/Components/AfterActionReportSection.vue'
 import OperationSettlementSection from '@/Components/OperationSettlementSection.vue'
 import MissionShowPanel from './Components/MissionShowPanel.vue'
+import OperationActivityReward from './Components/OperationActivityReward.vue'
 import { isDirectorLike } from '@/auth'
 
 const props = defineProps({
@@ -16,6 +17,7 @@ const props = defineProps({
   participantsBySlot: Object,
   unassignedParticipants: Array,
   currentParticipant: Object,
+  activityReward: Object,
   verifiedMembers: {
     type: Array,
     default: () => [],
@@ -213,6 +215,8 @@ function attendanceDraftMembers(operationRecord) {
         @complete-operation="openCompleteDialog"
         @cancel-operation="askCancelOperation"
       />
+
+      <OperationActivityReward v-if="activityReward" :reward="activityReward" />
 
       <section
         v-if="props.operation?.status === 'completed'"

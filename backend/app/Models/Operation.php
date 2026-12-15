@@ -114,6 +114,11 @@ class Operation extends Model
         return $this->belongsTo(User::class, 'created_by');
     }
 
+    public function activityReward()
+    {
+        return $this->hasOne(MarketplaceOperationReward::class);
+    }
+
     /**
      * Return the participant rows attached to this operation.
      */

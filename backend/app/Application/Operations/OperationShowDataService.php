@@ -20,7 +20,7 @@ class OperationShowDataService
     public function build(Operation $operation, ?User $viewer = null, ?array $lootOptions = null): array
     {
         OperationPresenterRelations::loadForFull($operation);
-        $operation->loadMissing(['participants.role']);
+        $operation->loadMissing(['participants.role', 'activityReward']);
         $visibleParticipants = $operation->participants
             ->reject(fn ($participant) => $participant->isSignedOffBeforeStart())
             ->values();
@@ -47,6 +47,9 @@ class OperationShowDataService
         }
 
         $operationPayload = OperationPresenter::make($operation)->full();
+        $operationPayload['activity_token_reward'] = $operation->activityReward?->approved_at
+            ? (int) $operation->activityReward->amount
+            : null;
         $operationPayload['participants'] = $participants->values()->all();
         $operationPayload['participants_count'] = $participantCount;
         $operationPayload['after_action_attendance'] = $this->members->payloadsForIds($operation->after_action_attendance_user_ids ?? []);

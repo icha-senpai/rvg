@@ -31,6 +31,7 @@ use App\Http\Controllers\Web\MemberSettingsController;
 use App\Http\Controllers\Web\DiscordAuthController;
 use App\Http\Controllers\Web\DevAuthController;
 use App\Http\Controllers\Web\FeedbackController;
+use App\Http\Controllers\Web\MarketplaceController;
 use App\Http\Controllers\Web\LedgerInventoryController;
 use App\Http\Controllers\Web\LedgerShipAssetController;
 use App\Http\Controllers\Web\LedgerTradeController;
@@ -136,6 +137,25 @@ Route::middleware(['auth', 'rsi.verified'])->prefix('feedback')->name('feedback.
     Route::patch('/{feedback}/status', [FeedbackController::class, 'review'])->whereNumber('feedback')->name('review');
     Route::get('/{feedback}/operation-draft', [OperationPageController::class, 'createFromIdea'])->whereNumber('feedback')->name('draft');
     Route::post('/{feedback}/operation-draft', [OperationPageController::class, 'storeFromIdea'])->whereNumber('feedback')->name('save-draft');
+});
+
+Route::middleware(['auth', 'rsi.verified'])->prefix('marketplace')->name('marketplace.')->controller(MarketplaceController::class)->group(function () {
+    Route::get('/', 'index')->name('index');
+    Route::get('/history/{kind}/{id}', 'history')->whereIn('kind', ['trade', 'order', 'turn-in'])->whereNumber('id')->name('history');
+    Route::post('/trades', 'createTrade')->name('trade.create');
+    Route::post('/trades/{id}', 'changeTrade')->whereNumber('id')->name('trade.change');
+    Route::post('/stock', 'stock')->name('stock.create');
+    Route::post('/stock/{id}', 'stock')->whereNumber('id')->name('stock.update');
+    Route::post('/stock/{id}/order', 'createOrder')->whereNumber('id')->name('order.create');
+    Route::post('/orders/{id}', 'resolveOrder')->whereNumber('id')->name('order.resolve');
+    Route::post('/tokens/adjust', 'adjustment')->name('token.adjust');
+    Route::post('/contracts', 'createContract')->name('contract.create');
+    Route::post('/contracts/delegate', 'delegate')->name('contract.delegate');
+    Route::post('/contracts/{id}', 'changeContract')->whereNumber('id')->name('contract.change');
+    Route::post('/contracts/{id}/turn-in', 'submitTurnIn')->whereNumber('id')->name('turn-in.create');
+    Route::post('/turn-ins/{id}', 'reviewTurnIn')->whereNumber('id')->name('turn-in.review');
+    Route::post('/operations/{operation}/reward', 'operationReward')->name('operation-reward');
+    Route::post('/game-wipe', 'wipe')->name('wipe');
 });
 
 Route::get('/settings', [MemberSettingsController::class, 'show'])

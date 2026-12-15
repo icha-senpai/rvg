@@ -58,7 +58,7 @@
         </div>
 
         <ul>
-          <li v-for="opt in filteredOptions" :key="opt.value">
+          <li v-for="opt in visibleOptions" :key="opt.value">
             <button
               type="button"
               :disabled="disabled || opt.disabled"
@@ -69,6 +69,9 @@
             >
               {{ opt.label }}
             </button>
+          </li>
+          <li v-if="visibleOptions.length < filteredOptions.length" class="px-3 py-3 text-sm text-[var(--color-text-soft)]">
+            Keep typing to narrow the results.
           </li>
           <li
             v-if="!filteredOptions.length"
@@ -98,6 +101,7 @@ const props = defineProps({
   searchable: { type: Boolean, default: false },
   searchPlaceholder: { type: String, default: 'Search...' },
   emptyLabel: { type: String, default: 'No matches found.' },
+  maxResults: { type: Number, default: 0 },
 })
 
 const emit = defineEmits(['update:modelValue'])
@@ -153,6 +157,8 @@ const filteredOptions = computed(() => {
     .toLowerCase()
     .includes(query))
 })
+
+const visibleOptions = computed(() => props.maxResults > 0 ? filteredOptions.value.slice(0, props.maxResults) : filteredOptions.value)
 
 function isSelected(value) {
   if (props.multiple) {
@@ -265,4 +271,3 @@ onBeforeUnmount(() => {
   transform: scale(0.98);
 }
 </style>
-

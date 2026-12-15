@@ -946,6 +946,10 @@ function emitCancelOperation() {
                 Your Status
               </h2>
 
+              <p v-if="operation.activity_token_reward && operation.status === 'published'" class="text-sm font-semibold text-horizon-white">
+                {{ operation.activity_token_reward }} Activity Tokens for confirmed attendance
+              </p>
+
               <p
                 v-if="participationStatusMessage"
                 class="rounded-[14px] border border-white/[0.055] bg-white/[0.03] px-3 py-2 text-xs text-text-secondary"
