@@ -1,5 +1,5 @@
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { router, useForm, usePage } from '@inertiajs/vue3'
 import HorizonContainer from '@/Components/HorizonContainer.vue'
 import HorizonButton from '@/Components/HorizonButton.vue'
@@ -27,9 +27,17 @@ if (errorFromUrl === 'not_in_guild') {
     initialErrorMessage = 'Discord verification failed. Please try again.'
 }
 
-if (errorFromUrl) {
-    window.history.replaceState({}, '', '/verify')
-}
+onMounted(() => {
+    if (!errorFromUrl && window.location.pathname !== '/verify') return
+
+    params.delete('error')
+    const query = params.toString()
+    router.replace({
+        url: `/login${query ? `?${query}` : ''}${window.location.hash}`,
+        preserveState: true,
+        preserveScroll: true,
+    })
+})
 
 const discordVerified = computed(() => Boolean(verification.value?.discordVerified))
 const rsiVerified = computed(() => Boolean(verification.value?.rsiVerified))
@@ -80,7 +88,7 @@ const rsiHandleFieldError = computed(() => {
 const getCode = () => {
     loadingCode.value = true
 
-    router.post('/verify/code', {}, {
+    router.post('/login/code', {}, {
         preserveScroll: true,
         onFinish: () => {
             loadingCode.value = false
@@ -91,7 +99,7 @@ const getCode = () => {
 
 // --- Submit RSI verification ---
 const verifyRsi = () => {
-    rsiForm.post('/verify/rsi', {
+    rsiForm.post('/login/rsi', {
         preserveScroll: true,
     })
 }
@@ -247,8 +255,6 @@ const copyVerificationCode = async () => {
         </div>
     </HorizonContainer>
 </template>
-
-
 
 
 

@@ -35,13 +35,13 @@ class DevAuthController extends Controller
             'enabled' => true,
             'personas' => $personas,
             'verify_urls' => [
-                'discord_step' => route('verify'),
-                'discord_not_in_guild' => route('verify', ['error' => 'not_in_guild']),
-                'discord_check_unavailable' => route('verify', ['error' => 'discord_check_unavailable']),
-                'discord_oauth_error' => route('verify', ['error' => 'oauth']),
+                'discord_step' => route('login'),
+                'discord_not_in_guild' => route('login', ['error' => 'not_in_guild']),
+                'discord_check_unavailable' => route('login', ['error' => 'discord_check_unavailable']),
+                'discord_oauth_error' => route('login', ['error' => 'oauth']),
                 'rsi_step' => route('dev.auth.login', [
                     'persona' => 'verify_preview',
-                    'redirect' => route('verify', absolute: false),
+                    'redirect' => route('login', absolute: false),
                 ]),
             ],
             'current_user' => $request->user()?->only([
@@ -77,7 +77,7 @@ class DevAuthController extends Controller
             return WebAuthRedirect::redirectToIntendedOrFallback($request);
         }
 
-        return redirect()->route('verify');
+        return redirect()->route('login');
     }
 
     public function logout(Request $request)
@@ -89,6 +89,6 @@ class DevAuthController extends Controller
         $request->session()->invalidate();
         $request->session()->regenerateToken();
 
-        return redirect()->route('verify');
+        return redirect()->route('home');
     }
 }

@@ -11,7 +11,7 @@ test.describe('dev auth personas', () => {
         return;
       }
 
-      await expect(page).toHaveURL(/^(?!.*\/verify$).*/);
+      await expect(page).toHaveURL(/^(?!.*\/login$).*/);
       await expect(page.locator('body')).toContainText(/Horizon|Member|Operations|Ledger|Settings/i);
     });
   }
@@ -28,7 +28,7 @@ test.describe('dev auth personas', () => {
     await loginAsPersona(page, 'verify_preview');
     await loginAsPersona(page, 'member');
 
-    await expect(page).not.toHaveURL(/\/verify$/);
+    await expect(page).not.toHaveURL(/\/login$/);
   });
 
   test.afterEach(async ({ page }) => {

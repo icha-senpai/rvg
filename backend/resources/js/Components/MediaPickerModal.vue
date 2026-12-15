@@ -381,7 +381,7 @@ async function submitUpload() {
     payload.squadron_id = String(props.squadronId);
   }
 
-  router.post('/media/upload', payload, {
+  router.post('/portal/media/upload', payload, {
     forceFormData: true,
     preserveScroll: true,
     preserveState: true,

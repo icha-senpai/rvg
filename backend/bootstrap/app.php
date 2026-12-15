@@ -29,7 +29,7 @@ return Application::configure(basePath: dirname(__DIR__))
         |--------------------------------------------------------------------------
         | Guest Redirection (Laravel 11+ replacement for Authenticate.php)
         |--------------------------------------------------------------------------
-        | - Browsers are redirected to /verify (Discord auth entry)
+        | - Browsers are redirected to /login (Discord auth entry)
         | - API / JSON requests receive a clean 401 instead of a redirect
         */
         $middleware->redirectGuestsTo(function ($request) {
@@ -37,7 +37,7 @@ return Application::configure(basePath: dirname(__DIR__))
                 return null;
             }
 
-            return '/verify';
+            return '/login';
         });
 
         /*

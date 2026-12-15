@@ -27,9 +27,9 @@ export async function loginAsPersona(page: Page, persona: DevPersona): Promise<v
   await page.goto(`/dev/auth/login/${persona}`);
 
   if (persona === 'verify_preview') {
-    await expect(page).toHaveURL(/\/verify$/);
+    await expect(page).toHaveURL(/\/login$/);
     return;
   }
 
-  await expect(page).not.toHaveURL(/\/verify$/);
+  await expect(page).not.toHaveURL(/\/login$/);
 }

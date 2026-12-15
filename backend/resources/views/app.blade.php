@@ -6,19 +6,24 @@
         <meta name="csrf-token" content="{{ csrf_token() }}">
 
 
-        <meta name="description" content="Private Star Citizen organization. Access restricted">
+        @php
+            $description = request()->routeIs('home')
+                ? 'Discover Horizon Interstellar, a lawful Star Citizen organization for explorers, industrial crews, combat pilots and medics.'
+                : 'Private Star Citizen organization. Access restricted.';
+        @endphp
+        <meta name="description" content="{{ $description }}">
         <meta property="og:site_name" content="Horizon Interstellar">
         <meta property="og:title" content="Horizon Interstellar">
-        <meta property="og:description" content="Private Star Citizen organization. Access restricted.">
+        <meta property="og:description" content="{{ $description }}">
         <meta property="og:image" content="{{ config('app.public_url') }}/images/PNG_Primaryly_Logo.png">
         <meta property="og:image:secure_url" content="{{ config('app.public_url') }}/images/PNG_Primaryly_Logo.png">
         <meta property="og:type" content="website">
-        <meta property="og:url" content="{{ config('app.public_url') }}/?v=2">
+        <meta property="og:url" content="{{ config('app.public_url') }}/">
         <meta name="twitter:card" content="summary_large_image">
         <meta name="twitter:title" content="Horizon Interstellar">
         <meta property="twitter:domain" content="{{ parse_url(config('app.public_url'), PHP_URL_HOST) }}">
-        <meta property="twitter:url" content="{{ config('app.public_url') }}/?v=2">
-        <meta name="twitter:description" content="Private Star Citizen organization. Access restricted.">
+        <meta property="twitter:url" content="{{ config('app.public_url') }}/">
+        <meta name="twitter:description" content="{{ $description }}">
         <meta name="twitter:image" content="{{ config('app.public_url') }}/images/PNG_Primaryly_Logo.png">
         <title data-inertia>{{ config('app.name', 'Horizon Interstellar') }}</title>
 

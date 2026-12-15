@@ -157,7 +157,7 @@ const visibleTimezoneOptions = computed(() => {
 const profileHref = computed(() => {
   if (!user.value) return null
   if (user.value?.rsi_handle) return route('member.profile', user.value.rsi_handle)
-  if (user.value?.id) return `/user/${user.value.id}`
+  if (user.value?.id) return `/portal/user/${user.value.id}`
   return null
 })
 

@@ -35,7 +35,7 @@ class DevAuthFeatureTest extends TestCase
         $this->get(route('dev.auth.index'))
             ->assertOk()
             ->assertJsonPath('enabled', true)
-            ->assertJsonPath('verify_urls.discord_step', route('verify'))
+            ->assertJsonPath('verify_urls.discord_step', route('login'))
             ->assertJsonFragment([
                 'slug' => 'penetrators_lt',
                 'label' => 'Penetrators Lieutenant',
@@ -51,7 +51,7 @@ class DevAuthFeatureTest extends TestCase
         config()->set('dev_auth.enabled', true);
 
         $this->get(route('members.index'))
-            ->assertRedirect(route('verify'));
+            ->assertRedirect(route('login'));
 
         $this->get(route('dev.auth.login', ['persona' => 'member']))
             ->assertRedirect(route('members.index'));
@@ -71,7 +71,7 @@ class DevAuthFeatureTest extends TestCase
         config()->set('dev_auth.enabled', true);
 
         $this->get(route('dev.auth.login', ['persona' => 'penetrators_lt']))
-            ->assertRedirect('/');
+            ->assertRedirect('/portal');
 
         /** @var User $user */
         $user = auth()->user();
@@ -93,7 +93,7 @@ class DevAuthFeatureTest extends TestCase
         config()->set('dev_auth.enabled', true);
 
         $this->get(route('dev.auth.login', ['persona' => 'verify_preview']))
-            ->assertRedirect(route('verify'));
+            ->assertRedirect(route('login'));
 
         /** @var User $user */
         $user = auth()->user();

@@ -24,8 +24,8 @@ class MeWebRouteTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->from('/user/' . $user->id)
-            ->put('/me', [
+            ->from('/portal/user/' . $user->id)
+            ->put('/portal/me', [
                 'bio' => 'Ready to fly escort and logistics.',
                 'timezone' => 'UTC',
                 'availability_status' => 'available',
@@ -47,7 +47,7 @@ class MeWebRouteTest extends TestCase
             ]);
 
         $response
-            ->assertRedirect('/user/' . $user->id)
+            ->assertRedirect('/portal/user/' . $user->id)
             ->assertSessionHas('success', 'Profile updated.');
 
         $user->refresh();
@@ -156,7 +156,7 @@ class MeWebRouteTest extends TestCase
 
         $this
             ->actingAs($user)
-            ->get('/settings')
+            ->get('/portal/settings')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Member/Settings')
@@ -180,14 +180,14 @@ class MeWebRouteTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->from('/settings')
-            ->put('/me', ['site_theme' => 'holiday'])
+            ->from('/portal/settings')
+            ->put('/portal/me', ['site_theme' => 'holiday'])
             ->assertSessionHasNoErrors()
-            ->assertRedirect('/settings');
+            ->assertRedirect('/portal/settings');
 
         $this->assertSame('holiday', $user->fresh()->site_theme);
 
-        $this->get('/settings')
+        $this->get('/portal/settings')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->where('auth.user.site_theme', 'holiday'));
@@ -206,12 +206,12 @@ class MeWebRouteTest extends TestCase
 
         $this
             ->actingAs($user)
-            ->from('/settings')
+            ->from('/portal/settings')
             ->put(route('me.update'), [
                 'region' => 'US',
                 'timezone' => 'America/Chicago',
             ])
-            ->assertRedirect('/settings')
+            ->assertRedirect('/portal/settings')
             ->assertSessionHas('success', 'Profile updated.');
 
         $user->refresh();
@@ -245,9 +245,9 @@ class MeWebRouteTest extends TestCase
 
         $this
             ->actingAs($user)
-            ->from('/settings')
+            ->from('/portal/settings')
             ->post(route('settings.discord-roles.sync'))
-            ->assertRedirect('/settings')
+            ->assertRedirect('/portal/settings')
             ->assertSessionHas('success', 'Discord roles synced.');
 
         Http::assertSent(function ($request) {
@@ -258,7 +258,7 @@ class MeWebRouteTest extends TestCase
 
         $this
             ->actingAs($user)
-            ->get('/settings')
+            ->get('/portal/settings')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Member/Settings')
                 ->where('discordRoleSettings.status', 'ready')
@@ -314,7 +314,7 @@ class MeWebRouteTest extends TestCase
 
         $this
             ->actingAs($user)
-            ->from('/settings')
+            ->from('/portal/settings')
             ->put(route('settings.discord-roles.update'), [
                 'branch_role_ids' => [
                     '1454412925312696331',
@@ -325,7 +325,7 @@ class MeWebRouteTest extends TestCase
                     '1454412931159822358',
                 ],
             ])
-            ->assertRedirect('/settings')
+            ->assertRedirect('/portal/settings')
             ->assertSessionHas('success', 'Discord roles updated.');
 
         Http::assertSent(function ($request) {
@@ -345,7 +345,7 @@ class MeWebRouteTest extends TestCase
 
         $this
             ->actingAs($user)
-            ->get('/settings')
+            ->get('/portal/settings')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Member/Settings')
                 ->where('discordRoleSettings.selected_branch_role_ids', [

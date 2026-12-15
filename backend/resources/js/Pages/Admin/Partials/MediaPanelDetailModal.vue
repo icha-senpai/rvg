@@ -169,7 +169,7 @@
         <div class="flex flex-col gap-3 lg:flex-row lg:items-center lg:justify-between">
           <div class="flex flex-wrap gap-2">
             <a
-              :href="detailItem ? `/admin/media/${detailItem.id}/download` : '#'"
+              :href="detailItem ? `/portal/admin/media/${detailItem.id}/download` : '#'"
               class="inline-flex items-center justify-center rounded-xl border border-white/[0.055] bg-white/[0.024] px-4 py-2 text-sm font-bold text-text-secondary transition hover:border-white/[0.055] hover:bg-white/[0.055] hover:text-horizon-white"
             >
               Download Original

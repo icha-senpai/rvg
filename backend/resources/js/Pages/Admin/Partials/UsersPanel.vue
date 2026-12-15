@@ -45,7 +45,7 @@
           <div class="grid grid-cols-[auto_minmax(0,1fr)] items-start gap-x-3 gap-y-2 md:grid-cols-[auto_minmax(0,1fr)_auto] md:items-center">
             <!-- Avatar -->
             <Link
-              :href="u.rsi_handle ? route('member.profile', u.rsi_handle) : `/user/${u.id}`"
+              :href="u.rsi_handle ? route('member.profile', u.rsi_handle) : `/portal/user/${u.id}`"
               class="block shrink-0"
               title="View profile"
             >
@@ -68,7 +68,7 @@
             <div class="min-w-0 space-y-1.5">
               <div class="flex flex-wrap items-baseline gap-x-2">
                 <Link
-                  :href="u.rsi_handle ? route('member.profile', u.rsi_handle) : `/user/${u.id}`"
+                  :href="u.rsi_handle ? route('member.profile', u.rsi_handle) : `/portal/user/${u.id}`"
                   class="min-w-0 break-words font-black text-horizon-white hover:underline"
                   :style="userNameColor(u) ? { color: userNameColor(u) } : undefined"
                 >
@@ -169,7 +169,7 @@
         <div class="flex flex-col gap-4 lg:flex-row lg:items-start lg:justify-between">
           <div class="flex min-w-0 gap-4">
             <Link
-              :href="editingUser.rsi_handle ? route('member.profile', editingUser.rsi_handle) : `/user/${editingUser.id}`"
+              :href="editingUser.rsi_handle ? route('member.profile', editingUser.rsi_handle) : `/portal/user/${editingUser.id}`"
               class="block shrink-0"
               title="View profile"
             >
@@ -223,7 +223,7 @@
 
           <div class="flex shrink-0 flex-wrap gap-2 lg:justify-end">
             <Link
-              :href="editingUser.rsi_handle ? route('member.profile', editingUser.rsi_handle) : `/user/${editingUser.id}`"
+              :href="editingUser.rsi_handle ? route('member.profile', editingUser.rsi_handle) : `/portal/user/${editingUser.id}`"
               class="inline-flex items-center justify-center rounded-xl border border-white/[0.055] bg-white/[0.024] px-4 py-2 text-sm font-bold text-text-secondary transition hover:border-white/[0.055] hover:bg-white/[0.055] hover:text-horizon-white"
             >
               View Profile

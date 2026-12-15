@@ -469,7 +469,7 @@ const canOpenPromotionConfirm = computed(() => {
 const promotionBasePath = computed(() => {
   const handle = me.value?.rsi_handle
   if (!handle) return null
-  return `/user/${encodeURIComponent(handle)}`
+  return `/portal/user/${encodeURIComponent(handle)}`
 })
 
 function extractFirstErrorMessage(errors, fallback) {

@@ -166,7 +166,7 @@ function userNameColor(user) {
 
 function profileHref(user) {
   if (user?.rsi_handle) return route('member.profile', user.rsi_handle)
-  if (user?.id) return `/user/${user.id}`
+  if (user?.id) return `/portal/user/${user.id}`
 
   return '#'
 }

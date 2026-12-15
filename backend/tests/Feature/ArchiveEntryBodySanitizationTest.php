@@ -89,7 +89,7 @@ class ArchiveEntryBodySanitizationTest extends TestCase
 
         $this
             ->actingAs($member)
-            ->get('/archive/regulations/legacy-entry')
+            ->get('/portal/archive/regulations/legacy-entry')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Archive/Entry')

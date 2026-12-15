@@ -127,7 +127,7 @@ function goBack() {
             </HorizonButton>
 
             <a
-              href="/verify"
+              href="/login"
               class="hz-btn hz-btn-secondary hz-btn-sm inline-flex items-center justify-center"
             >
               Verify / Reconnect
@@ -148,7 +148,6 @@ function goBack() {
     </div>
   </div>
 </template>
-
 
 
 

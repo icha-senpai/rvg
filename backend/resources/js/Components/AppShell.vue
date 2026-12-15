@@ -36,11 +36,11 @@ watch(
       return
     }
 
-    if (window.location.pathname === '/verify') {
+    if (window.location.pathname === '/login') {
       return
     }
 
-    window.location.assign('/verify')
+    window.location.assign('/login')
   },
   { immediate: true }
 )
@@ -73,5 +73,4 @@ onBeforeUnmount(() => {
     </main>
   </div>
 </template>
-
 

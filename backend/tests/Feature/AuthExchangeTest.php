@@ -4,27 +4,31 @@ namespace Tests\Feature;
 
 use App\Models\User;
 use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class AuthExchangeTest extends TestCase
 {
     use RefreshDatabase;
 
-    public function test_login_redirects_guests_to_verify(): void
+    public function test_login_shows_discord_step_for_guests(): void
     {
         $response = $this->get('/login');
 
-        $response->assertRedirect('/verify');
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Verify')->where('verification.discordVerified', false));
     }
 
-    public function test_login_redirects_unverified_authenticated_users_to_verify(): void
+    public function test_login_shows_rsi_step_for_unverified_authenticated_users(): void
     {
         /** @var User $user */
-        $user = User::factory()->create();
+        $user = User::factory()->create(['rsi_verified_at' => null]);
 
         $response = $this->actingAs($user)->get('/login');
 
-        $response->assertRedirect('/verify');
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page
+            ->component('Verify')->where('verification.discordVerified', true)
+            ->where('verification.rsiVerified', false));
     }
 
     public function test_login_redirects_verified_authenticated_users_home(): void
@@ -37,6 +41,13 @@ class AuthExchangeTest extends TestCase
 
         $response = $this->actingAs($user)->get('/login');
 
-        $response->assertRedirect('/');
+        $response->assertRedirect('/portal');
+        $this->get('/portal')->assertInertia(fn (Assert $page) => $page->component('Welcome'));
+        $this->get('/')->assertInertia(fn (Assert $page) => $page->component('PublicTest'));
+    }
+
+    public function test_legacy_verification_url_still_passes_the_previous_deployment_check(): void
+    {
+        $this->get('/verify')->assertOk()->assertInertia(fn (Assert $page) => $page->component('Verify'));
     }
 }

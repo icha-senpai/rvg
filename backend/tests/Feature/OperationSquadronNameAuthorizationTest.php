@@ -125,7 +125,7 @@ class OperationSquadronNameAuthorizationTest extends TestCase
         ]);
 
         $this->actingAs($mallory)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [
                     [
@@ -160,7 +160,7 @@ class OperationSquadronNameAuthorizationTest extends TestCase
         ]);
 
         $this->actingAs($mallory)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [
                     [

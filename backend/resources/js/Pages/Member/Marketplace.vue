@@ -26,7 +26,7 @@ const tabs = [
     hint: 'Deliver what Horizon needs. Earn the posted reward once staff verifies your contribution.',
     icon: 'M9 5H6a1 1 0 0 0-1 1v14a1 1 0 0 0 1 1h12a1 1 0 0 0 1-1V6a1 1 0 0 0-1-1h-3M9 3h6v4H9V3Zm0 11 2 2 4-4' },
 ]
-const base = '/marketplace'
+const base = '/portal/marketplace'
 const current = computed(() => tabs.find(tab => tab.key === props.filters.tab))
 const canQueue = computed(() => current.value.key === 'shop' ? props.canManage : current.value.key === 'contracts' && props.canFulfill)
 const search = ref(props.filters.q)

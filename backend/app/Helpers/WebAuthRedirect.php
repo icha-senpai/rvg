@@ -27,7 +27,7 @@ class WebAuthRedirect
             self::rememberIntendedUrl($request);
         }
 
-        $target = route('verify');
+        $target = route('login');
 
         if ($request->header('X-Inertia')) {
             return Inertia::location($target);
@@ -51,12 +51,12 @@ class WebAuthRedirect
         $request->session()->put(self::INTENDED_URL_SESSION_KEY, $candidate);
     }
 
-    public static function redirectToIntendedOrFallback(Request $request, string $fallback = '/'): Response
+    public static function redirectToIntendedOrFallback(Request $request, string $fallback = '/portal'): Response
     {
         return redirect()->to(self::consumeIntendedUrl($request, $fallback));
     }
 
-    public static function consumeIntendedUrl(Request $request, string $fallback = '/'): string
+    public static function consumeIntendedUrl(Request $request, string $fallback = '/portal'): string
     {
         if (! $request->hasSession()) {
             return $fallback;
@@ -140,8 +140,11 @@ class WebAuthRedirect
     {
         $normalizedPath = ltrim($path, '/');
 
-        return Str::is([
+        return $normalizedPath === '' || Str::is([
             'publictest',
+            'login',
+            'login/code',
+            'login/rsi',
             'verify',
             'verify/*',
             'auth/discord',

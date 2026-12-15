@@ -5,8 +5,7 @@ const fallbackZiggy = {
   routes: {},
 }
 
-const Ziggy = typeof window !== 'undefined' && typeof window.Ziggy !== 'undefined'
-  ? window.Ziggy
-  : fallbackZiggy
+// Blade's @routes declares a global const, not a property on window.
+const runtimeZiggy = typeof Ziggy !== 'undefined' ? Ziggy : fallbackZiggy
 
-export { Ziggy }
+export { runtimeZiggy as Ziggy }

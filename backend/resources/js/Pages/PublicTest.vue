@@ -103,7 +103,7 @@ const outline = 'inline-flex items-center justify-center gap-5 border border-[#7
           <a href="#about">About us</a>
           <a href="#branches">Our branches</a>
           <a href="#life">Life at Horizon</a>
-          <a href="/login">Member Portal</a>
+          <a :href="route('portal.home')">Member Portal</a>
         </nav>
         <a href="#join" class="border border-[#6d9bdd] bg-[#182f58] px-4 py-3 text-white hover:bg-[#3465dc] md:ml-5">Join Horizon</a>
       </header>
@@ -231,7 +231,7 @@ const outline = 'inline-flex items-center justify-center gap-5 border border-[#7
       <footer class="relative pt-12">
         <div class="pb-8 text-center">
           <p class="mb-4 font-semibold tracking-wide text-[#b2c3d8]">Already a member? Open the member portal here.</p>
-          <a href="/login" :class="outline" class="h-20 w-72 text-xl">Member Portal <span aria-hidden="true">→</span></a>
+          <a :href="route('portal.home')" :class="outline" class="h-20 w-72 text-xl">Member Portal <span aria-hidden="true">→</span></a>
         </div>
         <div class="mb-8 ml-[3.6%] lg:absolute lg:top-6">
           <p class="mb-6 text-2xl font-extrabold text-white uppercase after:mt-3 after:block after:h-1 after:w-11 after:bg-blue-500">Connect</p>

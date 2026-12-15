@@ -2401,7 +2401,7 @@ function closeTransferHelpDialog() {
                 <h1 class="hz-page-title break-words">{{ ledgerTitle }}</h1>
                 <a
                 v-if="isSquadronLedger && squadron"
-                :href="squadron.slug ? route('squadrons.show', { squadron: squadron.slug }) : `/squadrons/${squadron.id}`"
+                :href="squadron.slug ? route('squadrons.show', { squadron: squadron.slug }) : `/portal/squadrons/${squadron.id}`"
                 class="mt-1 inline-block rounded-md text-xs font-semibold text-text-secondary hover:text-horizon-white"
                 >Back to Squadron</a>
               </div>

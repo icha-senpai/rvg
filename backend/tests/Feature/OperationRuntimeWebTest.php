@@ -33,9 +33,9 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($participant)
-            ->from('/operations/' . $operation->id)
-            ->post('/operations/' . $operation->id . '/leave')
-            ->assertRedirect('/operations/' . $operation->id)
+            ->from('/portal/operations/' . $operation->id)
+            ->post('/portal/operations/' . $operation->id . '/leave')
+            ->assertRedirect('/portal/operations/' . $operation->id)
             ->assertSessionHas('success', 'Signed off before start.');
 
         $rosterRow->refresh();
@@ -90,7 +90,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/sync')
+            ->post('/portal/operations/' . $operation->id . '/run/sync')
             ->assertRedirect()
             ->assertSessionHas('success', 'Lobby synced. 2 present, 1 not here, 1 walk-in.');
 
@@ -160,7 +160,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/sync')
+            ->post('/portal/operations/' . $operation->id . '/run/sync')
             ->assertRedirect()
             ->assertSessionHas('success', 'Lobby synced. 2 present, 1 not here, 1 walk-in.');
 
@@ -207,7 +207,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->get('/operations/' . $operation->id . '/run')
+            ->get('/portal/operations/' . $operation->id . '/run')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Operations/OperationRun')
                 ->where('operation.participants_count', 1)
@@ -236,7 +236,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->put('/operations/' . $operation->id . '/run/funds-prep', [
+            ->put('/portal/operations/' . $operation->id . '/run/funds-prep', [
                 'money_rows' => [
                     [
                         'row_key' => 'prep-1',
@@ -256,7 +256,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->get('/operations/' . $operation->id . '/run')
+            ->get('/portal/operations/' . $operation->id . '/run')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Operations/OperationRun')
                 ->where('fundsPrep.money_rows.0.amount', 125000)
@@ -281,7 +281,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/participants/' . $participant->id, [
+            ->post('/portal/operations/' . $operation->id . '/run/participants/' . $participant->id, [
                 'status' => 'operation_finished',
             ])
             ->assertRedirect()
@@ -311,7 +311,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/participants/' . $participant->id, [
+            ->post('/portal/operations/' . $operation->id . '/run/participants/' . $participant->id, [
                 'status' => 'present',
             ])
             ->assertRedirect()
@@ -340,7 +340,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/participants/' . $participant->id, [
+            ->post('/portal/operations/' . $operation->id . '/run/participants/' . $participant->id, [
                 'status' => 'excused',
             ])
             ->assertRedirect()
@@ -361,7 +361,7 @@ class OperationRuntimeWebTest extends TestCase
         $operation = $this->publishedOperation($creator);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/walk-ins', [
+            ->post('/portal/operations/' . $operation->id . '/run/walk-ins', [
                 'user_id' => $walkInUser->id,
             ])
             ->assertRedirect()
@@ -380,7 +380,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->get('/operations/' . $operation->id . '/run')
+            ->get('/portal/operations/' . $operation->id . '/run')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Operations/OperationRun')
                 ->where('runtime.last_sync_run.present_user_ids.0', $walkInUser->id)
@@ -405,11 +405,11 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/' . $operation->id . '/run')
-            ->post('/operations/' . $operation->id . '/run/walk-ins', [
+            ->from('/portal/operations/' . $operation->id . '/run')
+            ->post('/portal/operations/' . $operation->id . '/run/walk-ins', [
                 'user_id' => $participantUser->id,
             ])
-            ->assertRedirect('/operations/' . $operation->id . '/run')
+            ->assertRedirect('/portal/operations/' . $operation->id . '/run')
             ->assertSessionHasErrors('user_id');
     }
 
@@ -430,11 +430,11 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/' . $operation->id . '/run')
-            ->post('/operations/' . $operation->id . '/run/participants/' . $foreignParticipant->id, [
+            ->from('/portal/operations/' . $operation->id . '/run')
+            ->post('/portal/operations/' . $operation->id . '/run/participants/' . $foreignParticipant->id, [
                 'status' => 'no_show',
             ])
-            ->assertRedirect('/operations/' . $operation->id . '/run')
+            ->assertRedirect('/portal/operations/' . $operation->id . '/run')
             ->assertSessionHasErrors('participant');
     }
 
@@ -446,9 +446,9 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/' . $operation->id . '/run')
-            ->post('/operations/' . $operation->id . '/run/sync')
-            ->assertRedirect('/operations/' . $operation->id . '/run')
+            ->from('/portal/operations/' . $operation->id . '/run')
+            ->post('/portal/operations/' . $operation->id . '/run/sync')
+            ->assertRedirect('/portal/operations/' . $operation->id . '/run')
             ->assertSessionHasErrors('operation');
     }
 
@@ -471,8 +471,8 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/' . $operation->id . '/run')
-            ->put('/operations/' . $operation->id . '/run/funds-prep', [
+            ->from('/portal/operations/' . $operation->id . '/run')
+            ->put('/portal/operations/' . $operation->id . '/run/funds-prep', [
                 'money_rows' => [
                     [
                         'row_key' => 'prep-1',
@@ -482,7 +482,7 @@ class OperationRuntimeWebTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect('/operations/' . $operation->id . '/run')
+            ->assertRedirect('/portal/operations/' . $operation->id . '/run')
             ->assertSessionHasErrors('operation');
     }
 
@@ -520,7 +520,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/sync')
+            ->post('/portal/operations/' . $operation->id . '/run/sync')
             ->assertRedirect();
 
         $participant->refresh();
@@ -562,7 +562,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/sync')
+            ->post('/portal/operations/' . $operation->id . '/run/sync')
             ->assertRedirect();
 
         $participant->refresh();
@@ -601,9 +601,9 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/' . $operation->id . '/run')
-            ->post('/operations/' . $operation->id . '/run/sync')
-            ->assertRedirect('/operations/' . $operation->id . '/run')
+            ->from('/portal/operations/' . $operation->id . '/run')
+            ->post('/portal/operations/' . $operation->id . '/run/sync')
+            ->assertRedirect('/portal/operations/' . $operation->id . '/run')
             ->assertSessionHasErrors('discord');
 
         $participant->refresh();
@@ -630,7 +630,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/layout', [
+            ->post('/portal/operations/' . $operation->id . '/run/layout', [
                 'channels' => [
                     [
                         'client_key' => 'draft-1',
@@ -656,7 +656,7 @@ class OperationRuntimeWebTest extends TestCase
         $this->assertNotNull($participant->operation_discord_channel_id);
 
         $this->actingAs($creator)
-            ->get('/operations/' . $operation->id . '/run')
+            ->get('/portal/operations/' . $operation->id . '/run')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Operations/OperationRun')
                 ->where('runtime.discord_channels.0.client_key', 'saved-' . $participant->operation_discord_channel_id)
@@ -704,7 +704,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/channels/sync', [
+            ->post('/portal/operations/' . $operation->id . '/run/channels/sync', [
                 'channels' => [
                     [
                         'client_key' => 'draft-1',
@@ -763,7 +763,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/channels/sync', [
+            ->post('/portal/operations/' . $operation->id . '/run/channels/sync', [
                 'channels' => [
                     [
                         'client_key' => 'draft-1',
@@ -822,8 +822,8 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/' . $operation->id . '/run')
-            ->post('/operations/' . $operation->id . '/run/channels/sync', [
+            ->from('/portal/operations/' . $operation->id . '/run')
+            ->post('/portal/operations/' . $operation->id . '/run/channels/sync', [
                 'channels' => [
                     [
                         'id' => $channel->id,
@@ -842,7 +842,7 @@ class OperationRuntimeWebTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect('/operations/' . $operation->id . '/run')
+            ->assertRedirect('/portal/operations/' . $operation->id . '/run')
             ->assertSessionHasErrors('discord');
 
         $channel->refresh();
@@ -886,7 +886,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/channels/sync', [
+            ->post('/portal/operations/' . $operation->id . '/run/channels/sync', [
                 'channels' => [],
                 'participant_assignments' => [],
             ])
@@ -949,7 +949,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/complete', [
+            ->post('/portal/operations/' . $operation->id . '/complete', [
                 'outcome' => 'success',
             ])
             ->assertRedirect()
@@ -1008,7 +1008,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/complete', [
+            ->post('/portal/operations/' . $operation->id . '/complete', [
                 'outcome' => 'success',
             ])
             ->assertRedirect()
@@ -1059,7 +1059,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/complete', [
+            ->post('/portal/operations/' . $operation->id . '/complete', [
                 'outcome' => 'success',
             ])
             ->assertRedirect()
@@ -1118,7 +1118,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/cancel', [
+            ->post('/portal/operations/' . $operation->id . '/cancel', [
                 'reason' => 'Weather scrub.',
             ])
             ->assertRedirect()
@@ -1174,7 +1174,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/cancel', [
+            ->post('/portal/operations/' . $operation->id . '/cancel', [
                 'reason' => 'Weather scrub.',
             ])
             ->assertRedirect()
@@ -1218,7 +1218,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->postJson('/operations/' . $operation->id . '/start')
+            ->postJson('/portal/operations/' . $operation->id . '/start')
             ->assertOk()
             ->assertJsonPath('status', 'ok')
             ->assertJsonPath('payload.operation.id', $operation->id)
@@ -1234,7 +1234,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $response = $this->actingAs($creator)
-            ->postJson('/operations/' . $operation->id . '/publish');
+            ->postJson('/portal/operations/' . $operation->id . '/publish');
 
         $response
             ->assertOk()
@@ -1251,7 +1251,7 @@ class OperationRuntimeWebTest extends TestCase
         $operation = $this->publishedOperation($creator);
 
         $response = $this->actingAs($creator)
-            ->postJson('/operations/' . $operation->id . '/start');
+            ->postJson('/portal/operations/' . $operation->id . '/start');
 
         $response
             ->assertOk()
@@ -1287,7 +1287,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->postJson('/operations/' . $operation->id . '/complete', [
+            ->postJson('/portal/operations/' . $operation->id . '/complete', [
                 'outcome' => 'success',
             ])
             ->assertOk()
@@ -1320,7 +1320,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->postJson('/operations/' . $operation->id . '/cancel', [
+            ->postJson('/portal/operations/' . $operation->id . '/cancel', [
                 'reason' => 'Weather scrub.',
             ])
             ->assertOk()
@@ -1338,7 +1338,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->postJson('/operations/' . $operation->id . '/complete', [])
+            ->postJson('/portal/operations/' . $operation->id . '/complete', [])
             ->assertStatus(422)
             ->assertJsonPath('status', 'error')
             ->assertJsonPath('errors.outcome.0', 'The outcome field is required.');
@@ -1350,7 +1350,7 @@ class OperationRuntimeWebTest extends TestCase
         $operation = $this->publishedOperation($creator);
 
         $this->actingAs($creator)
-            ->postJson('/operations/' . $operation->id . '/cancel', [
+            ->postJson('/portal/operations/' . $operation->id . '/cancel', [
                 'reason' => '',
             ])
             ->assertStatus(422)
@@ -1366,7 +1366,7 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->postJson('/operations/' . $operation->id . '/start')
+            ->postJson('/portal/operations/' . $operation->id . '/start')
             ->assertStatus(422)
             ->assertJsonPath('status', 'error')
             ->assertJsonPath('errors.status.0', 'Invalid transition from draft to in_progress');
@@ -1377,7 +1377,7 @@ class OperationRuntimeWebTest extends TestCase
         $creator = $this->verifiedUser();
         $operation = $this->publishedOperation($creator);
 
-        $this->postJson('/operations/' . $operation->id . '/start')
+        $this->postJson('/portal/operations/' . $operation->id . '/start')
             ->assertStatus(401)
             ->assertJsonPath('message', 'Unauthenticated.');
     }
@@ -1401,21 +1401,21 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($viewer)
-            ->postJson('/operations/' . $draftOperation->id . '/publish')
+            ->postJson('/portal/operations/' . $draftOperation->id . '/publish')
             ->assertForbidden();
 
         $this->actingAs($viewer)
-            ->postJson('/operations/' . $publishedOperation->id . '/start')
+            ->postJson('/portal/operations/' . $publishedOperation->id . '/start')
             ->assertForbidden();
 
         $this->actingAs($viewer)
-            ->postJson('/operations/' . $inProgressOperation->id . '/complete', [
+            ->postJson('/portal/operations/' . $inProgressOperation->id . '/complete', [
                 'outcome' => 'success',
             ])
             ->assertForbidden();
 
         $this->actingAs($viewer)
-            ->postJson('/operations/' . $publishedOperation->id . '/cancel', [
+            ->postJson('/portal/operations/' . $publishedOperation->id . '/cancel', [
                 'reason' => 'Not your mission.',
             ])
             ->assertForbidden();
@@ -1442,37 +1442,37 @@ class OperationRuntimeWebTest extends TestCase
         ]);
 
         $this->actingAs($viewer)
-            ->post('/operations/' . $operation->id . '/run/sync')
+            ->post('/portal/operations/' . $operation->id . '/run/sync')
             ->assertForbidden();
 
         $this->actingAs($viewer)
-            ->put('/operations/' . $operation->id . '/run/funds-prep', [
+            ->put('/portal/operations/' . $operation->id . '/run/funds-prep', [
                 'money_rows' => [],
                 'loot_rows' => [],
             ])
             ->assertForbidden();
 
         $this->actingAs($viewer)
-            ->post('/operations/' . $operation->id . '/run/participants/' . $participant->id, [
+            ->post('/portal/operations/' . $operation->id . '/run/participants/' . $participant->id, [
                 'status' => 'present',
             ])
             ->assertForbidden();
 
         $this->actingAs($viewer)
-            ->post('/operations/' . $operation->id . '/run/walk-ins', [
+            ->post('/portal/operations/' . $operation->id . '/run/walk-ins', [
                 'user_id' => $walkInUser->id,
             ])
             ->assertForbidden();
 
         $this->actingAs($viewer)
-            ->post('/operations/' . $operation->id . '/run/layout', [
+            ->post('/portal/operations/' . $operation->id . '/run/layout', [
                 'channels' => [],
                 'participant_assignments' => [],
             ])
             ->assertForbidden();
 
         $this->actingAs($viewer)
-            ->post('/operations/' . $operation->id . '/run/channels/sync', [
+            ->post('/portal/operations/' . $operation->id . '/run/channels/sync', [
                 'channels' => [],
                 'participant_assignments' => [],
             ])

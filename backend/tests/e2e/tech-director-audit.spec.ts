@@ -71,12 +71,12 @@ test('tech director visual audit across ledger, operations, run tool, and admin 
 
   // Ensure the member persona exists so the walk-in and admin-edit steps have a stable target.
   await page.goto('/dev/auth/login/member');
-  await expect(page).not.toHaveURL(/\/verify$/);
+  await expect(page).not.toHaveURL(/\/login$/);
 
   await page.goto('/dev/auth/login/tech_director');
-  await expect(page).not.toHaveURL(/\/verify$/);
+  await expect(page).not.toHaveURL(/\/login$/);
 
-  await page.goto('/organization/ledger');
+  await page.goto('/portal/organization/ledger');
   await expect(page.locator('body')).toContainText('Overview');
   await expect(page.locator('body')).toContainText('Transactions');
   await expect(page.locator('body')).toContainText('Inventory');
@@ -87,7 +87,7 @@ test('tech director visual audit across ledger, operations, run tool, and admin 
   await expect(page.locator('body')).toContainText('Inventory Records');
   await capture(page, '02-ledger-inventory.png');
 
-  await page.goto('/operations/dashboard');
+  await page.goto('/portal/operations/dashboard');
   await expect(page.getByRole('button', { name: 'Create Operation' })).toBeVisible();
   await capture(page, '03-operations-dashboard.png');
 
@@ -116,7 +116,7 @@ test('tech director visual audit across ledger, operations, run tool, and admin 
   const operationId = new URL(page.url()).searchParams.get('operation');
   expect(operationId).toBeTruthy();
 
-  await page.goto(`/operations/${operationId}/run`);
+  await page.goto(`/portal/operations/${operationId}/run`);
   await expect(page).toHaveURL(/\/operations\/\d+\/run$/);
   await expect(page.locator('body')).toContainText('Operation Run Tool');
   const rosterSnapshot = page.locator('section').filter({
@@ -138,7 +138,7 @@ test('tech director visual audit across ledger, operations, run tool, and admin 
   await expect(rosterSnapshot).toContainText('DevMember');
   await capture(page, '09-run-tool-walk-in.png');
 
-  await page.goto('/admin/dashboard?tab=users');
+  await page.goto('/portal/admin/dashboard?tab=users');
   await expect(page.locator('body')).toContainText('User Administration');
   await capture(page, '10-admin-users-panel.png');
 

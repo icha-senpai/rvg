@@ -34,27 +34,27 @@ class OperationAttendancePipelineTest extends TestCase
         $excusedParticipant = $this->signedUpParticipant($operation, $excusedUser);
 
         $this->actingAs($signedOffUser)
-            ->from('/operations/' . $operation->id)
-            ->post('/operations/' . $operation->id . '/leave')
-            ->assertRedirect('/operations/' . $operation->id)
+            ->from('/portal/operations/' . $operation->id)
+            ->post('/portal/operations/' . $operation->id . '/leave')
+            ->assertRedirect('/portal/operations/' . $operation->id)
             ->assertSessionHas('success', 'Signed off before start.');
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/participants/' . $attendedParticipant->id, [
+            ->post('/portal/operations/' . $operation->id . '/run/participants/' . $attendedParticipant->id, [
                 'status' => 'operation_finished',
             ])
             ->assertRedirect()
             ->assertSessionHas('success', 'Runtime status updated.');
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/participants/' . $noShowParticipant->id, [
+            ->post('/portal/operations/' . $operation->id . '/run/participants/' . $noShowParticipant->id, [
                 'status' => 'no_show',
             ])
             ->assertRedirect()
             ->assertSessionHas('success', 'Runtime status updated.');
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/run/participants/' . $excusedParticipant->id, [
+            ->post('/portal/operations/' . $operation->id . '/run/participants/' . $excusedParticipant->id, [
                 'status' => 'excused',
             ])
             ->assertRedirect()
@@ -67,7 +67,7 @@ class OperationAttendancePipelineTest extends TestCase
         ])->save();
 
         $this->actingAs($creator)
-            ->post('/operations/' . $operation->id . '/complete', [
+            ->post('/portal/operations/' . $operation->id . '/complete', [
                 'outcome' => 'success',
             ])
             ->assertRedirect()
@@ -81,7 +81,7 @@ class OperationAttendancePipelineTest extends TestCase
         $this->assertSame([$excusedUser->id], $operation->after_action_excused_user_ids);
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [
                     [
@@ -93,11 +93,11 @@ class OperationAttendancePipelineTest extends TestCase
                 ],
                 'loot_rows' => [],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('recipient_user_id');
 
         $this->actingAs($creator)
-            ->get('/operations/dashboard?operation=' . $operation->id)
+            ->get('/portal/operations/dashboard?operation=' . $operation->id)
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Operations/OperationDashboard')
                 ->where('activeOperation.operation.after_action_attendance.0.id', $attendedUser->id)

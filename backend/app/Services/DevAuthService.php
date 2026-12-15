@@ -130,7 +130,7 @@ class DevAuthService
             ],
             'verify_preview' => [
                 'label' => 'Verify Preview',
-                'description' => 'Discord-linked but RSI-unverified user for the real /verify step-two UI.',
+                'description' => 'Discord-linked but RSI-unverified user for the real /login step-two UI.',
                 'name' => 'Verify Preview',
                 'discord_name' => 'Verify Preview',
                 'discord_id' => 'dev-verify-preview',

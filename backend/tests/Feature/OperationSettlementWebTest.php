@@ -33,7 +33,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->put(route('operations.settlement.update', $operation), [
                 'money_rows' => [
                     [
@@ -56,7 +56,7 @@ class OperationSettlementWebTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHas('success', 'Operation settlement draft saved.');
 
         $settlement = OperationSettlement::query()->where('operation_id', $operation->id)->firstOrFail();
@@ -65,7 +65,7 @@ class OperationSettlementWebTest extends TestCase
         $this->assertSame('commodity', $settlement->loot_rows[0]['source_type']);
 
         $this->actingAs($creator)
-            ->get('/operations/dashboard')
+            ->get('/portal/operations/dashboard')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Operations/OperationDashboard')
                 ->reloadOnly(['afterActionOperations', 'operationSettlementLootOptions'], fn (Assert $aar) => $aar
@@ -111,7 +111,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->put(route('operations.settlement.update', $operation), [
                 'money_rows' => [
                     [
@@ -169,7 +169,7 @@ class OperationSettlementWebTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHas('success', 'Operation settlement draft saved.');
 
         $settlement = OperationSettlement::query()->where('operation_id', $operation->id)->firstOrFail();
@@ -209,7 +209,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->put(route('operations.settlement.update', $operation), [
                 'money_rows' => [
                     [
@@ -230,7 +230,7 @@ class OperationSettlementWebTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors([
                 'money_rows.0.amount',
                 'loot_rows.0.quantity',
@@ -259,9 +259,9 @@ class OperationSettlementWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('money_rows');
     }
 
@@ -302,9 +302,9 @@ class OperationSettlementWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('loot_rows');
     }
 
@@ -319,7 +319,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [
                     [
@@ -331,7 +331,7 @@ class OperationSettlementWebTest extends TestCase
                 ],
                 'loot_rows' => [],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('recipient_user_id');
     }
 
@@ -346,7 +346,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [
                     [
@@ -358,7 +358,7 @@ class OperationSettlementWebTest extends TestCase
                 ],
                 'loot_rows' => [],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('recipient_type');
     }
 
@@ -373,7 +373,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [],
                 'loot_rows' => [
@@ -388,7 +388,7 @@ class OperationSettlementWebTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('loot_rows');
     }
 
@@ -406,7 +406,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [
                     [
@@ -451,7 +451,7 @@ class OperationSettlementWebTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHas('success', 'Operation settlement finalized.');
 
         $settlement = OperationSettlement::query()->where('operation_id', $operation->id)->firstOrFail();
@@ -459,7 +459,7 @@ class OperationSettlementWebTest extends TestCase
         $this->assertNotNull($settlement->finalized_at);
 
         $this->actingAs($creator)
-            ->get('/operations/dashboard')
+            ->get('/portal/operations/dashboard')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Operations/OperationDashboard')
                 ->reloadOnly('afterActionOperations', fn (Assert $aar) => $aar
@@ -517,7 +517,7 @@ class OperationSettlementWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->put(route('operations.aar.update', $operation), [
                 'after_action_report' => 'Updated text still works',
                 'attendance_user_ids' => [],
@@ -526,13 +526,13 @@ class OperationSettlementWebTest extends TestCase
             ->assertSessionHasErrors('attendance_user_ids');
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->put(route('operations.aar.update', $operation), [
                 'after_action_report' => 'Updated text still works',
                 'attendance_user_ids' => [$participant->id],
                 'no_show_user_ids' => [],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHas('success', 'After Action Report updated.');
 
         $operation->refresh();
@@ -578,9 +578,9 @@ class OperationSettlementWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.reopen', $operation))
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHas('success', 'Operation settlement reopened.');
 
         $settlement->refresh();
@@ -597,13 +597,13 @@ class OperationSettlementWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->put(route('operations.aar.update', $operation), [
                 'after_action_report' => 'Attendance unlocked again',
                 'attendance_user_ids' => [],
                 'no_show_user_ids' => [$participant->id],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHas('success', 'After Action Report updated.');
 
         $operation->refresh();
@@ -635,9 +635,9 @@ class OperationSettlementWebTest extends TestCase
         ]);
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.reopen', $operation))
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('settlement');
     }
 
@@ -665,26 +665,26 @@ class OperationSettlementWebTest extends TestCase
         ];
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), $payload)
-            ->assertRedirect('/operations/dashboard');
+            ->assertRedirect('/portal/operations/dashboard');
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.reopen', $operation))
-            ->assertRedirect('/operations/dashboard');
+            ->assertRedirect('/portal/operations/dashboard');
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), $payload)
-            ->assertRedirect('/operations/dashboard');
+            ->assertRedirect('/portal/operations/dashboard');
 
         $settlement = OperationSettlement::query()->where('operation_id', $operation->id)->firstOrFail();
 
         $this->assertNotNull($settlement->reopened_at);
 
         $this->actingAs($creator)
-            ->get('/operations/dashboard')
+            ->get('/portal/operations/dashboard')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Operations/OperationDashboard')
                 ->reloadOnly('afterActionOperations', fn (Assert $aar) => $aar
@@ -716,15 +716,15 @@ class OperationSettlementWebTest extends TestCase
         ];
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), $payload)
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHas('success', 'Operation settlement finalized.');
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), $payload)
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('settlement');
     }
 
@@ -740,7 +740,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [],
                 'loot_rows' => [
@@ -755,7 +755,7 @@ class OperationSettlementWebTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect('/operations/dashboard');
+            ->assertRedirect('/portal/operations/dashboard');
 
         $settlementItem = LedgerInventoryItem::query()
             ->where('operation_settlement_id', OperationSettlement::query()->where('operation_id', $operation->id)->value('id'))
@@ -779,9 +779,9 @@ class OperationSettlementWebTest extends TestCase
             ->assertRedirect();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.reopen', $operation))
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('settlement');
     }
 
@@ -797,7 +797,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [
                     [
@@ -810,7 +810,7 @@ class OperationSettlementWebTest extends TestCase
                 ],
                 'loot_rows' => [],
             ])
-            ->assertRedirect('/operations/dashboard');
+            ->assertRedirect('/portal/operations/dashboard');
 
         $this->actingAs($creator)
             ->post(route('ledger.transactions.transfer'), [
@@ -822,9 +822,9 @@ class OperationSettlementWebTest extends TestCase
             ->assertRedirect();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.reopen', $operation))
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('settlement');
     }
 
@@ -842,7 +842,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [
                     [
@@ -892,7 +892,7 @@ class OperationSettlementWebTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHas('success', 'Operation settlement finalized.');
 
         $settlement = OperationSettlement::query()->where('operation_id', $operation->id)->firstOrFail();
@@ -935,9 +935,9 @@ class OperationSettlementWebTest extends TestCase
         $this->assertNotEmpty($itemIds);
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.reopen', $operation))
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHas('success', 'Operation settlement reopened.');
 
         $settlement->refresh();
@@ -970,7 +970,7 @@ class OperationSettlementWebTest extends TestCase
         $this->seedUexSettlementReferences();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.finalize', $operation), [
                 'money_rows' => [
                     [
@@ -1020,7 +1020,7 @@ class OperationSettlementWebTest extends TestCase
                     ],
                 ],
             ])
-            ->assertRedirect('/operations/dashboard');
+            ->assertRedirect('/portal/operations/dashboard');
 
         $settlementId = OperationSettlement::query()->where('operation_id', $operation->id)->value('id');
 
@@ -1050,9 +1050,9 @@ class OperationSettlementWebTest extends TestCase
             ->assertRedirect();
 
         $this->actingAs($creator)
-            ->from('/operations/dashboard')
+            ->from('/portal/operations/dashboard')
             ->post(route('operations.settlement.reopen', $operation))
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHasErrors('settlement');
     }
 
@@ -1352,7 +1352,7 @@ class OperationSettlementWebTest extends TestCase
             ->firstOrFail();
 
         $this->actingAs($creator)
-            ->from('/ledger')
+            ->from('/portal/ledger')
             ->put(route('ledger.transactions.update', $transaction), [
                 'type' => 'income',
                 'amount' => 9999,
@@ -1361,12 +1361,12 @@ class OperationSettlementWebTest extends TestCase
             ->assertSessionHasErrors('transaction');
 
         $this->actingAs($creator)
-            ->from('/ledger')
+            ->from('/portal/ledger')
             ->delete(route('ledger.transactions.destroy', $transaction))
             ->assertSessionHasErrors('transaction');
 
         $this->actingAs($creator)
-            ->from('/ledger')
+            ->from('/portal/ledger')
             ->put(route('ledger.inventory.update', $item), [
                 'source_type' => 'item',
                 'uex_reference_type' => 'item',
@@ -1376,7 +1376,7 @@ class OperationSettlementWebTest extends TestCase
             ->assertSessionHasErrors('inventory');
 
         $this->actingAs($creator)
-            ->from('/ledger')
+            ->from('/portal/ledger')
             ->delete(route('ledger.inventory.destroy', $item))
             ->assertSessionHasErrors('inventory');
     }

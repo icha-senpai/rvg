@@ -18,6 +18,18 @@ class OperationWebInertiaFlowTest extends TestCase
 {
     use RefreshDatabase;
 
+    public function test_old_operation_links_keep_the_destination_through_login(): void
+    {
+        $member = User::factory()->create(['rsi_verified_at' => now()]);
+        $operation = $this->makeOperation($member, ['status' => 'published']);
+        $oldPath = "/operations/{$operation->id}";
+
+        $this->get("$oldPath?tab=crew")->assertRedirect("/portal$oldPath?tab=crew");
+        $this->get("/portal$oldPath?tab=crew")->assertRedirect('/login');
+        $this->actingAs($member)->get('/login')->assertRedirect("/portal$oldPath?tab=crew");
+        $this->get("$oldPath/calendar.ics")->assertRedirect("/portal$oldPath/calendar.ics");
+    }
+
     public function test_dashboard_query_props_include_active_and_editing_operation_payloads(): void
     {
         $user = $this->actingAsDirector();
@@ -28,7 +40,7 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->get('/operations/dashboard?operation=' . $operation->id . '&edit=' . $operation->id);
+            ->get('/portal/operations/dashboard?operation=' . $operation->id . '&edit=' . $operation->id);
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Operations/OperationDashboard')
@@ -55,7 +67,7 @@ class OperationWebInertiaFlowTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->get('/operations/dashboard')
+            ->get('/portal/operations/dashboard')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('operations.data', 12)
                 ->where('operations.total', 13)
@@ -84,7 +96,7 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($viewer)
-            ->get('/operations?operation=' . $operation->id);
+            ->get('/portal/operations?operation=' . $operation->id);
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Operations/OperationsIndex')
@@ -116,7 +128,7 @@ class OperationWebInertiaFlowTest extends TestCase
         $live = $this->makeOperation($creator, ['status' => 'in_progress', 'starts_at' => now()->subHour()]);
 
         $this->actingAs($member)
-            ->get('/operations')
+            ->get('/portal/operations')
             ->assertInertia(fn (Assert $page) => $page
                 ->where('operations.data.0.id', $live->id)
                 ->where('operations.data.1.id', $signedOff->id)
@@ -125,7 +137,7 @@ class OperationWebInertiaFlowTest extends TestCase
             );
 
         $this->actingAs($member)
-            ->get('/operations?view=mine')
+            ->get('/portal/operations?view=mine')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('operations.data', 1)
                 ->where('operations.data.0.id', $joined->id)
@@ -153,7 +165,7 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($viewer)
-            ->get('/operations');
+            ->get('/portal/operations');
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Operations/OperationsIndex')
@@ -195,7 +207,7 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($viewer)
-            ->get('/operations?operation=' . $operation->id);
+            ->get('/portal/operations?operation=' . $operation->id);
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Operations/OperationsIndex')
@@ -214,11 +226,11 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->from('/operations/dashboard?operation=' . $operation->id)
-            ->post('/operations/' . $operation->id . '/start');
+            ->from('/portal/operations/dashboard?operation=' . $operation->id)
+            ->post('/portal/operations/' . $operation->id . '/start');
 
         $response
-            ->assertRedirect('/operations/dashboard?operation=' . $operation->id)
+            ->assertRedirect('/portal/operations/dashboard?operation=' . $operation->id)
             ->assertSessionHas('success', 'Operation started.');
 
         $this->assertDatabaseHas('operations', [
@@ -256,11 +268,11 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->from('/operations/dashboard?operation=' . $operation->id)
-            ->post('/operations/' . $operation->id . '/start');
+            ->from('/portal/operations/dashboard?operation=' . $operation->id)
+            ->post('/portal/operations/' . $operation->id . '/start');
 
         $response
-            ->assertRedirect('/operations/dashboard?operation=' . $operation->id)
+            ->assertRedirect('/portal/operations/dashboard?operation=' . $operation->id)
             ->assertSessionHas('success', 'Operation started.')
             ->assertSessionHas(
                 'warning',
@@ -278,10 +290,10 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->post('/operations/' . $operation->id . '/publish');
+            ->post('/portal/operations/' . $operation->id . '/publish');
 
         $response
-            ->assertRedirect('/operations/' . $operation->id)
+            ->assertRedirect('/portal/operations/' . $operation->id)
             ->assertSessionHas('success', 'Operation published successfully.');
 
         $this->assertDatabaseHas('operations', [
@@ -300,13 +312,13 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->from('/operations/dashboard?edit=' . $operation->id)
-            ->post('/operations/' . $operation->id . '/publish', [
+            ->from('/portal/operations/dashboard?edit=' . $operation->id)
+            ->post('/portal/operations/' . $operation->id . '/publish', [
                 'stay_on_page' => true,
             ]);
 
         $response
-            ->assertRedirect('/operations/dashboard?edit=' . $operation->id)
+            ->assertRedirect('/portal/operations/dashboard?edit=' . $operation->id)
             ->assertSessionHas('success', 'Operation published successfully.')
             ->assertSessionHas('operation', [
                 'event' => 'published',
@@ -329,13 +341,13 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->from('/operations/dashboard?operation=' . $operation->id)
-            ->post('/operations/' . $operation->id . '/cancel', [
+            ->from('/portal/operations/dashboard?operation=' . $operation->id)
+            ->post('/portal/operations/' . $operation->id . '/cancel', [
                 'reason' => '',
             ]);
 
         $response
-            ->assertRedirect('/operations/dashboard?operation=' . $operation->id)
+            ->assertRedirect('/portal/operations/dashboard?operation=' . $operation->id)
             ->assertSessionHasErrors(['reason']);
 
         $this->assertDatabaseHas('operations', [
@@ -354,13 +366,13 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->from('/operations/dashboard?edit=' . $operation->id)
-            ->delete('/operations/' . $operation->id, [
+            ->from('/portal/operations/dashboard?edit=' . $operation->id)
+            ->delete('/portal/operations/' . $operation->id, [
                 'reason' => 'Scheduling conflict with command staff.',
             ]);
 
         $response
-            ->assertRedirect('/operations/dashboard?edit=' . $operation->id)
+            ->assertRedirect('/portal/operations/dashboard?edit=' . $operation->id)
             ->assertSessionHas('success', 'Operation canceled.');
 
         $this->assertDatabaseHas('operations', [
@@ -381,7 +393,7 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->get('/admin/dashboard?tab=operations');
+            ->get('/portal/admin/dashboard?tab=operations');
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Admin/Dashboard')
@@ -414,7 +426,7 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->get('/operations/dashboard?edit=' . $operation->id);
+            ->get('/portal/operations/dashboard?edit=' . $operation->id);
 
         $response->assertStatus(403);
     }
@@ -440,13 +452,13 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $joinResponse = $this
             ->actingAs($viewer)
-            ->from('/operations?operation=' . $operation->id)
-            ->post('/operations/' . $operation->id . '/join', [
+            ->from('/portal/operations?operation=' . $operation->id)
+            ->post('/portal/operations/' . $operation->id . '/join', [
                 'slot' => 'Pilot',
             ]);
 
         $joinResponse
-            ->assertRedirect('/operations?operation=' . $operation->id)
+            ->assertRedirect('/portal/operations?operation=' . $operation->id)
             ->assertSessionHas('success', 'Joined operation.');
 
         /** @var OperationParticipant $participant */
@@ -454,13 +466,13 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $updateResponse = $this
             ->actingAs($viewer)
-            ->from('/operations?operation=' . $operation->id)
-            ->post('/operations/' . $operation->id . '/participants/' . $participant->id . '/slot', [
+            ->from('/portal/operations?operation=' . $operation->id)
+            ->post('/portal/operations/' . $operation->id . '/participants/' . $participant->id . '/slot', [
                 'slot' => 'Gunner',
             ]);
 
         $updateResponse
-            ->assertRedirect('/operations?operation=' . $operation->id)
+            ->assertRedirect('/portal/operations?operation=' . $operation->id)
             ->assertSessionHas('success', 'Role updated.');
 
         $this->assertDatabaseHas('operation_participants', [
@@ -477,7 +489,7 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->post('/operations', [
+            ->post('/portal/operations', [
                 'title' => 'Role Capacity Test',
                 'description' => 'Testing role capacities.',
                 'starts_at' => now()->addDay()->toDateTimeString(),
@@ -504,7 +516,7 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $operation = Operation::query()->where('title', 'Role Capacity Test')->firstOrFail();
 
-        $response->assertRedirect('/operations/' . $operation->id);
+        $response->assertRedirect('/portal/operations/' . $operation->id);
 
         $this->assertSame(['Pilot', 'Medic'], $operation->fresh()->slots);
 
@@ -596,7 +608,7 @@ class OperationWebInertiaFlowTest extends TestCase
 
         $response = $this
             ->actingAs($viewer)
-            ->get('/operations?operation=' . $operation->id);
+            ->get('/portal/operations?operation=' . $operation->id);
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Operations/OperationsIndex')

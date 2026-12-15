@@ -25,7 +25,7 @@ class AuthFlowTest extends TestCase
 
     public function test_verify_page_renders_for_guests(): void
     {
-        $response = $this->get('/verify');
+        $response = $this->get('/login');
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Verify')
@@ -44,9 +44,9 @@ class AuthFlowTest extends TestCase
             'rsi_verified_at' => now(),
         ]);
 
-        $response = $this->actingAs($user)->get('/verify');
+        $response = $this->actingAs($user)->get('/login');
 
-        $response->assertRedirect('/');
+        $response->assertRedirect('/portal');
     }
 
     public function test_verify_page_redirects_verified_users_to_their_intended_url(): void
@@ -60,21 +60,21 @@ class AuthFlowTest extends TestCase
 
         $response = $this
             ->withSession([
-                WebAuthRedirect::INTENDED_URL_SESSION_KEY => url('/members'),
+                WebAuthRedirect::INTENDED_URL_SESSION_KEY => url('/portal/members'),
             ])
             ->actingAs($user)
-            ->get('/verify');
+            ->get('/login');
 
         $response
-            ->assertRedirect('/members')
+            ->assertRedirect('/portal/members')
             ->assertSessionMissing(WebAuthRedirect::INTENDED_URL_SESSION_KEY);
     }
 
     public function test_generate_code_requires_authentication(): void
     {
-        $response = $this->post('/verify/code');
+        $response = $this->post('/login/code');
 
-        $response->assertRedirect('/verify');
+        $response->assertRedirect('/login');
     }
 
     public function test_generate_code_returns_and_persists_a_code_for_an_authenticated_user(): void
@@ -84,10 +84,10 @@ class AuthFlowTest extends TestCase
             'global_status' => User::STATUS_ACTIVE,
         ]);
 
-        $response = $this->actingAs($user)->post('/verify/code');
+        $response = $this->actingAs($user)->post('/login/code');
 
         $response
-            ->assertRedirect(route('verify'))
+            ->assertRedirect(route('login'))
             ->assertSessionHas('success', 'Your verification code has been generated successfully. It will expire in 10 minutes.');
 
         $user->refresh();
@@ -107,7 +107,7 @@ class AuthFlowTest extends TestCase
             'verification_expires_at' => now()->addMinutes(10),
         ]);
 
-        $response = $this->actingAs($user)->get('/verify');
+        $response = $this->actingAs($user)->get('/login');
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Verify')
@@ -119,11 +119,11 @@ class AuthFlowTest extends TestCase
 
     public function test_verify_rsi_requires_authentication(): void
     {
-        $response = $this->post('/verify/rsi', [
+        $response = $this->post('/login/rsi', [
             'rsi_handle' => 'PilotHandle',
         ]);
 
-        $response->assertRedirect('/verify');
+        $response->assertRedirect('/login');
     }
 
     public function test_verify_rsi_marks_the_authenticated_user_as_verified(): void
@@ -140,12 +140,12 @@ class AuthFlowTest extends TestCase
             'https://robertsspaceindustries.com/*' => Http::response($this->rsiProfileHtml('SRN', 'ABC-123'), 200),
         ]);
 
-        $response = $this->actingAs($user)->post('/verify/rsi', [
+        $response = $this->actingAs($user)->post('/login/rsi', [
             'rsi_handle' => 'PilotHandle',
         ]);
 
         $response
-            ->assertRedirect('/')
+            ->assertRedirect('/portal')
             ->assertSessionHas('success', 'Account verified successfully!');
 
         $user->refresh();
@@ -172,15 +172,15 @@ class AuthFlowTest extends TestCase
 
         $response = $this
             ->withSession([
-                WebAuthRedirect::INTENDED_URL_SESSION_KEY => url('/members'),
+                WebAuthRedirect::INTENDED_URL_SESSION_KEY => url('/portal/members'),
             ])
             ->actingAs($user)
-            ->post('/verify/rsi', [
+            ->post('/login/rsi', [
                 'rsi_handle' => 'PilotHandle',
             ]);
 
         $response
-            ->assertRedirect('/members')
+            ->assertRedirect('/portal/members')
             ->assertSessionHas('success', 'Account verified successfully!')
             ->assertSessionMissing(WebAuthRedirect::INTENDED_URL_SESSION_KEY);
     }
@@ -201,7 +201,7 @@ class AuthFlowTest extends TestCase
             'https://robertsspaceindustries.com/*' => Http::response($this->rsiProfileHtml(null, $bio), 200),
         ]);
 
-        $response = $this->actingAs($user)->post('/verify/rsi', [
+        $response = $this->actingAs($user)->post('/login/rsi', [
             'rsi_handle' => 'PilotHandle',
         ]);
 
@@ -231,7 +231,7 @@ class AuthFlowTest extends TestCase
             ),
         ]);
 
-        $response = $this->actingAs($user)->post('/verify/rsi', [
+        $response = $this->actingAs($user)->post('/login/rsi', [
             'rsi_handle' => 'PilotHandle',
         ]);
 
@@ -287,7 +287,7 @@ class AuthFlowTest extends TestCase
         $response = $this->get('/auth/discord/callback');
 
         $response
-            ->assertRedirect(route('verify'))
+            ->assertRedirect(route('login'))
             ->assertSessionHas('hz_auth_started_at');
 
         $this->assertAuthenticatedAs($user);
@@ -327,12 +327,12 @@ class AuthFlowTest extends TestCase
 
         $response = $this
             ->withSession([
-                WebAuthRedirect::INTENDED_URL_SESSION_KEY => url('/members'),
+                WebAuthRedirect::INTENDED_URL_SESSION_KEY => url('/portal/members'),
             ])
             ->get('/auth/discord/callback');
 
         $response
-            ->assertRedirect('/members')
+            ->assertRedirect('/portal/members')
             ->assertSessionHas('hz_auth_started_at')
             ->assertSessionMissing(WebAuthRedirect::INTENDED_URL_SESSION_KEY);
 
@@ -378,17 +378,17 @@ class AuthFlowTest extends TestCase
             ->get('/auth/discord/callback');
 
         $response
-            ->assertRedirect('/')
+            ->assertRedirect('/portal')
             ->assertSessionMissing(WebAuthRedirect::INTENDED_URL_SESSION_KEY);
     }
 
     public function test_protected_web_page_redirects_guests_to_verify_and_stores_intended_url(): void
     {
-        $response = $this->get('/members');
+        $response = $this->get('/portal/members');
 
         $response
-            ->assertRedirect('/verify')
-            ->assertSessionHas(WebAuthRedirect::INTENDED_URL_SESSION_KEY, url('/members'));
+            ->assertRedirect('/login')
+            ->assertSessionHas(WebAuthRedirect::INTENDED_URL_SESSION_KEY, url('/portal/members'));
     }
 
     public function test_protected_inertia_page_visit_forces_a_verify_location_redirect(): void
@@ -398,12 +398,12 @@ class AuthFlowTest extends TestCase
                 'X-Inertia' => 'true',
                 'X-Requested-With' => 'XMLHttpRequest',
             ])
-            ->get('/members');
+            ->get('/portal/members');
 
         $response
             ->assertStatus(409)
-            ->assertHeader('X-Inertia-Location', route('verify'))
-            ->assertSessionHas(WebAuthRedirect::INTENDED_URL_SESSION_KEY, url('/members'));
+            ->assertHeader('X-Inertia-Location', route('login'))
+            ->assertSessionHas(WebAuthRedirect::INTENDED_URL_SESSION_KEY, url('/portal/members'));
     }
 
     public function test_expired_web_session_redirects_to_verify_and_stores_intended_url(): void
@@ -420,11 +420,11 @@ class AuthFlowTest extends TestCase
                 'hz_auth_started_at' => now()->subDays(8)->toIso8601String(),
             ])
             ->actingAs($user)
-            ->get('/members');
+            ->get('/portal/members');
 
         $response
-            ->assertRedirect('/verify')
-            ->assertSessionHas(WebAuthRedirect::INTENDED_URL_SESSION_KEY, url('/members'));
+            ->assertRedirect('/login')
+            ->assertSessionHas(WebAuthRedirect::INTENDED_URL_SESSION_KEY, url('/portal/members'));
 
         $this->assertGuest();
     }
@@ -464,7 +464,7 @@ class AuthFlowTest extends TestCase
 
         $response = $this->get('/auth/discord/callback');
 
-        $response->assertRedirect('/verify?error=not_in_guild');
+        $response->assertRedirect('/login?error=not_in_guild');
     }
 
     public function test_discord_callback_redirects_to_verify_when_guild_check_is_unavailable(): void
@@ -491,7 +491,7 @@ class AuthFlowTest extends TestCase
 
         $response = $this->get('/auth/discord/callback');
 
-        $response->assertRedirect('/verify?error=discord_check_unavailable');
+        $response->assertRedirect('/login?error=discord_check_unavailable');
     }
 
     public function test_discord_callback_rejects_code_without_session_state(): void
@@ -500,7 +500,7 @@ class AuthFlowTest extends TestCase
 
         $response = $this->get('/auth/discord/callback?code=attacker-code');
 
-        $response->assertRedirect(route('verify', ['error' => 'oauth']));
+        $response->assertRedirect(route('login', ['error' => 'oauth']));
         $this->assertGuest();
         $this->assertSame(2, $discordHttp->count(), 'The OAuth code must not be exchanged without a valid state.');
     }
@@ -513,7 +513,7 @@ class AuthFlowTest extends TestCase
             ->withSession(['state' => 'victim-session-state'])
             ->get('/auth/discord/callback?code=attacker-code&state=attacker-state');
 
-        $response->assertRedirect(route('verify', ['error' => 'oauth']));
+        $response->assertRedirect(route('login', ['error' => 'oauth']));
         $this->assertGuest();
         $this->assertSame(2, $discordHttp->count(), 'The OAuth code must not be exchanged with a mismatched state.');
     }
@@ -539,7 +539,7 @@ class AuthFlowTest extends TestCase
             ->withSession(['state' => 'browser-session-state'])
             ->get('/auth/discord/callback?code=valid-code&state=browser-session-state');
 
-        $response->assertRedirect(route('verify'));
+        $response->assertRedirect(route('login'));
         $this->assertAuthenticatedAs($user);
         $this->assertSame(0, $discordHttp->count());
     }

@@ -56,7 +56,7 @@ class DiscordAuthController extends Controller
                     'user_agent' => $request->userAgent(),
                 ]);
 
-                return redirect()->route('verify', [
+                return redirect()->route('login', [
                     'error' => 'discord_check_unavailable',
                 ]);
             }
@@ -68,7 +68,7 @@ class DiscordAuthController extends Controller
                     'user_agent' => $request->userAgent(),
                 ]);
 
-                return redirect()->route('verify', [
+                return redirect()->route('login', [
                     'error' => 'not_in_guild',
                 ]);
             }
@@ -92,7 +92,7 @@ class DiscordAuthController extends Controller
                 return WebAuthRedirect::redirectToIntendedOrFallback($request);
             }
 
-            return redirect()->route('verify');
+            return redirect()->route('login');
         } catch (\Exception $e) {
             // OAuth failures stay on the verification screen so the frontend can
             // show a safe, user-facing error without exposing the raw exception.
@@ -102,7 +102,7 @@ class DiscordAuthController extends Controller
                 'user_agent' => $request->userAgent(),
             ]);
 
-            return redirect()->route('verify', [
+            return redirect()->route('login', [
                 'error' => 'oauth',
             ]);
         }

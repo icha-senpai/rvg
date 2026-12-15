@@ -2,18 +2,17 @@
 
 namespace Tests\Feature;
 
-// use Illuminate\Foundation\Testing\RefreshDatabase;
+use Inertia\Testing\AssertableInertia as Assert;
 use Tests\TestCase;
 
 class ExampleTest extends TestCase
 {
-    /**
-     * A basic test example.
-     */
-    public function test_the_application_returns_a_successful_response(): void
+    public function test_home_is_public_and_the_portal_requires_login(): void
     {
         $response = $this->get('/');
 
-        $response->assertRedirect('/verify');
+        $response->assertOk()->assertInertia(fn (Assert $page) => $page->component('PublicTest'));
+        $this->get('/publictest')->assertRedirect('/');
+        $this->get('/portal')->assertRedirect('/login');
     }
 }

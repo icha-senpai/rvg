@@ -383,7 +383,7 @@ function memberNameColor(member) {
 function memberProfileHref(member) {
   const user = member?.user
   if (!user?.id) return null
-  return user?.rsi_handle ? route('member.profile', user.rsi_handle) : `/user/${user.id}`
+  return user?.rsi_handle ? route('member.profile', user.rsi_handle) : `/portal/user/${user.id}`
 }
 
 function memberUserId(member) {

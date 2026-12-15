@@ -75,7 +75,7 @@ class VerifyController extends Controller
 
         $this->verification->generateCode($user);
 
-        return redirect()->route('verify')->with('success', 'Your verification code has been generated successfully. It will expire in 10 minutes.');
+        return redirect()->route('login')->with('success', 'Your verification code has been generated successfully. It will expire in 10 minutes.');
     }
 
     /**

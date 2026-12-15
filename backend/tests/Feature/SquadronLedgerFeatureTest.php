@@ -548,7 +548,7 @@ class SquadronLedgerFeatureTest extends TestCase
 
         $this
             ->actingAs($leader)
-            ->from('/squadrons/' . $squadron->slug . '/ledger')
+            ->from('/portal/squadrons/' . $squadron->slug . '/ledger')
             ->put(route('squadrons.ledger.transactions.update', ['squadron' => $squadron->id, 'transaction' => $transaction->id]), [
                 'ledger_account_id' => $transaction->ledger_account_id,
                 'wipe_cycle_id' => $wipe->id,
@@ -563,13 +563,13 @@ class SquadronLedgerFeatureTest extends TestCase
 
         $this
             ->actingAs($leader)
-            ->from('/squadrons/' . $squadron->slug . '/ledger')
+            ->from('/portal/squadrons/' . $squadron->slug . '/ledger')
             ->delete(route('squadrons.ledger.transactions.destroy', ['squadron' => $squadron->id, 'transaction' => $transaction->id]))
             ->assertSessionHasErrors('transaction');
 
         $this
             ->actingAs($leader)
-            ->from('/squadrons/' . $squadron->slug . '/ledger')
+            ->from('/portal/squadrons/' . $squadron->slug . '/ledger')
             ->put(route('squadrons.ledger.inventory.update', ['squadron' => $squadron->id, 'inventoryItem' => $inventoryItem->id]), [
                 'wipe_cycle_id' => $wipe->id,
                 'source_type' => 'item',
@@ -585,7 +585,7 @@ class SquadronLedgerFeatureTest extends TestCase
 
         $this
             ->actingAs($leader)
-            ->from('/squadrons/' . $squadron->slug . '/ledger')
+            ->from('/portal/squadrons/' . $squadron->slug . '/ledger')
             ->delete(route('squadrons.ledger.inventory.destroy', ['squadron' => $squadron->id, 'inventoryItem' => $inventoryItem->id]))
             ->assertSessionHasErrors('inventory');
     }

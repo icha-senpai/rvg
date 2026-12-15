@@ -43,7 +43,7 @@ function squadronHref(squadron) {
     return route('squadrons.show', squadron.slug)
   }
 
-  return `/squadrons/${squadron.id}`
+  return `/portal/squadrons/${squadron.id}`
 }
 </script>
 

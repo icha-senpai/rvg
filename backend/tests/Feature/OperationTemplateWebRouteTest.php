@@ -33,8 +33,8 @@ class OperationTemplateWebRouteTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->from('/operations/dashboard')
-            ->post('/operation-templates', [
+            ->from('/portal/operations/dashboard')
+            ->post('/portal/operation-templates', [
                 'name' => 'Escort Template',
                 'scope' => OperationTemplate::SCOPE_PERSONAL,
                 'payload' => [
@@ -66,7 +66,7 @@ class OperationTemplateWebRouteTest extends TestCase
             ]);
 
         $response
-            ->assertRedirect('/operations/dashboard')
+            ->assertRedirect('/portal/operations/dashboard')
             ->assertSessionHas('operationTemplate', function (array $flash): bool {
                 return $flash['event'] === 'created' && ! empty($flash['id']);
             });
@@ -97,7 +97,7 @@ class OperationTemplateWebRouteTest extends TestCase
         ]);
 
         $this->actingAs($user)
-            ->post('/operation-templates', [
+            ->post('/portal/operation-templates', [
                 'name' => 'Blocked Template',
                 'scope' => OperationTemplate::SCOPE_PERSONAL,
                 'payload' => [
@@ -148,7 +148,7 @@ class OperationTemplateWebRouteTest extends TestCase
         ]);
 
         $this->actingAs($otherOfficer)
-            ->put('/operation-templates/' . $template->id, [
+            ->put('/portal/operation-templates/' . $template->id, [
                 'name' => 'Stolen Template',
                 'payload' => [
                     'title' => 'Still Owner Template',
@@ -159,7 +159,7 @@ class OperationTemplateWebRouteTest extends TestCase
             ->assertForbidden();
 
         $this->actingAs($otherOfficer)
-            ->delete('/operation-templates/' . $template->id)
+            ->delete('/portal/operation-templates/' . $template->id)
             ->assertForbidden();
     }
 }

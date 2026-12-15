@@ -31,11 +31,11 @@ class SquadronWebRouteTest extends TestCase
 
         $response = $this
             ->actingAs($user)
-            ->from('/squadrons?squadron=' . $squadron->slug)
-            ->post('/squadrons/' . $squadron->id . '/join');
+            ->from('/portal/squadrons?squadron=' . $squadron->slug)
+            ->post('/portal/squadrons/' . $squadron->id . '/join');
 
         $response
-            ->assertRedirect('/squadrons?squadron=' . $squadron->slug)
+            ->assertRedirect('/portal/squadrons?squadron=' . $squadron->slug)
             ->assertSessionHas('success', 'Applied to squadron successfully.');
 
         $this->assertDatabaseHas('squadron_members', [
@@ -68,7 +68,7 @@ class SquadronWebRouteTest extends TestCase
 
         $response = $this
             ->actingAs($leader)
-            ->post('/squadrons/' . $squadron->id . '/members/update', [
+            ->post('/portal/squadrons/' . $squadron->id . '/members/update', [
                 'id' => $pendingMember->id,
                 'membership_status' => SquadronMember::STATUS_ACTIVE,
                 'role' => SquadronMember::ROLE_MEMBER,
@@ -102,7 +102,7 @@ class SquadronWebRouteTest extends TestCase
 
         $response = $this
             ->actingAs($director)
-            ->post('/squadrons/' . $squadron->id . '/members/remove', [
+            ->post('/portal/squadrons/' . $squadron->id . '/members/remove', [
                 'id' => $pendingMember->id,
             ]);
 
@@ -139,7 +139,7 @@ class SquadronWebRouteTest extends TestCase
 
         $promoteResponse = $this
             ->actingAs($leader)
-            ->post('/squadrons/' . $squadron->id . '/promote-lieutenant', [
+            ->post('/portal/squadrons/' . $squadron->id . '/promote-lieutenant', [
                 'user_id' => $member->id,
             ]);
 
@@ -155,7 +155,7 @@ class SquadronWebRouteTest extends TestCase
 
         $demoteResponse = $this
             ->actingAs($leader)
-            ->post('/squadrons/' . $squadron->id . '/demote-lieutenant', [
+            ->post('/portal/squadrons/' . $squadron->id . '/demote-lieutenant', [
                 'user_id' => $member->id,
             ]);
 
@@ -188,7 +188,7 @@ class SquadronWebRouteTest extends TestCase
 
         $promoteResponse = $this
             ->actingAs($director)
-            ->post('/squadrons/' . $squadron->id . '/promote-lieutenant', [
+            ->post('/portal/squadrons/' . $squadron->id . '/promote-lieutenant', [
                 'user_id' => $member->id,
             ]);
 
@@ -198,7 +198,7 @@ class SquadronWebRouteTest extends TestCase
 
         $demoteResponse = $this
             ->actingAs($director)
-            ->post('/squadrons/' . $squadron->id . '/demote-lieutenant', [
+            ->post('/portal/squadrons/' . $squadron->id . '/demote-lieutenant', [
                 'user_id' => $member->id,
             ]);
 
@@ -225,14 +225,14 @@ class SquadronWebRouteTest extends TestCase
 
         $response = $this
             ->actingAs($commander)
-            ->from('/squadrons?squadron=' . $squadron->slug)
-            ->post('/squadrons/' . $squadron->id . '/settings', [
+            ->from('/portal/squadrons?squadron=' . $squadron->slug)
+            ->post('/portal/squadrons/' . $squadron->id . '/settings', [
                 'motto' => 'Changed motto',
                 'recruiting' => true,
             ]);
 
         $response
-            ->assertRedirect('/squadrons?squadron=' . $squadron->slug)
+            ->assertRedirect('/portal/squadrons?squadron=' . $squadron->slug)
             ->assertSessionHasErrors([
                 'squadron' => 'You do not have permission to update this squadron.',
             ]);

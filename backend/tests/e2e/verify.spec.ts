@@ -3,7 +3,7 @@ import { loginAsPersona } from './support/devAuth';
 
 test.describe('verify page states', () => {
   test('guest sees discord step', async ({ page }) => {
-    await page.goto('/verify');
+    await page.goto('/login');
 
     await expect(page.getByText('Step 1 · Verify with Discord')).toBeVisible();
   });
@@ -17,19 +17,19 @@ test.describe('verify page states', () => {
   });
 
   test('not in guild error renders on verify page', async ({ page }) => {
-    await page.goto('/verify?error=not_in_guild');
+    await page.goto('/login?error=not_in_guild');
 
     await expect(page.getByText('Access denied. You must be in the org Discord before you can continue.')).toBeVisible();
   });
 
   test('discord availability error renders on verify page', async ({ page }) => {
-    await page.goto('/verify?error=discord_check_unavailable');
+    await page.goto('/login?error=discord_check_unavailable');
 
     await expect(page.getByText('Discord verification is temporarily unavailable')).toBeVisible();
   });
 
   test('oauth error renders on verify page', async ({ page }) => {
-    await page.goto('/verify?error=oauth');
+    await page.goto('/login?error=oauth');
 
     await expect(page.getByText('Discord login failed. Please try again.')).toBeVisible();
   });

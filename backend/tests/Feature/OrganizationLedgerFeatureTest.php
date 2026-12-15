@@ -263,7 +263,7 @@ class OrganizationLedgerFeatureTest extends TestCase
 
         $this
             ->actingAs($director)
-            ->from('/organization/ledger')
+            ->from('/portal/organization/ledger')
             ->put(route('organization.ledger.transactions.update', $transaction), [
                 'ledger_account_id' => $transaction->ledger_account_id,
                 'wipe_cycle_id' => $wipe->id,
@@ -278,13 +278,13 @@ class OrganizationLedgerFeatureTest extends TestCase
 
         $this
             ->actingAs($director)
-            ->from('/organization/ledger')
+            ->from('/portal/organization/ledger')
             ->delete(route('organization.ledger.transactions.destroy', $transaction))
             ->assertSessionHasErrors('transaction');
 
         $this
             ->actingAs($director)
-            ->from('/organization/ledger')
+            ->from('/portal/organization/ledger')
             ->put(route('organization.ledger.inventory.update', $inventoryItem), [
                 'wipe_cycle_id' => $wipe->id,
                 'source_type' => 'component',
@@ -300,7 +300,7 @@ class OrganizationLedgerFeatureTest extends TestCase
 
         $this
             ->actingAs($director)
-            ->from('/organization/ledger')
+            ->from('/portal/organization/ledger')
             ->delete(route('organization.ledger.inventory.destroy', $inventoryItem))
             ->assertSessionHasErrors('inventory');
     }

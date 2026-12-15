@@ -142,7 +142,7 @@ async function loadMedia(page = 1) {
   if (filters.value.collection) params.set('collection', filters.value.collection);
 
   try {
-    const res = await fetch(`/media/list?${params.toString()}`, {
+    const res = await fetch(`/portal/media/list?${params.toString()}`, {
       headers: {
         'Accept': 'application/json',
         'X-Requested-With': 'XMLHttpRequest',
@@ -176,7 +176,7 @@ async function loadMedia(page = 1) {
 
 async function loadStats() {
   try {
-    const res = await fetch('/media/list?per_page=1', {
+    const res = await fetch('/portal/media/list?per_page=1', {
       headers: { 'Accept': 'application/json', 'X-Requested-With': 'XMLHttpRequest' },
     });
     const json = await res.json();
@@ -277,7 +277,7 @@ async function submitUpload() {
   try {
     const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
-    const res = await fetch('/media/upload', {
+    const res = await fetch('/portal/media/upload', {
       method: 'POST',
       headers: {
         'Accept': 'application/json',
@@ -360,7 +360,7 @@ async function saveAltText() {
   }
 
   try {
-    const res = await fetch(`/media/${detailItem.value.id}`, {
+    const res = await fetch(`/portal/media/${detailItem.value.id}`, {
       method: 'PUT',
       headers: {
         'Accept': 'application/json',
@@ -417,7 +417,7 @@ async function confirmDeleteMedia({ close }) {
   const csrfToken = document.querySelector('meta[name="csrf-token"]')?.getAttribute('content');
 
   try {
-    const res = await fetch(`/media/${id}`, {
+    const res = await fetch(`/portal/media/${id}`, {
       method: 'DELETE',
       headers: {
         'Accept': 'application/json',

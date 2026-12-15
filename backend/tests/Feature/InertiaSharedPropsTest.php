@@ -21,7 +21,7 @@ class InertiaSharedPropsTest extends TestCase
 
     public function test_verify_page_keeps_guest_auth_payload_empty(): void
     {
-        $this->get('/verify')
+        $this->get('/login')
             ->assertOk()
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Verify')

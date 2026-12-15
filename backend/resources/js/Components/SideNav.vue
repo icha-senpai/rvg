@@ -117,12 +117,12 @@ const squadronLedgerActive = computed(() => {
   if (!mySquadron.value) return false
 
   if (mySquadron.value?.slug) {
-    return page.url === `/squadrons/${mySquadron.value.slug}/ledger`
-      || page.url === `/squadrons/${mySquadron.value.slug}/ledger/`
-      || page.url.startsWith(`/squadrons/${mySquadron.value.slug}/ledger?`)
+    return page.url === `/portal/squadrons/${mySquadron.value.slug}/ledger`
+      || page.url === `/portal/squadrons/${mySquadron.value.slug}/ledger/`
+      || page.url.startsWith(`/portal/squadrons/${mySquadron.value.slug}/ledger?`)
   }
 
-  return /^\/squadrons\/\d+\/ledger(\/|\?|$)/.test(page.url ?? '')
+  return /^\/portal\/squadrons\/\d+\/ledger(\/|\?|$)/.test(page.url ?? '')
 })
 
 const canSeeOrgLedger = computed(() => {
@@ -138,11 +138,11 @@ const canSeeOrgLedger = computed(() => {
 const profileHref = computed(() => {
   if (!user.value) return null
   if (user.value?.rsi_handle) return route('member.profile', user.value.rsi_handle)
-  if (user.value?.id) return `/user/${user.value.id}`
+  if (user.value?.id) return `/portal/user/${user.value.id}`
 
   return null
 })
-const settingsHref = '/settings'
+const settingsHref = '/portal/settings'
 
 const directorBadgeLabel = computed(() => {
   if (!isDirectorLike.value) return null
@@ -257,7 +257,7 @@ const adminDashboardChildren = computed(() => {
       key: 'admin-users',
       label: 'Users',
       href: route('admin.dashboard', { tab: 'users' }),
-      isActive: url === '/admin' || url === '/admin/' || url === '/admin/dashboard' || url === '/admin/dashboard/' || url === '/admin?tab=users' || url === '/admin/dashboard?tab=users',
+      isActive: url === '/portal/admin' || url === '/portal/admin/' || url === '/portal/admin/dashboard' || url === '/portal/admin/dashboard/' || url === '/portal/admin?tab=users' || url === '/portal/admin/dashboard?tab=users',
       meta: null,
       showJump: false,
     },
@@ -265,7 +265,7 @@ const adminDashboardChildren = computed(() => {
       key: 'admin-squadrons',
       label: 'Squadrons',
       href: route('admin.dashboard', { tab: 'squadrons' }),
-      isActive: url === '/admin?tab=squadrons' || url === '/admin/dashboard?tab=squadrons',
+      isActive: url === '/portal/admin?tab=squadrons' || url === '/portal/admin/dashboard?tab=squadrons',
       meta: null,
       showJump: false,
     },
@@ -273,7 +273,7 @@ const adminDashboardChildren = computed(() => {
       key: 'admin-roles',
       label: 'Roles',
       href: route('admin.dashboard', { tab: 'roles' }),
-      isActive: url === '/admin?tab=roles' || url === '/admin/dashboard?tab=roles',
+      isActive: url === '/portal/admin?tab=roles' || url === '/portal/admin/dashboard?tab=roles',
       meta: null,
       showJump: false,
     },
@@ -281,7 +281,7 @@ const adminDashboardChildren = computed(() => {
       key: 'admin-operations',
       label: 'Operations',
       href: route('admin.dashboard', { tab: 'operations' }),
-      isActive: url === '/admin?tab=operations' || url === '/admin/dashboard?tab=operations',
+      isActive: url === '/portal/admin?tab=operations' || url === '/portal/admin/dashboard?tab=operations',
       meta: null,
       showJump: false,
     },
@@ -289,7 +289,7 @@ const adminDashboardChildren = computed(() => {
       key: 'admin-media',
       label: 'Media',
       href: route('admin.dashboard', { tab: 'media' }),
-      isActive: url === '/admin?tab=media' || url === '/admin/dashboard?tab=media',
+      isActive: url === '/portal/admin?tab=media' || url === '/portal/admin/dashboard?tab=media',
       meta: null,
       showJump: false,
     },
@@ -297,7 +297,7 @@ const adminDashboardChildren = computed(() => {
       key: 'admin-ledger',
       label: 'Ledger',
       href: route('admin.dashboard', { tab: 'ledger' }),
-      isActive: url === '/admin?tab=ledger' || url === '/admin/dashboard?tab=ledger',
+      isActive: url === '/portal/admin?tab=ledger' || url === '/portal/admin/dashboard?tab=ledger',
       meta: null,
       showJump: false,
     },
@@ -305,7 +305,7 @@ const adminDashboardChildren = computed(() => {
       key: 'admin-uex',
       label: 'UEX',
       href: route('admin.dashboard', { tab: 'uex' }),
-      isActive: url === '/admin?tab=uex' || url === '/admin/dashboard?tab=uex',
+      isActive: url === '/portal/admin?tab=uex' || url === '/portal/admin/dashboard?tab=uex',
       meta: null,
       showJump: false,
     },
@@ -313,7 +313,7 @@ const adminDashboardChildren = computed(() => {
       key: 'admin-archive-manage',
       label: 'Archive Management',
       href: route('admin.archive.index'),
-      isActive: url.startsWith('/admin/archive') && !url.startsWith('/admin/archive/trash') && !url.startsWith('/admin/archive/audit') && !url.startsWith('/admin/archive/taxonomy'),
+      isActive: url.startsWith('/portal/admin/archive') && !url.startsWith('/portal/admin/archive/trash') && !url.startsWith('/portal/admin/archive/audit') && !url.startsWith('/portal/admin/archive/taxonomy'),
       meta: null,
       showJump: false,
     },
@@ -321,7 +321,7 @@ const adminDashboardChildren = computed(() => {
       key: 'admin-archive-trash',
       label: 'Archive Trash',
       href: route('admin.archive.trash.index'),
-      isActive: url.startsWith('/admin/archive/trash'),
+      isActive: url.startsWith('/portal/admin/archive/trash'),
       meta: null,
       showJump: false,
     },
@@ -329,7 +329,7 @@ const adminDashboardChildren = computed(() => {
       key: 'admin-archive-audit',
       label: 'Archive Audit',
       href: route('admin.archive.audit.index'),
-      isActive: url.startsWith('/admin/archive/audit'),
+      isActive: url.startsWith('/portal/admin/archive/audit'),
       meta: null,
       showJump: false,
     },
@@ -462,9 +462,9 @@ const navGroups = computed(() => {
           label: 'Welcome',
           shortLabel: 'Home',
           icon: 'home',
-          routeName: 'home',
+          routeName: 'portal.home',
           params: undefined,
-          isActive: url === '/',
+          isActive: /^\/portal\/?(?:\?|$)/.test(url),
           tone: 'blue',
           status: 'Hub',
         },
@@ -476,10 +476,10 @@ const navGroups = computed(() => {
           routeName: 'operations.member',
           params: undefined,
           isActive:
-            url === '/operations' ||
-            url === '/operations/' ||
-            url.startsWith('/operations?') ||
-            /^\/operations\/\d+/.test(url),
+            url === '/portal/operations' ||
+            url === '/portal/operations/' ||
+            url.startsWith('/portal/operations?') ||
+            /^\/portal\/operations\/\d+/.test(url),
           tone: 'cyan',
           status: 'Live',
         },
@@ -490,7 +490,7 @@ const navGroups = computed(() => {
           icon: 'operations_dashboard',
           routeName: 'operations.index',
           params: undefined,
-          isActive: url === '/operations/dashboard' || url === '/operations/dashboard/' || url.startsWith('/operations/dashboard?'),
+          isActive: url === '/portal/operations/dashboard' || url === '/portal/operations/dashboard/' || url.startsWith('/portal/operations/dashboard?'),
           show: canSeeOperationsDashboard.value,
           tone: 'magenta',
           status: 'Officer',
@@ -510,7 +510,7 @@ const navGroups = computed(() => {
           icon: 'squadrons',
           routeName: 'squadrons.index',
           params: undefined,
-          isActive: url === '/squadrons' || url.startsWith('/squadrons?'),
+          isActive: url === '/portal/squadrons' || url.startsWith('/portal/squadrons?'),
           tone: 'indigo',
           status: 'Units',
         },
@@ -521,7 +521,7 @@ const navGroups = computed(() => {
           icon: 'my_squadron',
           routeName: 'squadrons.show',
           params: mySquadron.value ? mySquadron.value.slug : undefined,
-          isActive: mySquadron.value ? url === `/squadrons/${mySquadron.value.slug}` : false,
+          isActive: mySquadron.value ? url === `/portal/squadrons/${mySquadron.value.slug}` : false,
           show: !!mySquadron.value,
           tone: 'cyan',
           status: 'Assigned',
@@ -534,7 +534,7 @@ const navGroups = computed(() => {
           icon: 'members',
           routeName: 'members.index',
           params: undefined,
-          isActive: url === '/members' || url === '/members/' || url.startsWith('/members?'),
+          isActive: url === '/portal/members' || url === '/portal/members/' || url.startsWith('/portal/members?'),
           tone: 'blue',
           status: 'Roster',
         },
@@ -543,8 +543,8 @@ const navGroups = computed(() => {
           label: 'Marketplace',
           shortLabel: 'Market',
           icon: 'shop_bag',
-          internalHref: '/marketplace',
-          isActive: /^\/marketplace(?:[/?]|$)/.test(url),
+          internalHref: '/portal/marketplace',
+          isActive: /^\/portal\/marketplace(?:[/?]|$)/.test(url),
           tone: 'indigo',
         },
         {
@@ -552,8 +552,8 @@ const navGroups = computed(() => {
           label: 'Feedback',
           shortLabel: 'Feedback',
           icon: 'feedback',
-          internalHref: '/feedback',
-          isActive: /^\/feedback(?:[/?]|$)/.test(url),
+          internalHref: '/portal/feedback',
+          isActive: /^\/portal\/feedback(?:[/?]|$)/.test(url),
           tone: 'indigo',
           notificationDot: hasUnreadFeedback.value,
           notificationLabel: 'Unread replies',
@@ -574,7 +574,7 @@ const navGroups = computed(() => {
           icon: 'ledger',
           routeName: 'ledger.index',
           params: undefined,
-          isActive: url === '/ledger' || url === '/ledger/' || url.startsWith('/ledger?'),
+          isActive: url === '/portal/ledger' || url === '/portal/ledger/' || url.startsWith('/portal/ledger?'),
           tone: 'indigo',
           status: 'Personal',
           badge: navBadgeLabel(pendingTransferBadges.value.personal),
@@ -599,7 +599,7 @@ const navGroups = computed(() => {
           icon: 'treasury',
           routeName: 'organization.ledger',
           params: undefined,
-          isActive: url === '/organization/ledger' || url === '/organization/ledger/' || url.startsWith('/organization/ledger?'),
+          isActive: url === '/portal/organization/ledger' || url === '/portal/organization/ledger/' || url.startsWith('/portal/organization/ledger?'),
           show: canSeeOrgLedger.value,
           tone: 'amber',
           status: 'Org',
@@ -648,7 +648,7 @@ const navGroups = computed(() => {
           icon: 'archive',
           routeName: 'archive.index',
           params: undefined,
-          isActive: url === '/archive' || url === '/archive/' || url.startsWith('/archive?') || url.startsWith('/archive/'),
+          isActive: url === '/portal/archive' || url === '/portal/archive/' || url.startsWith('/portal/archive?') || url.startsWith('/portal/archive/'),
           tone: 'magenta',
           status: 'Docs',
           children: archiveCategoryChildren.value,
@@ -669,7 +669,7 @@ const navGroups = computed(() => {
           icon: 'admin',
           routeName: 'admin.dashboard',
           params: undefined,
-          isActive: url.startsWith('/admin'),
+          isActive: url.startsWith('/portal/admin'),
           tone: 'red',
           status: 'Admin',
           children: adminDashboardChildren.value,
@@ -846,8 +846,8 @@ function itemChildListIsOpen(item) {
 function sidebarExpansionContext(url) {
   const value = String(url ?? '')
 
-  if (value.startsWith('/archive')) return 'archive'
-  if (value.startsWith('/admin')) return 'admin'
+  if (value.startsWith('/portal/archive')) return 'archive'
+  if (value.startsWith('/portal/admin')) return 'admin'
 
   return null
 }
@@ -1009,7 +1009,7 @@ onBeforeUnmount(() => {
         <span class="sr-only">Unread feedback replies</span>
       </span>
     </HorizonButton>
-    <Link href="/" aria-label="Horizon home" class="min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-[color:var(--horizon-sunset-blue)]">
+    <Link :href="route('portal.home')" aria-label="Horizon home" class="min-w-0 rounded-md focus-visible:outline-2 focus-visible:outline-[color:var(--horizon-sunset-blue)]">
       <img src="/images/PNG_Horizontally_Logo.png" alt="" class="h-8 max-w-32 object-contain object-right" />
     </Link>
   </header>
@@ -1411,7 +1411,7 @@ onBeforeUnmount(() => {
     <div class="hz-shell-surface relative h-full border-r backdrop-blur-xl">
       <div class="relative flex h-full min-h-0 flex-col">
         <header class="hz-shell-header flex shrink-0 items-center gap-2 border-b px-3 py-2" :class="desktopExpanded ? 'justify-between' : 'flex-col'">
-          <Link href="/" aria-label="Horizon home" class="min-w-0 rounded-md px-1 focus-visible:outline-2 focus-visible:outline-[color:var(--horizon-sunset-blue)]">
+          <Link :href="route('portal.home')" aria-label="Horizon home" class="min-w-0 rounded-md px-1 focus-visible:outline-2 focus-visible:outline-[color:var(--horizon-sunset-blue)]">
             <img :src="desktopExpanded ? '/images/PNG_Horizontally_Logo.png' : '/images/PNG_Symbolly_logo.png'" alt="" class="h-9 object-contain object-left" :class="desktopExpanded ? 'max-w-full' : 'w-9'" />
           </Link>
           <HorizonButton type="button" variant="ghost" size="xs" class="inline-flex size-9 shrink-0 items-center justify-center" :aria-label="desktopExpanded ? 'Collapse sidebar' : 'Expand sidebar'" aria-controls="horizon-desktop-navigation" :aria-expanded="desktopExpanded" @click="toggleDesktopNav">

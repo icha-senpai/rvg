@@ -47,7 +47,7 @@ const facts = computed(() => {
   <Head :title="`${heading} - Marketplace`" />
   <HorizonContainer class="!px-3 !py-5 sm:!px-6 md:!py-8">
     <div class="mx-auto max-w-4xl space-y-4">
-      <Link :href="`/marketplace?tab=${tab}&view=mine`" class="hz-btn hz-btn-sm hz-btn-ghost">Back to Marketplace</Link>
+      <Link :href="`/portal/marketplace?tab=${tab}&view=mine`" class="hz-btn hz-btn-sm hz-btn-ghost">Back to Marketplace</Link>
       <section class="hz-surface-welcome space-y-5 rounded-md border border-white/[0.08] p-4 sm:p-6">
         <div class="flex flex-wrap items-center gap-3">
           <h1 class="hz-page-title wrap-anywhere">{{ heading }}</h1>

@@ -79,7 +79,7 @@ const pendingDemoteMember = ref(null)
 const promoteConfirmDialog = ref(null)
 const pendingPromoteMember = ref(null)
 
-const verifyUrl = 'https://horizoninterstellar.com/verify'
+const verifyUrl = 'https://horizoninterstellar.com/login'
 const page = usePage()
 const activeSquadronPayload = computed(() => page.props?.activeSquadron ?? null)
 
@@ -1391,4 +1391,3 @@ watch(
   border-radius: 0 !important;
 }
 </style>
-

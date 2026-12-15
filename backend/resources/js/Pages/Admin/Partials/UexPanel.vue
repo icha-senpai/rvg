@@ -167,7 +167,7 @@ async function loadViewerData(page = 1) {
   }
 
   try {
-    const response = await fetch(`/admin/uex/resources/${selectedResource.value}?${params.toString()}`, {
+    const response = await fetch(`/portal/admin/uex/resources/${selectedResource.value}?${params.toString()}`, {
       headers: {
         Accept: 'application/json',
         'X-Requested-With': 'XMLHttpRequest',

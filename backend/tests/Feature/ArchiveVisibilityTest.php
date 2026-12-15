@@ -39,7 +39,7 @@ class ArchiveVisibilityTest extends TestCase
 
         $response = $this
             ->actingAs($member)
-            ->get('/archive/regulations');
+            ->get('/portal/archive/regulations');
 
         $response
             ->assertOk()
@@ -67,7 +67,7 @@ class ArchiveVisibilityTest extends TestCase
 
         $this
             ->actingAs($member)
-            ->get('/archive/regulations/commander-doctrine')
+            ->get('/portal/archive/regulations/commander-doctrine')
             ->assertNotFound();
     }
 
@@ -88,7 +88,7 @@ class ArchiveVisibilityTest extends TestCase
 
         $response = $this
             ->actingAs($commander)
-            ->get('/archive/regulations/commander-doctrine');
+            ->get('/portal/archive/regulations/commander-doctrine');
 
         $response
             ->assertOk()
@@ -131,7 +131,7 @@ class ArchiveVisibilityTest extends TestCase
 
         $response = $this
             ->actingAs($member)
-            ->get('/archive?search=onyx');
+            ->get('/portal/archive?search=onyx');
 
         $response
             ->assertOk()
@@ -158,7 +158,7 @@ class ArchiveVisibilityTest extends TestCase
 
         $response = $this
             ->actingAs($director)
-            ->get('/archive/command-vault/grand-admiral-briefing');
+            ->get('/portal/archive/command-vault/grand-admiral-briefing');
 
         $response
             ->assertOk()
@@ -183,7 +183,7 @@ class ArchiveVisibilityTest extends TestCase
 
         $this
             ->actingAs($member)
-            ->get('/archive/category/black-vault/commander-doctrine')
+            ->get('/portal/archive/category/black-vault/commander-doctrine')
             ->assertNotFound();
     }
 
@@ -203,7 +203,7 @@ class ArchiveVisibilityTest extends TestCase
 
         $response = $this
             ->actingAs($commander)
-            ->get('/archive/category/black-vault/commander-doctrine');
+            ->get('/portal/archive/category/black-vault/commander-doctrine');
 
         $response
             ->assertOk()
@@ -238,7 +238,7 @@ class ArchiveVisibilityTest extends TestCase
 
         $response = $this
             ->actingAs($member)
-            ->get('/archive/category/black-vault');
+            ->get('/portal/archive/category/black-vault');
 
         $response
             ->assertOk()
@@ -284,16 +284,16 @@ class ArchiveVisibilityTest extends TestCase
         $unrelated = $this->archiveCategory(['name' => 'Unrelated Manuals', 'slug' => 'unrelated-manuals']);
         $this->directCategoryEntry($unrelated, ['title' => 'Separate Document', 'slug' => 'separate']);
 
-        $this->actingAs($member)->get('/archive?search=Unrelated+Manuals')
+        $this->actingAs($member)->get('/portal/archive?search=Unrelated+Manuals')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('entries', 1)
                 ->where('entries.0.title', 'Separate Document')
             );
 
-        $this->get('/archive/regulations?search=Unrelated+Manuals')
+        $this->get('/portal/archive/regulations?search=Unrelated+Manuals')
             ->assertInertia(fn (Assert $page) => $page->has('entries', 0));
 
-        $this->get('/archive/regulations?search=Flight+Manuals')
+        $this->get('/portal/archive/regulations?search=Flight+Manuals')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('entries', 1)
                 ->where('entries.0.title', 'Basic Rules')

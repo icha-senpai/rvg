@@ -27,7 +27,7 @@ class FeedbackTest extends TestCase
     public function test_only_the_submitter_and_directors_can_read_and_reply_to_bug_reports(): void
     {
         $member = $this->member();
-        $this->actingAs($member)->post('/feedback', [
+        $this->actingAs($member)->post('/portal/feedback', [
             'kind' => 'bug_report',
             'title' => 'Private bug',
             'body' => 'The editor would not save.',
@@ -35,11 +35,11 @@ class FeedbackTest extends TestCase
             'status' => 'resolved',
         ])->assertSessionHasNoErrors();
         $feedback = FeedbackSubmission::sole();
-        $url = "/feedback/{$feedback->id}";
+        $url = "/portal/feedback/{$feedback->id}";
         $this->assertSame('submitted', $feedback->status);
         $this->get($url)->assertOk();
         $this->patch("$url/status", ['status' => 'resolved'])->assertForbidden();
-        $this->get('/feedback?view=inbox')->assertForbidden();
+        $this->get('/portal/feedback?view=inbox')->assertForbidden();
 
         foreach (['member', 'lieutenant', 'commander', 'admiral'] as $role) {
             $this->actingAs($this->member($role))->get($url)->assertForbidden();
@@ -47,9 +47,9 @@ class FeedbackTest extends TestCase
         }
 
         $this->actingAs($this->member('commander'))
-            ->get('/feedback?view=inbox')
+            ->get('/portal/feedback?view=inbox')
             ->assertInertia(fn (Assert $page) => $page->has('submissions.data', 0));
-        $this->get('/feedback?view=inbox&kind=bug_report')->assertForbidden();
+        $this->get('/portal/feedback?view=inbox&kind=bug_report')->assertForbidden();
 
         foreach (['tech_director', 'director'] as $role) {
             $this->actingAs($this->member($role))->get($url)->assertOk();
@@ -75,12 +75,12 @@ class FeedbackTest extends TestCase
             'roles' => [['role_display_name' => 'Escort pilot', 'capacity' => 3]],
         ];
         foreach ([null, 'Somewhere custom'] as $location) {
-            $this->actingAs($member)->post('/feedback', [...$idea, 'start_location' => $location])
+            $this->actingAs($member)->post('/portal/feedback', [...$idea, 'start_location' => $location])
                 ->assertSessionHasErrors('start_location');
         }
-        $this->actingAs($member)->post('/feedback', $idea)->assertSessionHasNoErrors();
+        $this->actingAs($member)->post('/portal/feedback', $idea)->assertSessionHasNoErrors();
         $feedback = FeedbackSubmission::sole();
-        $url = "/feedback/{$feedback->id}";
+        $url = "/portal/feedback/{$feedback->id}";
         $draftUrl = "$url/operation-draft";
         $data = [
             'title' => 'Convoy rehearsal',
@@ -120,45 +120,45 @@ class FeedbackTest extends TestCase
             ->where('submission.status', 'planned')
             ->where('submission.has_operation', true)
             ->where('submission.operation_url', null));
-        $this->get("/operations/{$operation->id}")->assertForbidden();
+        $this->get("/portal/operations/{$operation->id}")->assertForbidden();
         $this->withToken($member->createToken('feedback-test')->plainTextToken)
             ->getJson("/api/v1/operations/{$operation->id}")->assertForbidden();
         $this->getJson('/api/v1/operations?status=all')->assertOk()->assertJsonCount(0, 'data');
         $this->flushHeaders();
-        $this->actingAs($this->member('lieutenant'))->get('/operations/dashboard?status=draft')
+        $this->actingAs($this->member('lieutenant'))->get('/portal/operations/dashboard?status=draft')
             ->assertInertia(fn (Assert $page) => $page->has('operations.data', 0));
 
         auth()->guard('web')->logout();
         auth()->forgetGuards();
-        $this->get("/operations/{$operation->id}/calendar")->assertRedirect('/verify');
+        $this->get("/portal/operations/{$operation->id}/calendar")->assertRedirect('/login');
         $this->withoutMiddleware(ForceDiscordAuth::class)
-            ->get("/operations/{$operation->id}/calendar")->assertForbidden();
+            ->get("/portal/operations/{$operation->id}/calendar")->assertForbidden();
     }
 
     public function test_website_ideas_have_a_private_thread_and_director_only_review(): void
     {
         $member = $this->member();
-        $this->actingAs($member)->post('/feedback', [
+        $this->actingAs($member)->post('/portal/feedback', [
             'kind' => 'website_idea',
             'title' => 'Remember directory filters',
             'body' => 'Keep the selected region when I return to the directory.',
             'benefit' => 'Members can pick up where they left off.',
-            'page' => '/members',
+            'page' => '/portal/members',
             'operation_location' => 'Should not be stored',
         ])->assertSessionHasNoErrors();
         $idea = FeedbackSubmission::sole();
-        $url = "/feedback/{$idea->id}";
+        $url = "/portal/feedback/{$idea->id}";
         $this->assertArrayNotHasKey('operation_location', $idea->details);
 
         $this->get("$url")->assertInertia(fn (Assert $page) => $page
             ->where('submission.kind', 'website_idea')
             ->where('submission.details.benefit', 'Members can pick up where they left off.')
-            ->where('submission.details.page', '/members')
+            ->where('submission.details.page', '/portal/members')
             ->where('links.draft', null)
             ->where('links.review', null));
         $this->patch("$url/status", ['status' => 'implemented'])->assertForbidden();
         $this->actingAs($this->member('commander'))->get($url)->assertForbidden();
-        $this->get('/feedback?view=inbox&kind=website_idea')->assertForbidden();
+        $this->get('/portal/feedback?view=inbox&kind=website_idea')->assertForbidden();
         $this->post("$url/replies", ['body' => 'Unauthorized'])->assertForbidden();
 
         foreach (['director', 'tech_director'] as $role) {
@@ -167,7 +167,7 @@ class FeedbackTest extends TestCase
         }
         $this->post("$url/replies", ['body' => 'This is ready to use.'])->assertRedirect($url);
         $this->patch("$url/status", ['status' => 'implemented'])->assertRedirect($url);
-        $this->get('/feedback?view=inbox&kind=website_idea&status=implemented')
+        $this->get('/portal/feedback?view=inbox&kind=website_idea&status=implemented')
             ->assertInertia(fn (Assert $page) => $page
                 ->has('submissions.data', 1)
                 ->where('submissions.data.0.id', $idea->id));
@@ -182,33 +182,33 @@ class FeedbackTest extends TestCase
         $director = $this->member('director');
         $techDirector = $this->member('tech_director');
         $commander = $this->member('commander');
-        $this->actingAs($member)->post('/feedback', [
+        $this->actingAs($member)->post('/portal/feedback', [
             'kind' => 'bug_report',
             'title' => 'Missing title',
             'body' => 'The title disappeared.',
         ])->assertSessionHasNoErrors();
-        $url = '/feedback/'.FeedbackSubmission::sole()->id;
+        $url = '/portal/feedback/'.FeedbackSubmission::sole()->id;
 
         $this->post("$url/replies", ['body' => 'One more detail.'])->assertRedirect($url);
-        $this->get('/feedback')->assertInertia(fn (Assert $page) => $page
+        $this->get('/portal/feedback')->assertInertia(fn (Assert $page) => $page
             ->where('unreadFeedback.mine', false)->where('submissions.data.0.has_unread_replies', false));
-        $this->actingAs($commander)->get('/feedback')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($commander)->get('/portal/feedback')->assertInertia(fn (Assert $page) => $page
             ->where('unreadFeedback.inbox', false));
         $this->get($url)->assertForbidden();
 
-        $this->actingAs($director)->get('/feedback?view=inbox')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($director)->get('/portal/feedback?view=inbox')->assertInertia(fn (Assert $page) => $page
             ->where('unreadFeedback.inbox', true)->where('submissions.data.0.has_unread_replies', true));
         $this->get($url)->assertInertia(fn (Assert $page) => $page->where('unreadFeedback.inbox', false));
-        $this->actingAs($techDirector)->get('/feedback?view=inbox')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($techDirector)->get('/portal/feedback?view=inbox')->assertInertia(fn (Assert $page) => $page
             ->where('unreadFeedback.inbox', true));
 
         $this->actingAs($director)->post("$url/replies", ['body' => 'Thanks, we found it.'])->assertRedirect($url);
-        $this->get('/feedback?view=inbox')->assertInertia(fn (Assert $page) => $page
+        $this->get('/portal/feedback?view=inbox')->assertInertia(fn (Assert $page) => $page
             ->where('unreadFeedback.inbox', false)->where('submissions.data.0.has_unread_replies', false));
-        $this->actingAs($member)->get('/feedback')->assertInertia(fn (Assert $page) => $page
+        $this->actingAs($member)->get('/portal/feedback')->assertInertia(fn (Assert $page) => $page
             ->where('unreadFeedback.mine', true)->where('submissions.data.0.has_unread_replies', true));
         $this->get($url)->assertInertia(fn (Assert $page) => $page->where('unreadFeedback.mine', false));
-        $this->get('/feedback')->assertInertia(fn (Assert $page) => $page
+        $this->get('/portal/feedback')->assertInertia(fn (Assert $page) => $page
             ->where('unreadFeedback.mine', false)->where('submissions.data.0.has_unread_replies', false));
     }
 

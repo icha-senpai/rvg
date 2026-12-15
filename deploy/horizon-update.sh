@@ -166,7 +166,7 @@ if (( backend )); then
     check_migrations
     systemctl reload php8.5-fpm.service
     artisan up
-    for path in /up /verify; do
+    for path in /up / /login; do
         if ! code=$(curl --fail --silent --show-error --retry 2 --max-time 8 \
             -H 'Host: horizoninterstellar.com' -o /dev/null -w '%{http_code}' "http://127.0.0.1:8080$path") ||
             [[ $code != 200 ]]; then

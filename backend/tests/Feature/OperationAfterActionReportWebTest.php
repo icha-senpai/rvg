@@ -44,8 +44,8 @@ class OperationAfterActionReportWebTest extends TestCase
 
         $response = $this
             ->actingAs($creator)
-            ->from('/operations/dashboard?operation=' . $operation->id)
-            ->put('/operations/' . $operation->id . '/after-action-report', [
+            ->from('/portal/operations/dashboard?operation=' . $operation->id)
+            ->put('/portal/operations/' . $operation->id . '/after-action-report', [
                 'after_action_report' => 'Updated AAR summary',
                 'attendance_user_ids' => [$signedUpUser->id, $walkInUser->id],
                 'no_show_user_ids' => [$noShowUser->id],
@@ -53,7 +53,7 @@ class OperationAfterActionReportWebTest extends TestCase
             ]);
 
         $response
-            ->assertRedirect('/operations/dashboard?operation=' . $operation->id)
+            ->assertRedirect('/portal/operations/dashboard?operation=' . $operation->id)
             ->assertSessionHas('success', 'After Action Report updated.');
 
         $operation->refresh();
@@ -91,7 +91,7 @@ class OperationAfterActionReportWebTest extends TestCase
 
         $this
             ->actingAs($creator)
-            ->get('/user/' . $noShowUser->id)
+            ->get('/portal/user/' . $noShowUser->id)
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Member/userpage')
                 ->where('profileUser.operations_no_show_count', null)
@@ -114,7 +114,7 @@ class OperationAfterActionReportWebTest extends TestCase
 
         $this
             ->actingAs($otherOfficer)
-            ->put('/operations/' . $operation->id . '/after-action-report', [
+            ->put('/portal/operations/' . $operation->id . '/after-action-report', [
                 'after_action_report' => 'Unauthorized update',
                 'attendance_user_ids' => [],
             ])
@@ -143,7 +143,7 @@ class OperationAfterActionReportWebTest extends TestCase
 
         $this
             ->actingAs($director)
-            ->get('/admin/dashboard')
+            ->get('/portal/admin/dashboard')
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Admin/Dashboard')
                 ->where('operations.0.id', $operation->id)
@@ -174,7 +174,7 @@ class OperationAfterActionReportWebTest extends TestCase
 
         $response = $this
             ->actingAs($creator)
-            ->get('/operations/dashboard');
+            ->get('/portal/operations/dashboard');
 
         $response->assertInertia(fn (Assert $page) => $page
             ->component('Operations/OperationDashboard')
@@ -208,7 +208,7 @@ class OperationAfterActionReportWebTest extends TestCase
 
         $this
             ->actingAs($creator)
-            ->get('/operations/dashboard?operation=' . $operation->id)
+            ->get('/portal/operations/dashboard?operation=' . $operation->id)
             ->assertInertia(fn (Assert $page) => $page
                 ->component('Operations/OperationDashboard')
                 ->where('activeOperation.operation.after_action_report', 'Roster report')

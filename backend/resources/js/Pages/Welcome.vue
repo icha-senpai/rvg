@@ -57,8 +57,8 @@ import { Head, Link } from '@inertiajs/vue3'
 import HorizonContainer from '@/Components/HorizonContainer.vue'
 
 const shortcuts = [
-  { number: '01', label: 'Operations', description: 'Find your next mission.', href: '/operations' },
-  { number: '02', label: 'Squadron Directory', description: 'Explore Horizon squadrons.', href: '/squadrons' },
-  { number: '03', label: 'Archive', description: 'Read doctrine and records.', href: '/archive' },
+  { number: '01', label: 'Operations', description: 'Find your next mission.', href: '/portal/operations' },
+  { number: '02', label: 'Squadron Directory', description: 'Explore Horizon squadrons.', href: '/portal/squadrons' },
+  { number: '03', label: 'Archive', description: 'Read doctrine and records.', href: '/portal/archive' },
 ]
 </script>
