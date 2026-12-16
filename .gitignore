@@ -54,6 +54,7 @@ count.txt
 /public/hot
 dist/
 dist-ssr/
+output/
 .cache/
 vite.config.ts.timestamp*
 *.tsbuildinfo
