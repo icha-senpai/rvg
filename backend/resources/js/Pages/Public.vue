@@ -92,7 +92,7 @@ const outline = 'inline-flex items-center justify-center gap-5 border border-[#7
 <template>
   <Head title="Horizon Interstellar" />
   <main id="top" class="bg-[#091b35] text-[#e7edf7]">
-    <section class="relative isolate min-h-[max(42rem,56.25vw)] bg-[url('/images/public-valley.webp')] bg-cover bg-center">
+    <section class="relative isolate min-h-[clamp(42rem,56.25vw,67.5rem)] bg-[url('/images/public-valley.webp')] bg-cover bg-center">
       <video
         v-if="motionEnabled"
         src="/images/public-valley.mp4"
@@ -101,21 +101,23 @@ const outline = 'inline-flex items-center justify-center gap-5 border border-[#7
         aria-hidden="true"
         class="pointer-events-none absolute inset-0 -z-10 size-full object-cover"
       ></video>
-      <header class="flex flex-wrap items-center justify-between gap-3 bg-black/80 px-[4%] py-3 text-sm font-bold text-white md:pr-[5.5%] md:pl-[1.5%]">
-        <a href="#top" class="relative h-14 w-[18vw] min-w-40 overflow-hidden max-[360px]:min-w-32">
-          <img src="/images/PNG_Horizontal%20Logo.png" alt="Horizon Interstellar" class="absolute top-1/2 left-1/2 w-[117%] max-w-none -translate-1/2">
-        </a>
-        <nav class="order-last flex w-full justify-between gap-2 text-xs max-[360px]:text-[10px] lg:order-none lg:ml-auto lg:w-auto lg:gap-[1.8vw] lg:text-sm [&_a]:text-white [&_a:hover]:text-sky-300">
-          <a href="#about">About us</a>
-          <a href="#branches">Our branches</a>
-          <a href="#life">Life at Horizon</a>
-          <a :href="route('portal.home')">Member Portal</a>
-        </nav>
-        <a href="#join" class="border border-[#6d9bdd] bg-[#182f58] px-4 py-3 text-white hover:bg-[#3465dc] md:ml-5">Join Horizon</a>
+      <header class="bg-black/80 text-sm font-bold text-white">
+        <div class="mx-auto flex max-w-[1920px] flex-wrap items-center justify-between gap-3 px-4 py-3 sm:px-6 lg:px-10 lg:py-1.5">
+          <a href="#top" class="w-40 shrink-0 max-[360px]:w-32 sm:w-52 lg:w-64">
+            <img src="/images/PNG_Horizontally_Logo.png" alt="Horizon Interstellar" width="1748" height="477" class="h-auto w-full">
+          </a>
+          <nav aria-label="Main navigation" class="order-last flex w-full justify-between gap-2 text-xs max-[360px]:text-[10px] lg:order-none lg:ml-auto lg:w-auto lg:gap-6 lg:text-sm xl:gap-8 [&_a]:text-white [&_a:hover]:text-sky-300">
+            <a href="#about">About us</a>
+            <a href="#branches">Our branches</a>
+            <a href="#life">Life at Horizon</a>
+            <a :href="route('portal.home')">Member Portal</a>
+          </nav>
+          <a href="#join" class="shrink-0 border border-[#6d9bdd] bg-[#182f58] px-4 py-3 text-white hover:bg-[#3465dc] lg:ml-5">Join Horizon</a>
+        </div>
       </header>
       <div class="absolute inset-x-0 top-[23.5%] flex flex-col items-center text-center text-[#0e2e53] max-lg:top-[31%]">
         <p class="text-[clamp(10px,0.65vw,15px)] font-bold tracking-[0.32em] uppercase">A Star Citizen organization</p>
-        <h1 class="my-[max(1.4rem,1.55vw)] w-[86%] sm:w-[58%] lg:w-[45%]">
+        <h1 class="my-[clamp(1.4rem,1.55vw,1.875rem)] w-[86%] max-w-[54rem] sm:w-[58%] lg:w-[45%]">
           <img src="/images/public-wordmark.webp" alt="Horizon Interstellar" class="w-full">
         </h1>
         <p class="text-[clamp(1.1rem,1.3vw,2rem)]">The future is on the Horizon.</p>
