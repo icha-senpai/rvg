@@ -11,7 +11,7 @@ Citizen iD discovery is in [docs/domains/citizenid-identity-research.md](docs/do
 ## Installed foundation
 
 - `apps/web`: Svelte 5, SvelteKit, TypeScript, Vite, static adapter, and vanilla CSS. TipTap core, ProseMirror, and StarterKit are installed for a future Horizon editor wrapper.
-- `services/spacetime`: Rust SpaceTimeDB 2.17.0 module with Citizen iD identity sync and private schema-only storage for access control, operations, Discord orchestration, squadrons, promotions, media, ledger, UEX, and Archive. Access grants are not seeded or used for authorization yet.
+- `services/spacetime`: Rust SpaceTimeDB 2.18.0 module with Citizen iD identity sync and private schema-only storage for access control, operations, Discord orchestration, squadrons, promotions, media, ledger, UEX, and Archive. Access grants are not seeded or used for authorization yet.
 - `services/discord`: Rust executable with Twilight Gateway/HTTP/model, Tokio, tracing, and the SpaceTimeDB SDK. It compiles the generated Rust bindings; running it currently only reports that the scaffold is ready.
 - `apps/desktop`: Tauri 2 shell using the same built Svelte UI.
 - `packages/generated`: generated TypeScript and Rust SpaceTimeDB bindings. Never edit these by hand.
@@ -26,12 +26,12 @@ Run these commands from this folder:
 
 ```powershell
 npm ci
-spacetime version install 2.17.0
+spacetime version install 2.18.0
 npm run bindings
 npm exec -- playwright install chromium
 ```
 
-Horizon 2 targets SpaceTimeDB 2.17.0 for the runtime, Rust module, Rust and web SDKs, and both binding generators. On Windows, the CLI wrapper selects the installed version directly without changing other projects' global SpaceTimeDB version. Set `HORIZON_SPACETIME_CLI` to override the executable; otherwise the wrapper falls back to checking `spacetime` on PATH. Installing the CLI and generating bindings does not upgrade an existing database.
+Horizon 2 targets SpaceTimeDB 2.18.0 for the runtime, Rust module, Rust and web SDKs, and both binding generators. On Windows, the CLI wrapper selects the installed version directly without changing other projects' global SpaceTimeDB version. Set `HORIZON_SPACETIME_CLI` to override the executable; otherwise the wrapper falls back to checking `spacetime` on PATH. Installing the CLI and generating bindings does not upgrade an existing database.
 
 ## Connection recovery
 
@@ -48,6 +48,14 @@ npm run dev
 ```
 
 The initial route is a minimal Horizon 2 placeholder at `http://127.0.0.1:5173`. Penpot artwork and UI design are not implemented yet. The web app is a client-only static shell; Horizon domain behavior will live in SpaceTimeDB reducers.
+
+For Citizen iD testing at `https://horizon.ichaa.dev`, build with
+`PUBLIC_SPACETIME_URI=wss://horizon.ichaa.dev` and
+`PUBLIC_SPACETIME_DATABASE=horizon-2-owned`. Run the staging Vite preview with
+`HORIZON_STAGING_SPACETIME_PROXY=http://127.0.0.1:3100` to send the SDK's token
+exchange and Horizon subscription through the staging origin. This avoids the
+browser's loopback permission prompt without forwarding SQL or other databases.
+The sign-in bridge still handles `/auth/token` on port `3102`.
 
 Desktop development starts the same web client:
 

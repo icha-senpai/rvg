@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 
-const spacetimeVersion = '2.17.0';
+const spacetimeVersion = '2.18.0';
 
 export function runSpacetime(args) {
   const override = process.env.HORIZON_SPACETIME_CLI;
