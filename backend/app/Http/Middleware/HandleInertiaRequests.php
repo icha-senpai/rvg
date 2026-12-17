@@ -74,6 +74,7 @@ class HandleInertiaRequests extends Middleware
                     ? $effectiveUser
                     : null,
                 'can' => $can,
+                'operationSquadronOnly' => $effectiveUser ? $this->access->requiresLieutenantSquadron($effectiveUser) : false,
             ],
             'features' => [
                 'ledger' => $ledgerEnabled,

@@ -53,9 +53,16 @@ class OperationSummaryListQuery
         $selectedSquadrons = OperationPresenter::selectedSquadronsByName(
             $page->flatMap(fn (Operation $operation) => OperationPresenter::selectedSquadronNames($operation)->all())
         );
-        $operations->setCollection($page->map(
-            fn (Operation $operation) => OperationPresenter::make($operation)->summary($selectedSquadrons)
-        ));
+        $operations->setCollection($page->map(function (Operation $operation) use ($selectedSquadrons, $prioritizeActive, $viewer) {
+            $summary = OperationPresenter::make($operation)->summary($selectedSquadrons);
+
+            if ($prioritizeActive && $viewer) {
+                $summary['can_run'] = ($operation->isPublished() || $operation->isInProgress())
+                    && $viewer->can('manage', $operation);
+            }
+
+            return $summary;
+        }));
 
         return [
             $operations,

@@ -897,7 +897,7 @@ function formatDate(value) {
               </div>
 
               <div class="flex flex-wrap gap-1.5 lg:justify-end">
-                <a v-if="canManageOperation(op) && ['published', 'in_progress'].includes(op.status)" :href="route('operations.run', op.id, Ziggy)" class="hz-btn hz-btn-sm min-h-9" :class="group.key === 'live' ? 'hz-btn-primary' : 'hz-btn-ghost'">
+                <a v-if="op.can_run && ['published', 'in_progress'].includes(op.status)" :href="route('operations.run', op.id, Ziggy)" class="hz-btn hz-btn-sm min-h-9" :class="group.key === 'live' ? 'hz-btn-primary' : 'hz-btn-ghost'">
                   Open Run Tool
                 </a>
                 <HorizonButton v-if="canManageOperation(op)" size="sm" :variant="op.status === 'draft' ? 'primary' : 'ghost'" @click="openEditDrawer(op)">Edit</HorizonButton>

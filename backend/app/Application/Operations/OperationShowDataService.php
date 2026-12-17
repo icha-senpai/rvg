@@ -64,6 +64,7 @@ class OperationShowDataService
             includeLootOptions: false
         );
         $operationPayload['permissions'] = [
+            'can_run' => $viewer ? $this->access->canManageOperation($viewer, $operation) : false,
             'can_view_slots' => $canViewSlots,
             'can_assign_slots' => $canAssignSlots,
             'can_manage_aar' => $canManageAar,

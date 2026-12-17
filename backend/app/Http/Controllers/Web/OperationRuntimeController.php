@@ -86,6 +86,15 @@ class OperationRuntimeController extends Controller
         return back()->with('success', 'Walk-in added to the live roster.');
     }
 
+    public function destroyParticipant(Operation $operation, OperationParticipant $participant)
+    {
+        $this->authorize('manage', $operation);
+
+        $this->runtime->removeParticipant($operation, $participant);
+
+        return back()->with('success', 'Participant removed from the operation.');
+    }
+
     public function updateFundsPrep(OperationSettlementUpsertRequest $request, Operation $operation)
     {
         $this->authorize('manage', $operation);

@@ -2,6 +2,7 @@
 
 namespace App\Domain\Operations\Services;
 
+use App\Domain\AccessControl\AccessService;
 use App\Domain\Operations\Actions\CancelOperation;
 use App\Domain\Operations\Actions\CreateOperation;
 use App\Domain\Operations\Actions\TransitionOperation;
@@ -10,6 +11,7 @@ use App\Models\Operation;
 use App\Models\OperationSettlement;
 use App\Models\Squadron;
 use App\Models\User;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Validation\ValidationException;
 
 /**
@@ -23,10 +25,16 @@ class OperationService
         protected OperationUpsertService $upserts,
         protected OperationAfterActionService $afterAction,
         protected OperationSettlementService $settlements,
+        protected AccessService $access,
     ) {}
 
     public function create(array $data, ?Squadron $squadron = null): Operation
     {
+        $actor = Auth::user();
+        if ($actor && $this->access->requiresLieutenantSquadron($actor)) {
+            $this->validateLieutenantScope($actor, $squadron, $data['visibility'] ?? null);
+        }
+
         $prepared = $this->upserts->prepare($data);
 
         $operation = (new CreateOperation)->execute($prepared['data'], $squadron);
@@ -41,6 +49,13 @@ class OperationService
 
     public function update(Operation $operation, array $data): Operation
     {
+        $actor = Auth::user();
+        if ($actor && $this->access->requiresLieutenantSquadron($actor)) {
+            // A partial update keeps the saved visibility, not the create default of Open.
+            $data += ['visibility' => $operation->visibility];
+            $this->validateLieutenantScope($actor, $operation->squadron, $data['visibility']);
+        }
+
         $prepared = $this->upserts->prepare($data);
 
         $operation = (new UpdateOperation)->execute($operation, $prepared['data']);
@@ -51,6 +66,21 @@ class OperationService
         }
 
         return $operation;
+    }
+
+    protected function validateLieutenantScope(User $actor, ?Squadron $squadron, ?string $visibility): void
+    {
+        if (! $squadron || ! $this->access->isSquadronLieutenant($actor, $squadron)) {
+            throw ValidationException::withMessages([
+                'squadron_id' => "LT's can only make squadron-only operations. Please change Operation Ownership to a squadron where you're a lieutenant.",
+            ]);
+        }
+
+        if ($visibility !== 'squadron') {
+            throw ValidationException::withMessages([
+                'visibility' => "LT's can only make squadron-only operations. Please change Visibility to Squadron Only.",
+            ]);
+        }
     }
 
     public function cancel(Operation $operation, ?string $reason = null): Operation

@@ -178,18 +178,15 @@ class OperationRuntimeService
             ->get(['id', 'discord_id'])
             ->keyBy(fn (User $user) => (string) $user->discord_id);
 
-        $matchedPresentUserIds = $matchedUsers
-            ->pluck('id')
-            ->map(fn ($id) => (int) $id)
-            ->values()
-            ->all();
-
         $unmatchedDiscordIds = $presentDiscordIds
             ->reject(fn (string $discordId) => $matchedUsers->has($discordId))
             ->values()
             ->all();
 
-        return DB::transaction(function () use ($operation, $actor, $discordResult, $matchedUsers, $matchedPresentUserIds, $unmatchedDiscordIds) {
+        return DB::transaction(function () use ($operation, $actor, $discordResult, $matchedUsers, $unmatchedDiscordIds) {
+            $operation = Operation::query()->lockForUpdate()->findOrFail($operation->id);
+            $this->ensureRuntimeAvailable($operation);
+            $removedUserIds = $operation->runtime_removed_user_ids ?? [];
             $timestamp = now();
 
             $operation->load([
@@ -207,6 +204,10 @@ class OperationRuntimeService
             $activeRoster = $operation->participants
                 ->filter(fn (OperationParticipant $participant) => filled($participant->user_id) && ! $participant->isSignedOffBeforeStart())
                 ->keyBy(fn (OperationParticipant $participant) => (int) $participant->user_id);
+
+            $matchedUsers = $matchedUsers->reject(fn (User $user) => in_array((int) $user->id, $removedUserIds, true)
+                && ! $activeRoster->has((int) $user->id));
+            $matchedPresentUserIds = $matchedUsers->pluck('id')->map(fn ($id) => (int) $id)->values()->all();
 
             $noShowUserIds = [];
             $walkInUserIds = [];
@@ -339,6 +340,9 @@ class OperationRuntimeService
         $this->ensureRuntimeAvailable($operation);
 
         return DB::transaction(function () use ($operation, $actor, $user) {
+            $operation = Operation::query()->lockForUpdate()->findOrFail($operation->id);
+            $this->ensureRuntimeAvailable($operation);
+
             $existingParticipant = $operation->participants()
                 ->where('user_id', $user->id)
                 ->first();
@@ -369,6 +373,12 @@ class OperationRuntimeService
                 ]);
             }
 
+            $removedUserIds = $operation->runtime_removed_user_ids ?? [];
+            if (in_array((int) $user->id, $removedUserIds, true)) {
+                $operation->runtime_removed_user_ids = array_values(array_diff($removedUserIds, [(int) $user->id]));
+                $operation->save();
+            }
+
             $this->recordManualWalkInOnLatestSync($operation, $actor, $user);
 
             return $this->build($operation->fresh([
@@ -378,6 +388,28 @@ class OperationRuntimeService
                 'discordChannels',
                 'syncRuns.syncedBy:id,name,rsi_handle,discord_name',
             ]));
+        });
+    }
+
+    public function removeParticipant(Operation $operation, OperationParticipant $participant): void
+    {
+        $this->ensureParticipantBelongsToOperation($operation, $participant);
+
+        DB::transaction(function () use ($operation, $participant) {
+            $operation = Operation::query()->lockForUpdate()->findOrFail($operation->id);
+            $this->ensureRuntimeAvailable($operation);
+
+            if (! $operation->participants()->whereKey($participant->id)->delete()) {
+                return;
+            }
+
+            if ($participant->user_id !== null) {
+                // Keep Discord lobby sync from bringing the removed member back as a walk-in.
+                $removedUserIds = $operation->runtime_removed_user_ids ?? [];
+                $removedUserIds[] = (int) $participant->user_id;
+                $operation->runtime_removed_user_ids = array_values(array_unique($removedUserIds));
+                $operation->save();
+            }
         });
     }
 

@@ -84,6 +84,7 @@ class Operation extends Model
     ];
 
     protected $casts = [
+        'runtime_removed_user_ids' => 'array',
         'starts_at'      => 'datetime',
         'ends_at'        => 'datetime',
         'rsvp_deadline'  => 'datetime',

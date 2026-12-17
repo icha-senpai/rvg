@@ -440,6 +440,9 @@ Route::prefix('portal')->group(function () {
         Route::post('/operations/{operation}/run/participants/{participant}',
             [OperationRuntimeController::class, 'updateParticipant'])
             ->name('operations.run.participants.update');
+        Route::delete('/operations/{operation}/run/participants/{participant}',
+            [OperationRuntimeController::class, 'destroyParticipant'])
+            ->name('operations.run.participants.destroy');
         Route::post('/operations/{operation}/run/layout',
             [OperationRuntimeController::class, 'saveLayout'])
             ->name('operations.run.layout');

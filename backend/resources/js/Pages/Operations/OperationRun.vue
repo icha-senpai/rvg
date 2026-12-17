@@ -45,6 +45,9 @@ const slotUpdateParticipantId = ref(null)
 const nextDraftKey = ref(1)
 const startConfirmDialog = ref(null)
 const cancelConfirmDialog = ref(null)
+const removeConfirmDialog = ref(null)
+const participantToRemove = ref(null)
+const removingParticipant = ref(false)
 const completeDialogOpen = ref(false)
 const selectedWalkInUserId = ref(null)
 
@@ -475,6 +478,35 @@ function updateParticipantSlot(participant) {
   })
 }
 
+function askRemoveParticipant(participant) {
+  if (removingParticipant.value) return
+
+  participantToRemove.value = participant
+  removeConfirmDialog.value?.show()
+}
+
+function confirmRemoveParticipant() {
+  const participant = participantToRemove.value
+  if (!participant || removingParticipant.value) return
+
+  removingParticipant.value = true
+  router.delete(route('operations.run.participants.destroy', {
+    operation: operation.value.id,
+    participant: participant.id,
+  }), {
+    preserveScroll: true,
+    onSuccess: () => {
+      if (editingParticipantId.value === participant.id) editingParticipantId.value = null
+    },
+    onError: (errors) => {
+      window.hzNotifyError?.({ message: firstErrorMessage(errors, 'Failed to remove participant.') })
+    },
+    onFinish: () => {
+      removingParticipant.value = false
+    },
+  })
+}
+
 function addWalkIn() {
   if (walkInProcessing.value || !selectedWalkInUserId.value) return
 
@@ -754,6 +786,11 @@ watch(
                     <HorizonSelect v-model="participantAssignments[participant.id]" :options="channelOptions" label="Voice channel" size="sm" />
                     <HorizonButton variant="outline" size="xs" :disabled="saveLayoutProcessing" @click="saveLayout">Save Channel Layout</HorizonButton>
                   </div>
+                  <div v-if="canCancelOperation" class="@min-[48rem]:col-span-3">
+                    <HorizonButton variant="danger" size="xs" :disabled="removingParticipant" @click="askRemoveParticipant(participant)">
+                      Remove from Operation
+                    </HorizonButton>
+                  </div>
                 </div>
               </li>
             </ul>
@@ -872,6 +909,15 @@ watch(
       </div>
     </div>
   </HorizonContainer>
+
+  <HorizonConfirmDialog
+    ref="removeConfirmDialog"
+    title="Remove participant?"
+    :message="participantToRemove ? `Remove ${participantName(participantToRemove)} from the operation roster?` : ''"
+    confirm-label="Remove from Operation"
+    variant="danger"
+    @confirm="confirmRemoveParticipant"
+  />
 
   <HorizonConfirmDialog
     ref="startConfirmDialog"

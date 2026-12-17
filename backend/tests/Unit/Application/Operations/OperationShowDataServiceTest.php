@@ -57,6 +57,7 @@ class OperationShowDataServiceTest extends TestCase
         ]);
 
         $access = Mockery::mock(AccessService::class);
+        $access->shouldReceive('canManageOperation')->once()->andReturn(false);
         $access->shouldReceive('canViewOperationSlots')->once()->andReturn(false);
         $access->shouldReceive('canAssignOperationSlots')->once()->andReturn(false);
         $access->shouldReceive('canManageAfterActionReport')->once()->andReturn(false);
@@ -79,6 +80,7 @@ class OperationShowDataServiceTest extends TestCase
         $this->assertSame(2, $payload['operation']['participants_count']);
         $this->assertSame('AttendedWing', $payload['operation']['after_action_attendance'][0]['rsi_handle']);
         $this->assertFalse($payload['operation']['permissions']['can_view_slots']);
+        $this->assertFalse($payload['operation']['permissions']['can_run']);
         $this->assertFalse($payload['operation']['permissions']['can_manage_aar']);
         $this->assertSame([], $payload['participantsBySlot']);
         $this->assertSame([], $payload['unassignedParticipants']);
@@ -110,6 +112,7 @@ class OperationShowDataServiceTest extends TestCase
         ]);
 
         $access = Mockery::mock(AccessService::class);
+        $access->shouldReceive('canManageOperation')->once()->andReturn(true);
         $access->shouldReceive('canViewOperationSlots')->once()->andReturn(true);
         $access->shouldReceive('canAssignOperationSlots')->once()->andReturn(true);
         $access->shouldReceive('canManageAfterActionReport')->once()->andReturn(true);
@@ -127,6 +130,7 @@ class OperationShowDataServiceTest extends TestCase
         $payload = $service->build($operation->fresh(), $viewer);
 
         $this->assertTrue($payload['operation']['permissions']['can_view_slots']);
+        $this->assertTrue($payload['operation']['permissions']['can_run']);
         $this->assertTrue($payload['operation']['permissions']['can_assign_slots']);
         $this->assertTrue($payload['operation']['permissions']['can_manage_settlement']);
         $this->assertContains('Pilot', collect($payload['participants'])->pluck('slot')->all());

@@ -61,6 +61,67 @@ class OperationSquadronNameAuthorizationTest extends TestCase
         $this->assertSame("{$alpha->name}, {$charlie->name}", Operation::query()->value('squadron_name'));
     }
 
+    public function test_lieutenant_must_choose_squadron_ownership_and_visibility_on_create_and_update(): void
+    {
+        $alpha = $this->squadron('Alpha');
+        $bravo = $this->squadron('Bravo');
+        $lieutenant = $this->squadronLieutenant($alpha);
+        $this->addMembership($lieutenant, $bravo, SquadronMember::ROLE_MEMBER);
+        $apiHeaders = ['Authorization' => 'Bearer '.$lieutenant->createToken('operation-test')->plainTextToken];
+
+        $this->actingAs($lieutenant)
+            ->post(route('operations.storeGlobal'), $this->operationPayload())
+            ->assertSessionHasErrors('squadron_id');
+
+        $this->postJson('/api/v1/operations', $this->operationPayload(), $apiHeaders)
+            ->assertUnprocessable()
+            ->assertJsonValidationErrors('squadron_id');
+
+        $this->post(route('operations.store', $bravo), $this->operationPayload())
+            ->assertForbidden();
+
+        $this->post(route('operations.store', $alpha), $this->operationPayload(['visibility' => 'open']))
+            ->assertSessionHasErrors('visibility');
+
+        $this->assertDatabaseCount('operations', 0);
+
+        $operation = $this->operation($lieutenant, $alpha);
+        $this->put(route('operations.update', $operation), ['visibility' => 'open'])
+            ->assertSessionHasErrors('visibility');
+
+        $this->assertSame('squadron', $operation->fresh()->visibility);
+    }
+
+    public function test_lieutenant_can_only_run_squadron_only_operations_they_command_as_lieutenant(): void
+    {
+        $alpha = $this->squadron('Alpha');
+        $bravo = $this->squadron('Bravo');
+        $lieutenant = $this->squadronLieutenant($alpha);
+        $this->addMembership($lieutenant, $bravo, SquadronMember::ROLE_MEMBER);
+        $apiHeaders = ['Authorization' => 'Bearer '.$lieutenant->createToken('operation-test')->plainTextToken];
+
+        $owned = $this->operation($lieutenant, $alpha, ['status' => 'published']);
+        $other = $this->operation($lieutenant, $bravo, ['status' => 'published']);
+        $open = $this->operation($lieutenant, $alpha, ['status' => 'published', 'visibility' => 'open']);
+        $global = $this->operation($lieutenant, $alpha, ['status' => 'published', 'squadron_id' => null, 'visibility' => 'open']);
+        $participant = $global->participants()->create([
+            'user_id' => User::factory()->create()->id,
+            'attendance_status' => 'signed_up',
+        ]);
+
+        $this->actingAs($lieutenant)->get(route('operations.run', $owned))->assertOk();
+
+        foreach ([$other, $open, $global] as $operation) {
+            $this->get(route('operations.run', $operation))->assertForbidden();
+            $this->post(route('operations.start', $operation))->assertForbidden();
+            $this->postJson("/api/v1/operations/{$operation->id}/start", [], $apiHeaders)->assertForbidden();
+        }
+
+        $this->delete(route('operations.run.participants.destroy', [$global, $participant]))->assertForbidden();
+        $this->put(route('operations.update', $global), ['visibility' => 'squadron'])->assertSessionHasErrors('squadron_id');
+        $this->assertModelExists($participant);
+    }
+
     public function test_unknown_squadron_names_are_rejected(): void
     {
         $alpha = $this->squadron('Alpha');
@@ -274,7 +335,7 @@ class OperationSquadronNameAuthorizationTest extends TestCase
             'starts_at' => now()->addDay()->toDateTimeString(),
             'ends_at' => now()->addDay()->addHour()->toDateTimeString(),
             'operation_type' => 'operation',
-            'visibility' => 'open',
+            'visibility' => 'squadron',
             'operation_strictness' => 'normal',
             'status' => 'draft',
         ], $overrides);
@@ -291,7 +352,7 @@ class OperationSquadronNameAuthorizationTest extends TestCase
             'description' => 'Patrol.',
             'starts_at' => now()->addDay(),
             'ends_at' => now()->addDay()->addHour(),
-            'visibility' => 'open',
+            'visibility' => 'squadron',
             'operation_strictness' => 'normal',
             'status' => 'draft',
         ], $attributes));

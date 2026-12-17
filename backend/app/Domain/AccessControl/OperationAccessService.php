@@ -2,6 +2,8 @@
 
 namespace App\Domain\AccessControl;
 
+use App\Domain\Squadrons\Enums\SquadronMembershipStatus;
+use App\Domain\Squadrons\Enums\SquadronRole;
 use App\Models\Operation;
 use App\Models\Squadron;
 use App\Models\User;
@@ -58,7 +60,12 @@ class OperationAccessService
         }
 
         if (! $squadron) {
-            return $this->shared->atLeast($user, 'lieutenant');
+            // The unscoped create gate also opens the editor; the save still requires an owning squadron.
+            return $this->shared->atLeast($user, 'lieutenant') || $this->requiresLieutenantSquadron($user);
+        }
+
+        if ($this->requiresLieutenantSquadron($user)) {
+            return $this->shared->isSquadronLieutenant($user, $squadron);
         }
 
         if ($this->shared->atLeast($user, 'lieutenant')) {
@@ -87,6 +94,10 @@ class OperationAccessService
 
     public function canDeleteOperation(User $user, Operation $operation): bool
     {
+        if ($operation->isPublished() || $operation->isInProgress()) {
+            return $this->canManageOperation($user, $operation);
+        }
+
         return $this->canUpdateOperation($user, $operation);
     }
 
@@ -121,7 +132,25 @@ class OperationAccessService
 
     public function canManageOperation(User $user, Operation $operation): bool
     {
+        if ($this->requiresLieutenantSquadron($user)) {
+            return $operation->visibility === 'squadron'
+                && $operation->squadron_id
+                && $this->shared->squadronMembershipForId($user, (int) $operation->squadron_id)?->role === SquadronRole::Lieutenant->value
+                && (! $operation->isIdeaDraft() || (int) $operation->created_by === (int) $user->id);
+        }
+
         return $this->canFullyManageOperation($user, $operation);
+    }
+
+    public function requiresLieutenantSquadron(User $user): bool
+    {
+        if ($this->shared->atLeast($user, 'cit')) {
+            return false;
+        }
+
+        return $this->shared->atLeast($user, 'lieutenant')
+            || $user->squadrons->contains(fn (Squadron $squadron) => $squadron->pivot->membership_status === SquadronMembershipStatus::Active->value
+                && $squadron->pivot->role === SquadronRole::Lieutenant->value);
     }
 
     protected function canFullyManageOperation(User $user, Operation $operation): bool

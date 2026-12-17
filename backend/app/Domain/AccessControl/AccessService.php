@@ -232,6 +232,11 @@ class AccessService
         return $this->operations()->canCreateOperation($user, $squadron);
     }
 
+    public function requiresLieutenantSquadron(User $user): bool
+    {
+        return $this->operations()->requiresLieutenantSquadron($user);
+    }
+
     /**
      * Update an existing operation.
      */

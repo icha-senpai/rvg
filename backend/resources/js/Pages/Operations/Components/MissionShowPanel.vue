@@ -136,14 +136,13 @@ const canAddToCalendar = computed(() => {
 
   return !['completed', 'canceled', 'in_progress'].includes(operation.value.status ?? '')
 })
+const canRunOperation = computed(() => operation.value.permissions?.can_run ?? canManageOperation.value)
 const canOpenRunTool = computed(() => {
-  return canManageOperation.value && ['published', 'in_progress'].includes(operation.value.status ?? '')
+  return canRunOperation.value && ['published', 'in_progress'].includes(operation.value.status ?? '')
 })
-const canStartOperation = computed(() => canManageOperation.value && operation.value.status === 'published')
-const canCompleteOperation = computed(() => canManageOperation.value && operation.value.status === 'in_progress')
-const canCancelOperation = computed(() => {
-  return canManageOperation.value && ['published', 'in_progress'].includes(operation.value.status ?? '')
-})
+const canStartOperation = computed(() => canRunOperation.value && operation.value.status === 'published')
+const canCompleteOperation = computed(() => canRunOperation.value && operation.value.status === 'in_progress')
+const canCancelOperation = canOpenRunTool
 
 function operationKindLabel(kind) {
   switch (kind) {
@@ -1020,10 +1019,10 @@ function emitCancelOperation() {
               <p class="text-xs text-text-secondary">{{ creatorRankLabel }}</p>
             </div>
           </div>
-          <div v-if="canManageOperation || canAddToCalendar" class="flex flex-wrap items-center gap-2">
+          <div v-if="canManageOperation || canOpenRunTool || canAddToCalendar" class="flex flex-wrap items-center gap-2">
             <HorizonSelect v-if="canAddToCalendar" v-model="calendarChoice" :options="calendarOptions" aria-label="Add operation to calendar" size="sm" class="min-w-36" />
             <HorizonButton v-if="canManageOperation" variant="ghost" size="sm" :disabled="transitionProcessing" @click="emitEditOperation">Edit Operation</HorizonButton>
-            <a v-if="canManageOperation && canOpenRunTool" :href="route('operations.run', operation.id, Ziggy)" class="hz-btn hz-btn-sm hz-btn-ghost min-h-9 rounded-md">Open Run Tool</a>
+            <a v-if="canOpenRunTool" :href="route('operations.run', operation.id, Ziggy)" class="hz-btn hz-btn-sm hz-btn-ghost min-h-9 rounded-md">Open Run Tool</a>
           </div>
         </section>
 

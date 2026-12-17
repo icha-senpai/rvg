@@ -438,6 +438,57 @@ class OperationRuntimeWebTest extends TestCase
             ->assertSessionHasErrors('participant');
     }
 
+    public function test_manager_can_remove_a_participant_and_lobby_sync_does_not_readd_them(): void
+    {
+        config()->set('services.bot.url', 'http://bot.test/bot');
+        config()->set('services.bot.secret', 'test-secret');
+        config()->set('services.discord.operation_lobby_1_channel_id', '1454413000650788949');
+        Http::fake([
+            'http://bot.test/bot/operations/runtime/sync-lobby' => Http::response([
+                'present_discord_ids' => ['111'],
+            ]),
+        ]);
+
+        $creator = $this->verifiedUser();
+        $member = $this->verifiedUser(['discord_id' => '111']);
+        $operation = $this->publishedOperation($creator, ['status' => 'in_progress']);
+        $otherOperation = $this->publishedOperation($creator);
+        $participant = $operation->participants()->create([
+            'user_id' => $member->id,
+            'attendance_status' => 'signed_up',
+        ]);
+
+        $this->actingAs($member)
+            ->delete(route('operations.run.participants.destroy', [$operation, $participant]))
+            ->assertForbidden();
+
+        $this->actingAs($creator)
+            ->delete(route('operations.run.participants.destroy', [$otherOperation, $participant]))
+            ->assertSessionHasErrors('participant');
+        $this->assertModelExists($participant);
+
+        $this->from(route('operations.run', $operation))
+            ->delete(route('operations.run.participants.destroy', [$operation, $participant]))
+            ->assertRedirect(route('operations.run', $operation))
+            ->assertSessionHas('success', 'Participant removed from the operation.');
+
+        $this->post(route('operations.run.sync', $operation))
+            ->assertSessionHasNoErrors()
+            ->assertSessionHas('success', 'Lobby synced. 0 present, 0 not here.');
+        $this->assertDatabaseMissing('operation_participants', [
+            'operation_id' => $operation->id,
+            'user_id' => $member->id,
+        ]);
+
+        $this->post(route('operations.run.walk-ins.store', $operation), ['user_id' => $member->id])
+            ->assertSessionHasNoErrors();
+        $this->assertSame([], $operation->fresh()->runtime_removed_user_ids);
+        $this->assertDatabaseHas('operation_participants', [
+            'operation_id' => $operation->id,
+            'user_id' => $member->id,
+        ]);
+    }
+
     public function test_run_tool_sync_is_blocked_for_completed_operations(): void
     {
         $creator = $this->verifiedUser();

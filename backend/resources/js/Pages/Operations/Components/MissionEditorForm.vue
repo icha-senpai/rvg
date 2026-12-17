@@ -247,6 +247,7 @@ const allSquadronRecords = computed(() => {
 })
 
 const authUser = computed(() => page.props.auth?.user ?? null)
+const requiresLieutenantSquadron = computed(() => page.props.auth?.operationSquadronOnly === true)
 
 const isDirectorLike = computed(() => {
   return userIsDirectorLike(authUser.value)
@@ -273,6 +274,7 @@ const availableOwnershipSquadrons = computed(() => {
 
   return (authUser.value?.squadrons ?? [])
     .filter((squadron) => !squadron?.pivot?.membership_status || squadron.pivot.membership_status === 'active')
+    .filter((squadron) => !requiresLieutenantSquadron.value || squadron.pivot?.role === 'lieutenant')
     .map((squadron) => ({
       id: squadron.id,
       name: squadron.name,
@@ -304,7 +306,8 @@ const ownershipSquadron = computed(() => {
 
   if (!ownershipId) return null
 
-  return availableOwnershipSquadrons.value.find((squadron) => Number(squadron.id) === ownershipId) ?? null
+  const options = isEdit.value ? squadrons.value : availableOwnershipSquadrons.value
+  return options.find((squadron) => Number(squadron.id) === ownershipId) ?? null
 })
 
 const ownershipLabel = computed(() => {
@@ -534,7 +537,32 @@ async function revealEditorError(errors) {
 
   await nextTick()
   goToEditorSection(section.id)
+  if (requiresLieutenantSquadron.value && (errors.squadron_id || errors.visibility)) {
+    notifyErrorFromErrors({ scope: errors.squadron_id ?? errors.visibility }, undefined, 'Squadron-only operation required')
+  }
   return true
+}
+
+function validateLieutenantScope(ownershipSquadronId) {
+  if (!requiresLieutenantSquadron.value) return true
+
+  let message
+  if (!availableOwnershipSquadrons.value.some(squadron => Number(squadron.id) === ownershipSquadronId)) {
+    message = isEdit.value
+      ? 'Operation Ownership is fixed for this operation. Ask a director to update it.'
+      : "Please change Operation Ownership to a squadron where you're a lieutenant."
+  } else if (form.visibility !== 'squadron') {
+    message = 'Please change Visibility to Squadron Only.'
+  }
+
+  if (!message) return true
+
+  goToEditorSection('details')
+  notifyError({
+    title: 'Squadron-only operation required',
+    message: `LT's can only make squadron-only operations. ${message}`,
+  })
+  return false
 }
 
 const slotWarningDialog = ref(null)
@@ -809,6 +837,7 @@ async function submit(mode) {
   if (form.processing) return
 
   const ownershipSquadronId = currentOwnershipSquadronId.value
+  if (!validateLieutenantScope(ownershipSquadronId)) return
 
   form.squadron_name = normalizeSquadronName(selectedSquadronNames.value)
   form.squadron_id = ownershipSquadronId
@@ -1315,7 +1344,7 @@ function confirmDestroyOperation({ close, text }) {
                   />
 
                   <p class="mt-2 text-xs text-text-muted">
-                    New operations start as global by default. Choose a squadron here only when you want this to become a squadron-owned op.
+                    {{ requiresLieutenantSquadron ? 'Choose a squadron where you are a lieutenant.' : 'New operations start as global by default. Choose a squadron here only when you want this to become a squadron-owned op.' }}
                   </p>
                 </template>
 

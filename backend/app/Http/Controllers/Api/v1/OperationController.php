@@ -136,9 +136,8 @@ class OperationController extends Controller
      */
     public function updateStatus(OperationStatusUpdateRequest $request, Operation $operation)
     {
-        $this->authorize('update', $operation);
-
         $data = $request->validated();
+        $this->authorize($operation->isDraft() && $data['status'] === OperationStatus::Canceled->value ? 'update' : 'manage', $operation);
 
         $updated = $this->service->transition(
             $operation,
@@ -157,7 +156,7 @@ class OperationController extends Controller
      */
     public function start(Request $request, Operation $operation)
     {
-        $this->authorize('update', $operation);
+        $this->authorize('manage', $operation);
 
         $updated = $this->service->transition($operation, OperationStatus::InProgress->value);
 
@@ -171,7 +170,7 @@ class OperationController extends Controller
      */
     public function complete(Request $request, Operation $operation)
     {
-        $this->authorize('update', $operation);
+        $this->authorize('manage', $operation);
 
         $data = $request->validate([
             'outcome' => 'required|in:' . implode(',', CompletionOutcome::values()),
@@ -194,7 +193,7 @@ class OperationController extends Controller
      */
     public function cancel(Request $request, Operation $operation)
     {
-        $this->authorize('update', $operation);
+        $this->authorize($operation->isDraft() ? 'update' : 'manage', $operation);
 
         $data = $request->validate([
             'reason' => 'required|string|max:500',

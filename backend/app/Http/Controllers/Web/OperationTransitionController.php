@@ -35,7 +35,7 @@ class OperationTransitionController extends Controller
      */
     public function publish(Request $request, Operation $operation)
     {
-        $this->authorize('update', $operation);
+        $this->authorize('manage', $operation);
 
         Log::info("🟢 publish() endpoint hit for operation {$operation->id}");
 
@@ -69,7 +69,7 @@ class OperationTransitionController extends Controller
      */
     public function start(Request $request, Operation $operation)
     {
-        $this->authorize('update', $operation);
+        $this->authorize('manage', $operation);
 
         $updated = $this->service->transition($operation, OperationStatus::InProgress->value);
         $channelSyncWarning = null;
@@ -114,7 +114,7 @@ class OperationTransitionController extends Controller
      */
     public function complete(Request $request, Operation $operation)
     {
-        $this->authorize('update', $operation);
+        $this->authorize('manage', $operation);
 
         $data = $request->validate([
             'outcome' => 'required|in:' . implode(',', CompletionOutcome::values()),
@@ -161,7 +161,7 @@ class OperationTransitionController extends Controller
      */
     public function cancel(Request $request, Operation $operation)
     {
-        $this->authorize('update', $operation);
+        $this->authorize($operation->isDraft() ? 'update' : 'manage', $operation);
 
         $data = $request->validate([
             'reason' => 'required|string|max:500',

@@ -65,10 +65,11 @@ function editOperation(record) {
   router.get(route('operations.index'), { edit: record.id })
 }
 
-const canStartOperation = computed(() => canManageOperation.value && operation.value.status === 'published')
-const canCompleteOperation = computed(() => canManageOperation.value && operation.value.status === 'in_progress')
+const canRunOperation = computed(() => operation.value.permissions?.can_run ?? canManageOperation.value)
+const canStartOperation = computed(() => canRunOperation.value && operation.value.status === 'published')
+const canCompleteOperation = computed(() => canRunOperation.value && operation.value.status === 'in_progress')
 const canCancelOperation = computed(() => {
-  return canManageOperation.value && ['published', 'in_progress'].includes(operation.value.status ?? '')
+  return canRunOperation.value && ['published', 'in_progress'].includes(operation.value.status ?? '')
 })
 const startConfirmMessage = computed(() => {
   return operation.value.title

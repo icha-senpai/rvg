@@ -46,7 +46,7 @@ class SquadronMembershipReadService
             return null;
         }
 
-        return Squadron::find($operation->squadron_id);
+        return $operation->squadron;
     }
 
     protected function resolveActiveMembership(User $user, int $squadronId): ?SquadronMember
