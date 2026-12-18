@@ -109,9 +109,9 @@ views expose profile data, and no identity or access reducers change.
 
 | Horizon 1 tables | Horizon 2 disposition |
 | --- | --- |
-| `operations` | `operation` stores scheduled metadata and typed lifecycle, scope, kind, and outcome. The creator and optional owning squadron are independent of additional `operation_audience_squadron` links. The links use IDs rather than CSV squadron names. |
+| `operations` | `operation` stores scheduled metadata, an optional maximum player count, and typed lifecycle, scope, kind, and outcome. The creator and optional owning squadron are independent of additional `operation_audience_squadron` links. The links use IDs rather than CSV squadron names. |
 | `operation_roles` | `operation_role` stores stable role IDs, display metadata, capacity, minimums, required flags, and sort order. The effects of requirements on signup/start remain undecided; the legacy requirements JSON is not ported here. |
-| `operation_participants` | `operation_participant` stores pre-start signup, one optional role ID, notes, and an optional sign-off timestamp. A key derived from operation and user IDs preserves one signup per pair. `slot`, runtime status, and final attendance are not part of this signup row; see the [live roster contract](operations-behavior-map.md#horizon-2-live-roster). |
+| `operation_participants` | `operation_participant` stores pre-start signup, one optional assigned role, separate role preferences, notes, and an optional sign-off timestamp. A key derived from operation and user IDs preserves one signup per pair. Preferences do not fill role slots. `slot`, runtime status, and final attendance are not part of this signup row; see the [live roster contract](operations-behavior-map.md#horizon-2-live-roster). |
 
 All four tables are private, additive, and unseeded. The first Operations
 workflow adds authorized draft creation, publication, and self-signup.
@@ -206,7 +206,9 @@ here. Ping policy and edit-versus-repost behavior remain open in the
 | `squadrons` | `squadron` stores stable IDs, unique names and slugs, lifecycle status, identity and recruiting fields, and the optional Discord routing channel. Operation owners and audience links can reference this ID without changing their existing schema. |
 | `squadron_members` | `squadron_membership` stores one current row per Horizon user across all squadrons, including pending applications and bans. It stores local member, lieutenant, and leader roles separately from global access grants. |
 
-Both tables are private, additive, and unseeded. The active leader membership
+Both tables are private and unseeded. The [first membership workflow](squadron-membership.md)
+adds caller-scoped directory and membership reads, application, approval,
+removal and self-service leaving. The active leader membership
 is the command source; there is no duplicate `leader_id` on the squadron.
 Command assignment reducers check active status for command, enforce one active
 leader and the lieutenant cap, and perform leadership transfers atomically.
@@ -218,8 +220,8 @@ A future import must flag duplicate memberships and disagreements between
 `squadrons.leader_id` and membership roles for review. Do not infer leadership
 from Discord or global roles. Legacy Discord sync health must be rechecked,
 not carried forward as proof that a link works; emblem paths remain deferred
-to media. No memberships are imported and no Discord sync is triggered by
-these reducers.
+to media. Squadron provisioning and audit history remain separate work. No
+memberships are imported and no Discord sync is triggered by these reducers.
 
 ## Promotion Offers
 

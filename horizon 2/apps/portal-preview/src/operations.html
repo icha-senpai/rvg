@@ -1,0 +1,157 @@
+<section id="ops-overview" class="ops-page" hidden>
+  <div class="ops-page-actions">
+    <div id="ops-mode"></div>
+    <a id="ops-create-link" class="op-action op-primary" href="#operations/create"><svg class="op-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v18M3 12h18"></path></svg> Create operation</a>
+  </div>
+  <div class="ops-filters">
+    <div class="ops-segments op-filter-frame" role="group" aria-label="Show operations">
+      <button type="button" data-filter="upcoming" aria-pressed="true">Upcoming</button>
+      <button type="button" data-filter="joined" aria-pressed="false">Joined</button>
+    </div>
+    <label class="ops-search op-filter-frame">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"></circle><path d="m15 15 6 6"></path></svg>
+      <input id="ops-query" type="search" placeholder="Search operations..." aria-label="Search operations">
+    </label>
+    <div class="ops-branches op-filter-frame">
+      <select id="ops-branch" aria-label="Filter by branch">
+        <option value="">All branches</option>
+        <option>Defence</option><option>Industries</option><option>Frontiers</option><option>Lifeline</option>
+      </select>
+      <svg class="op-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"></path></svg>
+    </div>
+  </div>
+  <div id="ops-list" class="ops-list"></div>
+</section>
+
+<section id="ops-details" class="ops-page" hidden></section>
+
+<section id="ops-creator" class="ops-page" hidden>
+  <div class="ops-page-actions">
+    <a class="ops-back" href="#operations">← Operations</a>
+    <span class="ops-preview-note">Preview · changes only affect this page session</span>
+  </div>
+  <form id="op-create-form" class="op-creator">
+    <section class="op-form-panel" aria-labelledby="op-mission">
+      <div class="op-form-label"><h2 id="op-mission">Mission</h2><p>Give your operation a clear objective.</p></div>
+      <div class="op-form-grid op-form-mission">
+        <label class="op-wide">Operation title <input name="title" required maxlength="160" placeholder="Idris Brawl — fully crewed and to the death!"></label>
+        <label>Branch <select name="branch"><option>Defence</option><option>Industries</option><option>Frontiers</option><option>Lifeline</option></select></label>
+        <label>Operation type <select name="kind"><option>Operation</option><option>Squadron training</option><option>Wing training</option><option>Roleplay</option><option>Meeting</option><option>Event</option></select></label>
+      </div>
+    </section>
+    <section class="op-form-panel" aria-labelledby="op-schedule">
+      <div class="op-form-label"><h2 id="op-schedule">When &amp; Where</h2><p>Set the rendezvous and start time.</p></div>
+      <div class="op-form-grid op-form-schedule">
+        <label>Date <input type="date" name="date" required></label>
+        <label>Start time (UTC) <input type="time" name="time" required></label>
+        <label>Starting location <input name="location" maxlength="120" placeholder="New Babbage"></label>
+        <label>Voice lobby <input name="voice" maxlength="120" placeholder="Operation lobby #1"></label>
+        <label>Game version <input name="version" maxlength="32" placeholder="LIVE 5.0"></label>
+      </div>
+    </section>
+    <section class="op-form-panel" aria-labelledby="op-crew">
+      <div class="op-form-label"><h2 id="op-crew">Crew</h2><p>Define who can join.</p></div>
+      <div class="op-form-grid op-form-crew">
+        <label>Maximum players <input type="number" name="capacity" min="1" max="500" value="50" required></label>
+        <label>Difficulty <select name="difficulty"><option>Normal</option><option>Advanced</option><option>Strategic</option><option>Major</option></select></label>
+        <label>Signups close (minutes before start) <input type="number" name="cutoff" min="0" max="10080" value="30" required></label>
+        <label>Visible to rank and above <select disabled><option>Member · not connected</option></select></label>
+        <div class="op-role-field">
+          <label for="op-new-role">Roles</label>
+          <ul id="op-role-chips" class="op-role-chips" aria-label="Operation roles"></ul>
+          <div class="op-add-role">
+            <input id="op-new-role" maxlength="255" placeholder="e.g. Engineer">
+            <button class="op-action" type="button" data-add-role>＋ Add role</button>
+          </div>
+          <small id="op-role-feedback" role="status"></small>
+        </div>
+        <label class="op-check"><input type="checkbox" name="allow-ships"> Allow personal ships</label>
+      </div>
+    </section>
+    <section class="op-form-panel" aria-labelledby="op-briefing">
+      <div class="op-form-label"><h2 id="op-briefing">Briefing</h2><p>Prepare your crew.</p></div>
+      <div class="op-form-grid">
+        <label class="op-wide">Description <textarea name="description" rows="6" maxlength="2000" placeholder="Explain the operation and what the crew should bring."></textarea></label>
+        <label class="op-wide">Important information <textarea name="attention" rows="6" maxlength="1000" placeholder="Add any special instructions."></textarea></label>
+      </div>
+    </section>
+    <section class="op-form-panel" aria-labelledby="op-organisation">
+      <div class="op-form-label"><h2 id="op-organisation">Organisation</h2><p>Optional affiliations. The preview does not read from the organisation directory.</p></div>
+      <div class="op-form-grid">
+        <div class="op-form-field">
+          <label for="op-squadron">Squadron</label>
+          <select id="op-squadron" name="squadron"><option value="">None selected</option><option>Grim Reapers</option><option>Stanton Vanguard</option><option>Pathfinders</option></select>
+        </div>
+        <div class="op-form-field">
+          <label for="op-wing">Wing</label>
+          <select id="op-wing" name="wing"><option value="">None selected</option><option>Defence Wing</option><option>Expedition Wing</option></select>
+        </div>
+        <div class="op-form-field">
+          <label for="op-fleet">Fleet</label>
+          <select id="op-fleet" name="fleet"><option value="">None selected</option><option>Horizon First Fleet</option><option>Reserve Fleet</option></select>
+        </div>
+        <ul id="op-affiliations" class="op-role-chips op-wide" aria-label="Selected affiliations"></ul>
+      </div>
+    </section>
+    <div class="op-form-actions">
+      <div class="op-announce">
+        <label class="op-check"><input type="checkbox" disabled> Announce operation in channel <small>Not connected</small></label>
+        <select aria-label="Discord announcement channel" disabled><option>#Operations</option></select>
+      </div>
+      <div>
+        <button class="op-action" type="button" disabled>Save as template</button>
+        <button class="op-action" type="submit" data-create-action="preview">Preview</button>
+        <button class="op-action op-primary" type="submit">Publish operation</button>
+      </div>
+    </div>
+  </form>
+</section>
+
+<dialog id="op-signup" class="op-dialog" aria-labelledby="op-signup-title">
+  <form id="op-signup-form">
+    <h2 id="op-signup-title">Select your roles</h2>
+    <p>Choose any roles you prefer, or leave them unchecked. Your signup takes one player slot; preferences do not reserve role slots.</p>
+    <fieldset class="op-preferences">
+      <legend class="op-sr-only">Role preferences</legend>
+      <div id="op-signup-roles" class="op-signup-roles"></div>
+    </fieldset>
+    <fieldset id="op-signup-ships" class="op-preferences op-ships" hidden>
+      <legend><img src="./art/personal-ship.png" alt="" width="36" height="36"> Your ship</legend>
+      <p>Select from the sample hangar, or join without a ship.</p>
+      <div class="op-ship-options">
+        <label><input type="radio" name="ship" value="" checked><span>No ship</span></label>
+        <label><input type="radio" name="ship" value="Idris-M"><span>Idris-M</span></label>
+        <label><input type="radio" name="ship" value="Gladius"><span>Gladius</span></label>
+        <label><input type="radio" name="ship" value="Odin"><span>Odin</span></label>
+      </div>
+    </fieldset>
+    <div class="op-dialog-actions">
+      <button type="submit" class="op-action" formmethod="dialog">Cancel</button>
+      <button type="submit" class="op-action op-success">Sign up</button>
+    </div>
+  </form>
+</dialog>
+<dialog id="op-share" class="op-dialog" aria-labelledby="op-share-title">
+  <form method="dialog">
+    <h2 id="op-share-title">Copy operation link</h2>
+    <p>Clipboard access is unavailable. You can select and copy this link manually.</p>
+    <label>Operation link <input id="op-share-url" type="url" readonly autofocus></label>
+    <div class="op-dialog-actions"><button type="submit" class="op-action">Close</button></div>
+  </form>
+</dialog>
+<dialog id="op-connection" class="op-dialog" aria-labelledby="op-connection-title">
+  <form id="op-connection-form" autocomplete="off">
+    <h2 id="op-connection-title">Live Operations connection</h2>
+    <p>Use a SpaceTimeDB database with the Horizon 2 module and a short-lived token for a Horizon member. This preview does not store the token or sign in to Citizen iD for you.</p>
+    <label>Server origin <input name="server" type="url" required placeholder="http://127.0.0.1:3000"></label>
+    <label>Database <input name="database" required spellcheck="false"></label>
+    <label>Access token <input name="token" type="password" required autocomplete="off" spellcheck="false"></label>
+    <p id="op-connection-error" role="status"></p>
+    <div class="op-dialog-actions">
+      <button type="button" class="op-action" data-use-samples>Use samples</button>
+      <button type="submit" class="op-action" formmethod="dialog" formnovalidate>Cancel</button>
+      <button type="submit" class="op-action op-primary">Connect</button>
+    </div>
+  </form>
+</dialog>
+<p id="ops-status" class="op-sr-only" role="status"></p>

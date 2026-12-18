@@ -4,6 +4,7 @@
 #![allow(unused, clippy::all)]
 use spacetimedb_sdk::__codegen::{self as __sdk, __lib, __sats, __ws};
 
+use super::draft_capacity_edit_type::DraftCapacityEdit;
 use super::draft_role_edit_type::DraftRoleEdit;
 use super::draft_text_edit_type::DraftTextEdit;
 use super::draft_time_edit_type::DraftTimeEdit;
@@ -26,6 +27,7 @@ pub struct OperationDraftPatch {
     pub starts_at: Option<__sdk::Timestamp>,
     pub ends_at: Option<DraftTimeEdit>,
     pub rsvp_deadline: Option<DraftTimeEdit>,
+    pub max_players: Option<DraftCapacityEdit>,
     pub visibility: Option<OperationVisibility>,
     pub audience_squadron_ids: Option<Vec<u64>>,
     pub roles: Option<Vec<DraftRoleEdit>>,

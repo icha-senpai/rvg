@@ -38,6 +38,7 @@ pub struct VisibleOperation {
     pub roles: Vec<VisibleOperationRole>,
     pub active_signup_count: u64,
     pub my_signup: Option<OwnOperationSignup>,
+    pub max_players: Option<u32>,
 }
 
 impl __sdk::InModule for VisibleOperation {
@@ -73,6 +74,7 @@ pub struct VisibleOperationCols {
     pub roles: __sdk::__query_builder::Col<VisibleOperation, Vec<VisibleOperationRole>>,
     pub active_signup_count: __sdk::__query_builder::Col<VisibleOperation, u64>,
     pub my_signup: __sdk::__query_builder::Col<VisibleOperation, Option<OwnOperationSignup>>,
+    pub max_players: __sdk::__query_builder::Col<VisibleOperation, Option<u32>>,
 }
 
 impl __sdk::__query_builder::HasCols for VisibleOperation {
@@ -113,6 +115,7 @@ impl __sdk::__query_builder::HasCols for VisibleOperation {
                 "active_signup_count",
             ),
             my_signup: __sdk::__query_builder::Col::new(table_name, "my_signup"),
+            max_players: __sdk::__query_builder::Col::new(table_name, "max_players"),
         }
     }
 }

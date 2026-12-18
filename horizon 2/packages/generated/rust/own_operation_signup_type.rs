@@ -11,6 +11,7 @@ pub struct OwnOperationSignup {
     pub notes: Option<String>,
     pub joined_at: __sdk::Timestamp,
     pub signed_off_at: Option<__sdk::Timestamp>,
+    pub preferred_role_ids: Vec<u64>,
 }
 
 impl __sdk::InModule for OwnOperationSignup {

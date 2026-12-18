@@ -11,6 +11,7 @@
     "lint": "npm run lint --workspace @horizon/web",
     "format": "npm run format --workspace @horizon/web",
     "build": "npm run build --workspace @horizon/web",
+    "portal:build": "node apps/portal-preview/build.mjs",
     "bindings": "node tooling/generate-bindings.mjs",
     "spacetime": "node tooling/spacetime.mjs",
     "desktop:dev": "npm run dev --workspace @horizon/desktop --",

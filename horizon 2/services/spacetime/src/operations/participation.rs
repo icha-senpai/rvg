@@ -3,15 +3,35 @@ use spacetimedb::{CtxDbRead, ReducerContext, Table, Timestamp, reducer};
 use super::reads::OperationActor;
 use super::workflow::{NOT_ACCESSIBLE, optional};
 use super::{
-    Operation, OperationParticipant, OperationStatus, operation, operation_participant,
-    operation_role,
+    Operation, OperationParticipant, OperationRole, OperationStatus, operation,
+    operation_participant, operation_role,
 };
 
 #[reducer]
-fn signup_for_operation(
+pub(super) fn signup_for_operation(
     ctx: &ReducerContext,
     operation_id: u64,
     role_id: Option<u64>,
+    notes: Option<String>,
+) -> Result<(), String> {
+    signup(ctx, operation_id, role_id, None, notes)
+}
+
+#[reducer]
+pub(super) fn signup_for_operation_with_preferences(
+    ctx: &ReducerContext,
+    operation_id: u64,
+    preferred_role_ids: Vec<u64>,
+    notes: Option<String>,
+) -> Result<(), String> {
+    signup(ctx, operation_id, None, Some(preferred_role_ids), notes)
+}
+
+fn signup(
+    ctx: &ReducerContext,
+    operation_id: u64,
+    role_id: Option<u64>,
+    preferences: Option<Vec<u64>>,
     notes: Option<String>,
 ) -> Result<(), String> {
     let (actor, operation) = caller_and_operation(ctx, operation_id)?;
@@ -19,12 +39,21 @@ fn signup_for_operation(
         return Err(NOT_ACCESSIBLE.into());
     }
     let notes = optional(notes, 5000, "signup notes")?;
+    let is_preference_signup = preferences.is_some();
+    // Preference order doesn't assign priority; normalize it for replay checks.
+    let mut preferred_role_ids = preferences.unwrap_or_default();
+    preferred_role_ids.sort_unstable();
+    preferred_role_ids.dedup();
+    let preferred_role_ids = (!preferred_role_ids.is_empty()).then_some(preferred_role_ids);
     let table = ctx.db.operation_participant();
     let existing = table
         .signup_key()
         .find(OperationParticipant::key(operation_id, actor.user_id()));
     if let Some(row) = existing.as_ref().filter(|row| row.signed_off_at.is_none()) {
-        return if row.role_id == role_id && row.notes == notes {
+        return if row.preferred_role_ids == preferred_role_ids
+            && (is_preference_signup || row.role_id == role_id)
+            && row.notes == notes
+        {
             Ok(())
         } else {
             Err("already signed up for this operation".into())
@@ -39,10 +68,25 @@ fn signup_for_operation(
     }) {
         return Err("this signup can no longer be reactivated".into());
     }
+    if let Some(limit) = operation.max_players
+        && table
+            .by_operation_user()
+            .filter(operation_id)
+            .filter(|row| row.signed_off_at.is_none())
+            .take(limit as usize)
+            .count()
+            == limit as usize
+    {
+        return Err("operation is full".into());
+    }
+    for id in preferred_role_ids.iter().flatten() {
+        require_operation_role(ctx, operation_id, *id)?;
+    }
     require_available_role(ctx, operation_id, role_id)?;
     if let Some(row) = existing {
         table.signup_key().update(OperationParticipant {
             role_id,
+            preferred_role_ids,
             notes,
             signed_off_at: None,
             joined_at: ctx.timestamp,
@@ -54,6 +98,7 @@ fn signup_for_operation(
             operation_id,
             actor.user_id(),
             role_id,
+            preferred_role_ids,
             notes,
             ctx.timestamp,
         ));
@@ -62,7 +107,7 @@ fn signup_for_operation(
 }
 
 #[reducer]
-fn leave_operation(
+pub(super) fn leave_operation(
     ctx: &ReducerContext,
     operation_id: u64,
     joined_at: Timestamp,
@@ -98,7 +143,7 @@ fn leave_operation(
 }
 
 #[reducer]
-fn change_operation_signup_role(
+pub(super) fn change_operation_signup_role(
     ctx: &ReducerContext,
     operation_id: u64,
     joined_at: Timestamp,
@@ -181,13 +226,7 @@ fn require_available_role(
     let Some(id) = role_id else {
         return Ok(());
     };
-    let role = ctx
-        .db
-        .operation_role()
-        .id()
-        .find(id)
-        .filter(|row| row.operation_id == operation_id)
-        .ok_or("role is not part of this operation")?;
+    let role = require_operation_role(ctx, operation_id, id)?;
     if let Some(limit) = role.capacity {
         let filled = ctx
             .db
@@ -202,4 +241,17 @@ fn require_available_role(
         }
     }
     Ok(())
+}
+
+fn require_operation_role(
+    ctx: &ReducerContext,
+    operation_id: u64,
+    id: u64,
+) -> Result<OperationRole, String> {
+    ctx.db
+        .operation_role()
+        .id()
+        .find(id)
+        .filter(|row| row.operation_id == operation_id)
+        .ok_or_else(|| "role is not part of this operation".into())
 }

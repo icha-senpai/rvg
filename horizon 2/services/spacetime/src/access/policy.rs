@@ -11,7 +11,9 @@ use super::{
     access_permission__view, access_role, access_role__view, access_role_permission,
     access_role_permission__view, access_user_role, access_user_role__view,
 };
-use crate::command::{command_admiral__view, command_grand_admiral__view, command_wing__view};
+use crate::command::{
+    command_admiral__view, command_grand_admiral__view, command_wing__view, squadron_wing__view,
+};
 use crate::squadrons::{
     SquadronMembershipStatus, SquadronRole, SquadronStatus, squadron__view,
     squadron_membership__view,
@@ -22,7 +24,8 @@ pub(super) const LIEUTENANT_MANAGE: &str = "squadron.lieutenant.manage";
 pub(crate) const OPERATION_CREATE: &str = "operation.create";
 pub(crate) const OPERATION_VIEW: &str = "operation.view";
 pub(crate) const OPERATION_MEMBERS_MANAGE: &str = "operation.members.manage";
-const SQUADRON_MEMBERS_MANAGE: &str = "squadron.members.manage";
+pub(crate) const SQUADRON_VIEW: &str = "squadron.view";
+pub(crate) const SQUADRON_MEMBERS_MANAGE: &str = "squadron.members.manage";
 pub(super) const EARLIEST: Timestamp = Timestamp::UNIX_EPOCH;
 
 const PERMISSIONS: [(&str, &str); 7] = [
@@ -42,7 +45,7 @@ const PERMISSIONS: [(&str, &str); 7] = [
         OPERATION_MEMBERS_MANAGE,
         "Manage operation participants in the assigned command",
     ),
-    ("squadron.view", "Read authorized squadron information"),
+    (SQUADRON_VIEW, "Read authorized squadron information"),
     (
         SQUADRON_MEMBERS_MANAGE,
         "Manage members in the assigned command",
@@ -74,6 +77,67 @@ pub struct MyAccess {
     pub squadron_id: Option<u64>,
     pub squadron_appointment: Option<SquadronRole>,
     pub permissions: Vec<ScopedPermission>,
+}
+
+impl MyAccess {
+    pub(crate) fn has_member_permission(&self, slug: &str) -> bool {
+        self.verified
+            && self.permissions.iter().any(|permission| {
+                permission.slug == slug
+                    && matches!(
+                        permission.scope,
+                        AccessScope::Member | AccessScope::Organization
+                    )
+            })
+    }
+
+    pub(crate) fn permits_in_command(
+        &self,
+        db: &LocalReadOnly,
+        squadron_id: Option<u64>,
+        slug: &str,
+    ) -> bool {
+        if !self.verified {
+            return false;
+        }
+        let mut scopes = self
+            .permissions
+            .iter()
+            .filter(|p| p.slug == slug)
+            .peekable();
+        if scopes.peek().is_none() {
+            return false;
+        }
+        if scopes.clone().any(|p| p.scope == AccessScope::Organization) {
+            return true;
+        }
+        let Some(id) = squadron_id.filter(|id| {
+            db.squadron()
+                .id()
+                .find(*id)
+                .is_some_and(|row| matches!(row.status, SquadronStatus::Active))
+        }) else {
+            return false;
+        };
+        let wing = db
+            .squadron_wing()
+            .squadron_id()
+            .find(id)
+            .and_then(|link| db.command_wing().id().find(link.wing_id));
+        let admiral = wing
+            .as_ref()
+            .and_then(|row| row.admiral_command_id)
+            .and_then(|parent| db.command_admiral().id().find(parent));
+        scopes.any(|permission| match permission.scope {
+            AccessScope::Squadron(scope) => scope == id,
+            AccessScope::Wing(scope) => wing.as_ref().is_some_and(|row| row.id == scope),
+            AccessScope::Admiral(scope) => admiral.as_ref().is_some_and(|row| row.id == scope),
+            AccessScope::GrandAdmiral(scope) => admiral
+                .as_ref()
+                .is_some_and(|row| row.grand_admiral_command_id == Some(scope)),
+            _ => false,
+        })
+    }
 }
 
 #[derive(SpacetimeType)]
@@ -179,6 +243,28 @@ fn bootstrap_access(ctx: &ReducerContext, request: AccessBootstrapRequest) -> Re
     Ok(())
 }
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) fn bootstrap_test_director(ctx: &ReducerContext, user_id: u64) -> Result<(), String> {
+    bootstrap_access(
+        ctx,
+        AccessBootstrapRequest {
+            id: 0,
+            scheduled_at: ScheduleAt::Time(ctx.timestamp),
+            user_id,
+            role: BootstrapAdminRole::Director,
+        },
+    )
+}
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) fn grant_test_role(
+    ctx: &ReducerContext,
+    user_id: u64,
+    role: &builtins::BuiltinRole,
+) -> Result<(), String> {
+    set_access_role(ctx, user_id, role.slug.into(), true)
+}
+
 fn seed_catalog(ctx: &ReducerContext) -> Result<(), String> {
     for (slug, name) in PERMISSIONS {
         if ctx
@@ -215,7 +301,7 @@ fn seed_catalog(ctx: &ReducerContext) -> Result<(), String> {
         for (slug, _) in PERMISSIONS {
             let include = match builtin.scope {
                 AuthorityScope::Organization => true,
-                AuthorityScope::Member => matches!(slug, OPERATION_VIEW | "squadron.view"),
+                AuthorityScope::Member => matches!(slug, OPERATION_VIEW | SQUADRON_VIEW),
                 AuthorityScope::Squadron => matches!(
                     slug,
                     OPERATION_CREATE

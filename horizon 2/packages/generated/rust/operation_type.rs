@@ -34,6 +34,7 @@ pub struct Operation {
     pub cancellation_reason: Option<String>,
     pub created_at: __sdk::Timestamp,
     pub updated_at: __sdk::Timestamp,
+    pub max_players: Option<u32>,
 }
 
 impl __sdk::InModule for Operation {
@@ -66,6 +67,7 @@ pub struct OperationCols {
     pub cancellation_reason: __sdk::__query_builder::Col<Operation, Option<String>>,
     pub created_at: __sdk::__query_builder::Col<Operation, __sdk::Timestamp>,
     pub updated_at: __sdk::__query_builder::Col<Operation, __sdk::Timestamp>,
+    pub max_players: __sdk::__query_builder::Col<Operation, Option<u32>>,
 }
 
 impl __sdk::__query_builder::HasCols for Operation {
@@ -100,6 +102,7 @@ impl __sdk::__query_builder::HasCols for Operation {
             ),
             created_at: __sdk::__query_builder::Col::new(table_name, "created_at"),
             updated_at: __sdk::__query_builder::Col::new(table_name, "updated_at"),
+            max_players: __sdk::__query_builder::Col::new(table_name, "max_players"),
         }
     }
 }

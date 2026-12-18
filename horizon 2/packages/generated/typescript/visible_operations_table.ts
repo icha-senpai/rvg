@@ -54,4 +54,5 @@ export default __t.row({
   get mySignup() {
     return __t.option(OwnOperationSignup).name("my_signup");
   },
+  maxPlayers: __t.option(__t.u32()).name("max_players"),
 });

@@ -35,6 +35,8 @@ import {
 
 // Import all reducer arg schemas
 import AddOperationWalkInReducer from "./add_operation_walk_in_reducer";
+import ApplyToSquadronReducer from "./apply_to_squadron_reducer";
+import ApproveSquadronApplicationReducer from "./approve_squadron_application_reducer";
 import AssignOperationVoiceChannelReducer from "./assign_operation_voice_channel_reducer";
 import CancelOperationReducer from "./cancel_operation_reducer";
 import ChangeOperationSignupRoleReducer from "./change_operation_signup_role_reducer";
@@ -43,7 +45,9 @@ import CreateCommandReducer from "./create_command_reducer";
 import CreateOperationDraftReducer from "./create_operation_draft_reducer";
 import EditOperationDraftReducer from "./edit_operation_draft_reducer";
 import LeaveOperationReducer from "./leave_operation_reducer";
+import LeaveSquadronReducer from "./leave_squadron_reducer";
 import PublishOperationReducer from "./publish_operation_reducer";
+import RemoveSquadronMembershipReducer from "./remove_squadron_membership_reducer";
 import SaveOperationAfterActionReviewReducer from "./save_operation_after_action_review_reducer";
 import SaveOperationSettlementDraftReducer from "./save_operation_settlement_draft_reducer";
 import SaveOperationVoiceLayoutReducer from "./save_operation_voice_layout_reducer";
@@ -52,6 +56,7 @@ import SetCommandAssigneeReducer from "./set_command_assignee_reducer";
 import SetCommandParentReducer from "./set_command_parent_reducer";
 import SetSquadronLieutenantReducer from "./set_squadron_lieutenant_reducer";
 import SignupForOperationReducer from "./signup_for_operation_reducer";
+import SignupForOperationWithPreferencesReducer from "./signup_for_operation_with_preferences_reducer";
 import StartOperationReducer from "./start_operation_reducer";
 import SyncCitizenIdentityReducer from "./sync_citizen_identity_reducer";
 import UpdateOperationRosterMemberReducer from "./update_operation_roster_member_reducer";
@@ -61,9 +66,11 @@ import UpdateOperationRosterMemberReducer from "./update_operation_roster_member
 // Import all table schema definitions
 import AccessCommandDirectoryRow from "./access_command_directory_table";
 import CurrentUserRow from "./current_user_table";
+import ManagedSquadronMembershipsRow from "./managed_squadron_memberships_table";
 import MyAccessRow from "./my_access_table";
 import MyOperationAttendanceRow from "./my_operation_attendance_table";
 import MyOperationParticipationStatsRow from "./my_operation_participation_stats_table";
+import MySquadronMembershipRow from "./my_squadron_membership_table";
 import OperationAfterActionReviewsRow from "./operation_after_action_reviews_table";
 import OperationDraftVersionsRow from "./operation_draft_versions_table";
 import OperationLiveRostersRow from "./operation_live_rosters_table";
@@ -73,6 +80,7 @@ import OperationSettlementDraftsRow from "./operation_settlement_drafts_table";
 import OperationVoiceLayoutsRow from "./operation_voice_layouts_table";
 import SettlementWipeCycleOptionsRow from "./settlement_wipe_cycle_options_table";
 import VisibleOperationsRow from "./visible_operations_table";
+import VisibleSquadronsRow from "./visible_squadrons_table";
 
 /** Type-only namespace exports for generated type groups. */
 
@@ -92,6 +100,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, CurrentUserRow),
+  managedSquadronMemberships: __table({
+    name: 'managed_squadron_memberships',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, ManagedSquadronMembershipsRow),
   myAccess: __table({
     name: 'my_access',
     indexes: [
@@ -113,6 +128,13 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, MyOperationParticipationStatsRow),
+  mySquadronMembership: __table({
+    name: 'my_squadron_membership',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, MySquadronMembershipRow),
   operationAfterActionReviews: __table({
     name: 'operation_after_action_reviews',
     indexes: [
@@ -176,11 +198,20 @@ const tablesSchema = __schema({
     constraints: [
     ],
   }, VisibleOperationsRow),
+  visibleSquadrons: __table({
+    name: 'visible_squadrons',
+    indexes: [
+    ],
+    constraints: [
+    ],
+  }, VisibleSquadronsRow),
 });
 
 /** The schema information for all reducers in this module. This is defined the same way as the reducers would have been defined in the server, except the body of the reducer is omitted in code generation. */
 const reducersSchema = __reducers(
   __reducerSchema("add_operation_walk_in", AddOperationWalkInReducer),
+  __reducerSchema("apply_to_squadron", ApplyToSquadronReducer),
+  __reducerSchema("approve_squadron_application", ApproveSquadronApplicationReducer),
   __reducerSchema("assign_operation_voice_channel", AssignOperationVoiceChannelReducer),
   __reducerSchema("cancel_operation", CancelOperationReducer),
   __reducerSchema("change_operation_signup_role", ChangeOperationSignupRoleReducer),
@@ -189,7 +220,9 @@ const reducersSchema = __reducers(
   __reducerSchema("create_operation_draft", CreateOperationDraftReducer),
   __reducerSchema("edit_operation_draft", EditOperationDraftReducer),
   __reducerSchema("leave_operation", LeaveOperationReducer),
+  __reducerSchema("leave_squadron", LeaveSquadronReducer),
   __reducerSchema("publish_operation", PublishOperationReducer),
+  __reducerSchema("remove_squadron_membership", RemoveSquadronMembershipReducer),
   __reducerSchema("save_operation_after_action_review", SaveOperationAfterActionReviewReducer),
   __reducerSchema("save_operation_settlement_draft", SaveOperationSettlementDraftReducer),
   __reducerSchema("save_operation_voice_layout", SaveOperationVoiceLayoutReducer),
@@ -198,6 +231,7 @@ const reducersSchema = __reducers(
   __reducerSchema("set_command_parent", SetCommandParentReducer),
   __reducerSchema("set_squadron_lieutenant", SetSquadronLieutenantReducer),
   __reducerSchema("signup_for_operation", SignupForOperationReducer),
+  __reducerSchema("signup_for_operation_with_preferences", SignupForOperationWithPreferencesReducer),
   __reducerSchema("start_operation", StartOperationReducer),
   __reducerSchema("sync_citizen_identity", SyncCitizenIdentityReducer),
   __reducerSchema("update_operation_roster_member", UpdateOperationRosterMemberReducer),
@@ -213,12 +247,16 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "access_command_directory": Omit<typeof tablesSchema.schemaType.tables["accessCommandDirectory"], "accessorName"> & { readonly accessorName: "access_command_directory" };
     /** @deprecated Use `currentUser` instead. This alias will be removed in the next major version. */
     readonly "current_user": Omit<typeof tablesSchema.schemaType.tables["currentUser"], "accessorName"> & { readonly accessorName: "current_user" };
+    /** @deprecated Use `managedSquadronMemberships` instead. This alias will be removed in the next major version. */
+    readonly "managed_squadron_memberships": Omit<typeof tablesSchema.schemaType.tables["managedSquadronMemberships"], "accessorName"> & { readonly accessorName: "managed_squadron_memberships" };
     /** @deprecated Use `myAccess` instead. This alias will be removed in the next major version. */
     readonly "my_access": Omit<typeof tablesSchema.schemaType.tables["myAccess"], "accessorName"> & { readonly accessorName: "my_access" };
     /** @deprecated Use `myOperationAttendance` instead. This alias will be removed in the next major version. */
     readonly "my_operation_attendance": Omit<typeof tablesSchema.schemaType.tables["myOperationAttendance"], "accessorName"> & { readonly accessorName: "my_operation_attendance" };
     /** @deprecated Use `myOperationParticipationStats` instead. This alias will be removed in the next major version. */
     readonly "my_operation_participation_stats": Omit<typeof tablesSchema.schemaType.tables["myOperationParticipationStats"], "accessorName"> & { readonly accessorName: "my_operation_participation_stats" };
+    /** @deprecated Use `mySquadronMembership` instead. This alias will be removed in the next major version. */
+    readonly "my_squadron_membership": Omit<typeof tablesSchema.schemaType.tables["mySquadronMembership"], "accessorName"> & { readonly accessorName: "my_squadron_membership" };
     /** @deprecated Use `operationAfterActionReviews` instead. This alias will be removed in the next major version. */
     readonly "operation_after_action_reviews": Omit<typeof tablesSchema.schemaType.tables["operationAfterActionReviews"], "accessorName"> & { readonly accessorName: "operation_after_action_reviews" };
     /** @deprecated Use `operationDraftVersions` instead. This alias will be removed in the next major version. */
@@ -237,6 +275,8 @@ type __SchemaWithTableAccessorAliases = Omit<typeof tablesSchema.schemaType, "ta
     readonly "settlement_wipe_cycle_options": Omit<typeof tablesSchema.schemaType.tables["settlementWipeCycleOptions"], "accessorName"> & { readonly accessorName: "settlement_wipe_cycle_options" };
     /** @deprecated Use `visibleOperations` instead. This alias will be removed in the next major version. */
     readonly "visible_operations": Omit<typeof tablesSchema.schemaType.tables["visibleOperations"], "accessorName"> & { readonly accessorName: "visible_operations" };
+    /** @deprecated Use `visibleSquadrons` instead. This alias will be removed in the next major version. */
+    readonly "visible_squadrons": Omit<typeof tablesSchema.schemaType.tables["visibleSquadrons"], "accessorName"> & { readonly accessorName: "visible_squadrons" };
   };
 };
 
@@ -257,9 +297,11 @@ const REMOTE_MODULE = {
 const tableAccessorAliases = {
   "access_command_directory": "accessCommandDirectory",
   "current_user": "currentUser",
+  "managed_squadron_memberships": "managedSquadronMemberships",
   "my_access": "myAccess",
   "my_operation_attendance": "myOperationAttendance",
   "my_operation_participation_stats": "myOperationParticipationStats",
+  "my_squadron_membership": "mySquadronMembership",
   "operation_after_action_reviews": "operationAfterActionReviews",
   "operation_draft_versions": "operationDraftVersions",
   "operation_live_rosters": "operationLiveRosters",
@@ -269,6 +311,7 @@ const tableAccessorAliases = {
   "operation_voice_layouts": "operationVoiceLayouts",
   "settlement_wipe_cycle_options": "settlementWipeCycleOptions",
   "visible_operations": "visibleOperations",
+  "visible_squadrons": "visibleSquadrons",
 } as const;
 
 function __withTableAccessorAliases<T extends object>(target: T, freeze = false): T {
@@ -295,12 +338,16 @@ export type Tables = __TablesBase & {
   readonly "access_command_directory": __TablesBase["accessCommandDirectory"];
   /** @deprecated Use `currentUser` instead. This alias will be removed in the next major version. */
   readonly "current_user": __TablesBase["currentUser"];
+  /** @deprecated Use `managedSquadronMemberships` instead. This alias will be removed in the next major version. */
+  readonly "managed_squadron_memberships": __TablesBase["managedSquadronMemberships"];
   /** @deprecated Use `myAccess` instead. This alias will be removed in the next major version. */
   readonly "my_access": __TablesBase["myAccess"];
   /** @deprecated Use `myOperationAttendance` instead. This alias will be removed in the next major version. */
   readonly "my_operation_attendance": __TablesBase["myOperationAttendance"];
   /** @deprecated Use `myOperationParticipationStats` instead. This alias will be removed in the next major version. */
   readonly "my_operation_participation_stats": __TablesBase["myOperationParticipationStats"];
+  /** @deprecated Use `mySquadronMembership` instead. This alias will be removed in the next major version. */
+  readonly "my_squadron_membership": __TablesBase["mySquadronMembership"];
   /** @deprecated Use `operationAfterActionReviews` instead. This alias will be removed in the next major version. */
   readonly "operation_after_action_reviews": __TablesBase["operationAfterActionReviews"];
   /** @deprecated Use `operationDraftVersions` instead. This alias will be removed in the next major version. */
@@ -319,6 +366,8 @@ export type Tables = __TablesBase & {
   readonly "settlement_wipe_cycle_options": __TablesBase["settlementWipeCycleOptions"];
   /** @deprecated Use `visibleOperations` instead. This alias will be removed in the next major version. */
   readonly "visible_operations": __TablesBase["visibleOperations"];
+  /** @deprecated Use `visibleSquadrons` instead. This alias will be removed in the next major version. */
+  readonly "visible_squadrons": __TablesBase["visibleSquadrons"];
 };
 
 /** The tables available in this remote SpacetimeDB module. Each table reference doubles as a query builder. */

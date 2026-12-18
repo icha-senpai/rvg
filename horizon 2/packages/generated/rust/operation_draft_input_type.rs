@@ -27,6 +27,7 @@ pub struct OperationDraftInput {
     pub starts_at: __sdk::Timestamp,
     pub ends_at: Option<__sdk::Timestamp>,
     pub rsvp_deadline: Option<__sdk::Timestamp>,
+    pub max_players: Option<u32>,
     pub roles: Vec<OperationDraftRole>,
 }
 

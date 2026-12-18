@@ -1,5 +1,12 @@
 [workspace]
-members = ["services/spacetime", "services/discord", "services/edge", "apps/desktop/src-tauri"]
+members = [
+    "services/spacetime",
+    "services/discord",
+    "services/edge",
+    "apps/desktop/src-tauri",
+    "apps/portal-preview",
+]
+exclude = ["apps/gpui-operations"]
 resolver = "3"
 
 [workspace.package]

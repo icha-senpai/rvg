@@ -2,9 +2,12 @@ mod commands;
 mod policy;
 
 pub(crate) use policy::{
-    AccessScope, MyAccess, OPERATION_CREATE, OPERATION_MEMBERS_MANAGE, OPERATION_VIEW,
-    access_for_sender, is_verified,
+    MyAccess, OPERATION_CREATE, OPERATION_MEMBERS_MANAGE, OPERATION_VIEW, SQUADRON_MEMBERS_MANAGE,
+    SQUADRON_VIEW, access_for_sender, is_verified,
 };
+
+#[cfg(all(test, not(target_arch = "wasm32")))]
+pub(crate) use policy::{bootstrap_test_director, grant_test_role};
 
 use spacetimedb::{Timestamp, table};
 

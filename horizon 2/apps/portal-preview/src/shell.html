@@ -1,0 +1,43 @@
+<a class="skip-link" href="#portal-content">Skip to main content</a>
+<aside class="sidebar">
+  <div class="sidebar-art" aria-hidden="true"></div>
+  <img class="symbol" src="./art/symbol.webp" alt="" width="256" height="208">
+  <button id="nav-toggle" class="nav-toggle" type="button" aria-controls="portal-navigation"
+          aria-expanded="true" aria-label="Collapse navigation">
+    <svg viewBox="0 0 12 16" aria-hidden="true"><path d="m8 3-5 5 5 5"></path></svg>
+  </button>
+  <nav id="portal-navigation" aria-label="Portal">
+    <ul>{{navigation}}</ul>
+  </nav>
+</aside>
+<header class="masthead">
+  <img class="wordmark" src="./art/wordmark.webp" alt="Horizon Interstellar">
+  <div class="platform">
+    <strong id="platform-title">Arrival Platform</strong>
+    <span>Member Portal</span>
+  </div>
+  <div class="account-tools">
+    <details class="inbox" name="portal-menu">
+      <summary aria-label="Inbox, 3 example notifications">
+        <img src="./art/inbox.webp" alt="">
+        <span class="count" aria-hidden="true">3</span>
+      </summary>
+      <div class="menu">
+        <strong>Inbox preview</strong>
+        <ul><li>Welcome to the Arrival Platform</li><li>Operations briefing</li><li>Squadron dispatch</li></ul>
+      </div>
+    </details>
+    <details class="profile" name="portal-menu">
+      <summary aria-label="Preview pilot profile">
+        <img src="./art/avatar.webp" alt="">
+        <span class="profile-name"><strong>Preview_Pilot</strong><small>Director</small></span>
+        <svg viewBox="0 0 16 12" aria-hidden="true"><path d="m2 3 6 6 6-6"></path></svg>
+      </summary>
+      <div class="menu"><strong>Preview profile</strong><p>This is example data, not a signed-in account.</p></div>
+    </details>
+  </div>
+</header>
+<main id="portal-content" tabindex="-1" aria-labelledby="platform-title">
+  <div class="scene" aria-hidden="true"></div>
+  {{operations}}
+</main>

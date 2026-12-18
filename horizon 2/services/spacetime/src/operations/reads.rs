@@ -9,10 +9,8 @@ use super::{
     operation_role__view,
 };
 use crate::access::{
-    AccessScope, MyAccess, OPERATION_CREATE, OPERATION_MEMBERS_MANAGE, OPERATION_VIEW,
-    access_for_sender,
+    MyAccess, OPERATION_CREATE, OPERATION_MEMBERS_MANAGE, OPERATION_VIEW, access_for_sender,
 };
-use crate::command::{command_admiral__view, command_wing__view, squadron_wing__view};
 use crate::squadrons::{SquadronStatus, squadron__view};
 
 pub(super) struct OperationActor(MyAccess);
@@ -29,7 +27,8 @@ impl OperationActor {
     }
 
     pub(super) fn can_manage(&self, db: &LocalReadOnly, owner_squadron_id: Option<u64>) -> bool {
-        self.permitted_in_command(db, owner_squadron_id, OPERATION_CREATE)
+        self.0
+            .permits_in_command(db, owner_squadron_id, OPERATION_CREATE)
     }
 
     pub(super) fn can_manage_roster(
@@ -37,52 +36,14 @@ impl OperationActor {
         db: &LocalReadOnly,
         owner_squadron_id: Option<u64>,
     ) -> bool {
-        self.permitted_in_command(db, owner_squadron_id, OPERATION_MEMBERS_MANAGE)
-    }
-
-    fn permitted_in_command(
-        &self,
-        db: &LocalReadOnly,
-        owner_squadron_id: Option<u64>,
-        slug: &str,
-    ) -> bool {
-        let mut scopes = self.0.permissions.iter().filter(|p| p.slug == slug);
-        if scopes.clone().any(|p| p.scope == AccessScope::Organization) {
-            return true;
-        }
-        let Some(id) = owner_squadron_id.filter(|id| active_squadron(db, *id)) else {
-            return false;
-        };
-        let wing = db
-            .squadron_wing()
-            .squadron_id()
-            .find(id)
-            .and_then(|link| db.command_wing().id().find(link.wing_id));
-        let admiral = wing
-            .as_ref()
-            .and_then(|row| row.admiral_command_id)
-            .and_then(|parent| db.command_admiral().id().find(parent));
-        scopes.any(|permission| match permission.scope {
-            AccessScope::Squadron(squadron) => squadron == id,
-            AccessScope::Wing(command) => wing.as_ref().is_some_and(|row| row.id == command),
-            AccessScope::Admiral(command) => admiral.as_ref().is_some_and(|row| row.id == command),
-            AccessScope::GrandAdmiral(command) => admiral
-                .as_ref()
-                .is_some_and(|row| row.grand_admiral_command_id == Some(command)),
-            _ => false,
-        })
+        self.0
+            .permits_in_command(db, owner_squadron_id, OPERATION_MEMBERS_MANAGE)
     }
 
     // Management access may expose a draft or restricted operation, but does not make
     // the caller eligible to sign up outside the published audience.
     pub(super) fn in_audience(&self, db: &LocalReadOnly, operation: &Operation) -> bool {
-        if !self.0.permissions.iter().any(|permission| {
-            permission.slug == OPERATION_VIEW
-                && matches!(
-                    permission.scope,
-                    AccessScope::Member | AccessScope::Organization
-                )
-        }) {
+        if !self.0.has_member_permission(OPERATION_VIEW) {
             return false;
         }
         match operation.visibility {
@@ -135,6 +96,7 @@ pub struct VisibleOperation {
     pub roles: Vec<VisibleOperationRole>,
     pub active_signup_count: u64,
     pub my_signup: Option<OwnOperationSignup>,
+    pub max_players: Option<u32>,
 }
 
 #[derive(SpacetimeType)]
@@ -156,10 +118,11 @@ pub struct OwnOperationSignup {
     pub notes: Option<String>,
     pub joined_at: Timestamp,
     pub signed_off_at: Option<Timestamp>,
+    pub preferred_role_ids: Vec<u64>,
 }
 
 #[view(accessor = visible_operations, public)]
-fn visible_operations(ctx: &ViewContext) -> Vec<VisibleOperation> {
+pub(super) fn visible_operations(ctx: &ViewContext) -> Vec<VisibleOperation> {
     let db = &ctx.db;
     let Some(actor) = OperationActor::resolve(db, ctx.sender()) else {
         return Vec::new();
@@ -229,6 +192,7 @@ fn project(
             notes: row.notes,
             joined_at: row.joined_at,
             signed_off_at: row.signed_off_at,
+            preferred_role_ids: row.preferred_role_ids.unwrap_or_default(),
         });
     let audience_squadron_ids = can_manage.then(|| {
         db.operation_audience_squadron()
@@ -268,5 +232,6 @@ fn project(
         roles,
         active_signup_count,
         my_signup,
+        max_players: operation.max_players,
     }
 }

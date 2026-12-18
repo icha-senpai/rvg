@@ -21,6 +21,8 @@ pub mod access_scope_type;
 pub mod access_user_role_type;
 pub mod add_operation_walk_in_reducer;
 pub mod admiral_command_type;
+pub mod apply_to_squadron_reducer;
+pub mod approve_squadron_application_reducer;
 pub mod archive_category_type;
 pub mod archive_entry_body_type;
 pub mod archive_entry_category_type;
@@ -48,6 +50,7 @@ pub mod discord_job_effect_type;
 pub mod discord_job_status_type;
 pub mod discord_job_type;
 pub mod discord_voice_channel_provision_type;
+pub mod draft_capacity_edit_type;
 pub mod draft_role_edit_type;
 pub mod draft_text_edit_type;
 pub mod draft_time_edit_type;
@@ -58,6 +61,7 @@ pub mod horizon_user_type;
 pub mod identity_audit_kind_type;
 pub mod identity_audit_type;
 pub mod leave_operation_reducer;
+pub mod leave_squadron_reducer;
 pub mod ledger_account_type;
 pub mod ledger_audit_correlation_type;
 pub mod ledger_audit_details_type;
@@ -89,6 +93,7 @@ pub mod ledger_wipe_cycle_type;
 pub mod ledger_wipe_kind_type;
 pub mod live_roster_member_type;
 pub mod live_roster_signup_type;
+pub mod managed_squadron_memberships_table;
 pub mod media_asset_type;
 pub mod media_attachment_kind_type;
 pub mod media_attachment_type;
@@ -106,6 +111,7 @@ pub mod my_access_table;
 pub mod my_access_type;
 pub mod my_operation_attendance_table;
 pub mod my_operation_participation_stats_table;
+pub mod my_squadron_membership_table;
 pub mod operation_after_action_report_type;
 pub mod operation_after_action_review_type;
 pub mod operation_after_action_reviews_table;
@@ -170,6 +176,7 @@ pub mod promotion_offer_state_type;
 pub mod promotion_offer_type;
 pub mod promotion_pending_offer_type;
 pub mod publish_operation_reducer;
+pub mod remove_squadron_membership_reducer;
 pub mod save_operation_after_action_review_reducer;
 pub mod save_operation_settlement_draft_reducer;
 pub mod save_operation_voice_layout_reducer;
@@ -184,8 +191,11 @@ pub mod settlement_draft_loot_type;
 pub mod settlement_wipe_cycle_option_type;
 pub mod settlement_wipe_cycle_options_table;
 pub mod signup_for_operation_reducer;
+pub mod signup_for_operation_with_preferences_reducer;
+pub mod squadron_directory_entry_type;
 pub mod squadron_membership_status_type;
 pub mod squadron_membership_type;
+pub mod squadron_membership_version_type;
 pub mod squadron_role_type;
 pub mod squadron_status_type;
 pub mod squadron_type;
@@ -226,6 +236,8 @@ pub mod visible_operation_type;
 pub mod visible_operation_voice_layout_type;
 pub mod visible_operations_table;
 pub mod visible_settlement_revision_type;
+pub mod visible_squadron_membership_type;
+pub mod visible_squadrons_table;
 pub mod visible_voice_channel_type;
 pub mod voice_channel_input_type;
 
@@ -244,6 +256,8 @@ pub use access_scope_type::AccessScope;
 pub use access_user_role_type::AccessUserRole;
 pub use add_operation_walk_in_reducer::add_operation_walk_in;
 pub use admiral_command_type::AdmiralCommand;
+pub use apply_to_squadron_reducer::apply_to_squadron;
+pub use approve_squadron_application_reducer::approve_squadron_application;
 pub use archive_category_type::ArchiveCategory;
 pub use archive_entry_body_type::ArchiveEntryBody;
 pub use archive_entry_category_type::ArchiveEntryCategory;
@@ -271,6 +285,7 @@ pub use discord_job_effect_type::DiscordJobEffect;
 pub use discord_job_status_type::DiscordJobStatus;
 pub use discord_job_type::DiscordJob;
 pub use discord_voice_channel_provision_type::DiscordVoiceChannelProvision;
+pub use draft_capacity_edit_type::DraftCapacityEdit;
 pub use draft_role_edit_type::DraftRoleEdit;
 pub use draft_text_edit_type::DraftTextEdit;
 pub use draft_time_edit_type::DraftTimeEdit;
@@ -281,6 +296,7 @@ pub use horizon_user_type::HorizonUser;
 pub use identity_audit_kind_type::IdentityAuditKind;
 pub use identity_audit_type::IdentityAudit;
 pub use leave_operation_reducer::leave_operation;
+pub use leave_squadron_reducer::leave_squadron;
 pub use ledger_account_type::LedgerAccount;
 pub use ledger_audit_correlation_type::LedgerAuditCorrelation;
 pub use ledger_audit_details_type::LedgerAuditDetails;
@@ -312,6 +328,7 @@ pub use ledger_wipe_cycle_type::LedgerWipeCycle;
 pub use ledger_wipe_kind_type::LedgerWipeKind;
 pub use live_roster_member_type::LiveRosterMember;
 pub use live_roster_signup_type::LiveRosterSignup;
+pub use managed_squadron_memberships_table::*;
 pub use media_asset_type::MediaAsset;
 pub use media_attachment_kind_type::MediaAttachmentKind;
 pub use media_attachment_type::MediaAttachment;
@@ -329,6 +346,7 @@ pub use my_access_table::*;
 pub use my_access_type::MyAccess;
 pub use my_operation_attendance_table::*;
 pub use my_operation_participation_stats_table::*;
+pub use my_squadron_membership_table::*;
 pub use operation_after_action_report_type::OperationAfterActionReport;
 pub use operation_after_action_review_type::OperationAfterActionReview;
 pub use operation_after_action_reviews_table::*;
@@ -393,6 +411,7 @@ pub use promotion_offer_state_type::PromotionOfferState;
 pub use promotion_offer_type::PromotionOffer;
 pub use promotion_pending_offer_type::PromotionPendingOffer;
 pub use publish_operation_reducer::publish_operation;
+pub use remove_squadron_membership_reducer::remove_squadron_membership;
 pub use save_operation_after_action_review_reducer::save_operation_after_action_review;
 pub use save_operation_settlement_draft_reducer::save_operation_settlement_draft;
 pub use save_operation_voice_layout_reducer::save_operation_voice_layout;
@@ -407,8 +426,11 @@ pub use settlement_draft_loot_type::SettlementDraftLoot;
 pub use settlement_wipe_cycle_option_type::SettlementWipeCycleOption;
 pub use settlement_wipe_cycle_options_table::*;
 pub use signup_for_operation_reducer::signup_for_operation;
+pub use signup_for_operation_with_preferences_reducer::signup_for_operation_with_preferences;
+pub use squadron_directory_entry_type::SquadronDirectoryEntry;
 pub use squadron_membership_status_type::SquadronMembershipStatus;
 pub use squadron_membership_type::SquadronMembership;
+pub use squadron_membership_version_type::SquadronMembershipVersion;
 pub use squadron_role_type::SquadronRole;
 pub use squadron_status_type::SquadronStatus;
 pub use squadron_type::Squadron;
@@ -449,6 +471,8 @@ pub use visible_operation_type::VisibleOperation;
 pub use visible_operation_voice_layout_type::VisibleOperationVoiceLayout;
 pub use visible_operations_table::*;
 pub use visible_settlement_revision_type::VisibleSettlementRevision;
+pub use visible_squadron_membership_type::VisibleSquadronMembership;
+pub use visible_squadrons_table::*;
 pub use visible_voice_channel_type::VisibleVoiceChannel;
 pub use voice_channel_input_type::VoiceChannelInput;
 
@@ -463,6 +487,14 @@ pub enum Reducer {
     AddOperationWalkIn {
         operation_id: u64,
         user_id: u64,
+    },
+    ApplyToSquadron {
+        squadron_id: u64,
+    },
+    ApproveSquadronApplication {
+        squadron_id: u64,
+        user_id: u64,
+        expected: SquadronMembershipVersion,
     },
     AssignOperationVoiceChannel {
         operation_id: u64,
@@ -502,8 +534,17 @@ pub enum Reducer {
         operation_id: u64,
         joined_at: __sdk::Timestamp,
     },
+    LeaveSquadron {
+        squadron_id: u64,
+        expected: SquadronMembershipVersion,
+    },
     PublishOperation {
         operation_id: u64,
+    },
+    RemoveSquadronMembership {
+        squadron_id: u64,
+        user_id: u64,
+        expected: SquadronMembershipVersion,
     },
     SaveOperationAfterActionReview {
         operation_id: u64,
@@ -546,6 +587,11 @@ pub enum Reducer {
         role_id: Option<u64>,
         notes: Option<String>,
     },
+    SignupForOperationWithPreferences {
+        operation_id: u64,
+        preferred_role_ids: Vec<u64>,
+        notes: Option<String>,
+    },
     StartOperation {
         operation_id: u64,
     },
@@ -567,6 +613,8 @@ impl __sdk::Reducer for Reducer {
     fn reducer_name(&self) -> &'static str {
         match self {
             Reducer::AddOperationWalkIn { .. } => "add_operation_walk_in",
+            Reducer::ApplyToSquadron { .. } => "apply_to_squadron",
+            Reducer::ApproveSquadronApplication { .. } => "approve_squadron_application",
             Reducer::AssignOperationVoiceChannel { .. } => "assign_operation_voice_channel",
             Reducer::CancelOperation { .. } => "cancel_operation",
             Reducer::ChangeOperationSignupRole { .. } => "change_operation_signup_role",
@@ -575,7 +623,9 @@ impl __sdk::Reducer for Reducer {
             Reducer::CreateOperationDraft { .. } => "create_operation_draft",
             Reducer::EditOperationDraft { .. } => "edit_operation_draft",
             Reducer::LeaveOperation { .. } => "leave_operation",
+            Reducer::LeaveSquadron { .. } => "leave_squadron",
             Reducer::PublishOperation { .. } => "publish_operation",
+            Reducer::RemoveSquadronMembership { .. } => "remove_squadron_membership",
             Reducer::SaveOperationAfterActionReview { .. } => "save_operation_after_action_review",
             Reducer::SaveOperationSettlementDraft { .. } => "save_operation_settlement_draft",
             Reducer::SaveOperationVoiceLayout { .. } => "save_operation_voice_layout",
@@ -584,6 +634,9 @@ impl __sdk::Reducer for Reducer {
             Reducer::SetCommandParent { .. } => "set_command_parent",
             Reducer::SetSquadronLieutenant { .. } => "set_squadron_lieutenant",
             Reducer::SignupForOperation { .. } => "signup_for_operation",
+            Reducer::SignupForOperationWithPreferences { .. } => {
+                "signup_for_operation_with_preferences"
+            }
             Reducer::StartOperation { .. } => "start_operation",
             Reducer::SyncCitizenIdentity => "sync_citizen_identity",
             Reducer::UpdateOperationRosterMember { .. } => "update_operation_roster_member",
@@ -593,192 +646,221 @@ impl __sdk::Reducer for Reducer {
     #[allow(clippy::clone_on_copy)]
     fn args_bsatn(&self) -> Result<Vec<u8>, __sats::bsatn::EncodeError> {
         match self {
-            Reducer::AddOperationWalkIn {
+                        Reducer::AddOperationWalkIn{
                 operation_id,
                 user_id,
-            } => __sats::bsatn::to_vec(&add_operation_walk_in_reducer::AddOperationWalkInArgs {
+}             => __sats::bsatn::to_vec(&add_operation_walk_in_reducer::AddOperationWalkInArgs {
                 operation_id: operation_id.clone(),
                 user_id: user_id.clone(),
-            }),
-            Reducer::AssignOperationVoiceChannel {
+}),
+            Reducer::ApplyToSquadron{
+                squadron_id,
+}             => __sats::bsatn::to_vec(&apply_to_squadron_reducer::ApplyToSquadronArgs {
+                squadron_id: squadron_id.clone(),
+}),
+            Reducer::ApproveSquadronApplication{
+                squadron_id,
+                user_id,
+                expected,
+}             => __sats::bsatn::to_vec(&approve_squadron_application_reducer::ApproveSquadronApplicationArgs {
+                squadron_id: squadron_id.clone(),
+                user_id: user_id.clone(),
+                expected: expected.clone(),
+}),
+            Reducer::AssignOperationVoiceChannel{
                 operation_id,
                 user_id,
                 expected_updated_at,
                 channel_id,
-            } => __sats::bsatn::to_vec(
-                &assign_operation_voice_channel_reducer::AssignOperationVoiceChannelArgs {
-                    operation_id: operation_id.clone(),
-                    user_id: user_id.clone(),
-                    expected_updated_at: expected_updated_at.clone(),
-                    channel_id: channel_id.clone(),
-                },
-            ),
-            Reducer::CancelOperation {
+}             => __sats::bsatn::to_vec(&assign_operation_voice_channel_reducer::AssignOperationVoiceChannelArgs {
+                operation_id: operation_id.clone(),
+                user_id: user_id.clone(),
+                expected_updated_at: expected_updated_at.clone(),
+                channel_id: channel_id.clone(),
+}),
+            Reducer::CancelOperation{
                 operation_id,
                 reason,
-            } => __sats::bsatn::to_vec(&cancel_operation_reducer::CancelOperationArgs {
+}             => __sats::bsatn::to_vec(&cancel_operation_reducer::CancelOperationArgs {
                 operation_id: operation_id.clone(),
                 reason: reason.clone(),
-            }),
-            Reducer::ChangeOperationSignupRole {
+}),
+            Reducer::ChangeOperationSignupRole{
                 operation_id,
                 joined_at,
                 expected_role_id,
                 role_id,
-            } => __sats::bsatn::to_vec(
-                &change_operation_signup_role_reducer::ChangeOperationSignupRoleArgs {
-                    operation_id: operation_id.clone(),
-                    joined_at: joined_at.clone(),
-                    expected_role_id: expected_role_id.clone(),
-                    role_id: role_id.clone(),
-                },
-            ),
-            Reducer::CompleteOperation {
+}             => __sats::bsatn::to_vec(&change_operation_signup_role_reducer::ChangeOperationSignupRoleArgs {
+                operation_id: operation_id.clone(),
+                joined_at: joined_at.clone(),
+                expected_role_id: expected_role_id.clone(),
+                role_id: role_id.clone(),
+}),
+            Reducer::CompleteOperation{
                 operation_id,
                 outcome,
-            } => __sats::bsatn::to_vec(&complete_operation_reducer::CompleteOperationArgs {
+}             => __sats::bsatn::to_vec(&complete_operation_reducer::CompleteOperationArgs {
                 operation_id: operation_id.clone(),
                 outcome: outcome.clone(),
-            }),
-            Reducer::CreateCommand { level, slug, name } => {
-                __sats::bsatn::to_vec(&create_command_reducer::CreateCommandArgs {
-                    level: level.clone(),
-                    slug: slug.clone(),
-                    name: name.clone(),
-                })
-            }
-            Reducer::CreateOperationDraft { request_id, input } => {
-                __sats::bsatn::to_vec(&create_operation_draft_reducer::CreateOperationDraftArgs {
-                    request_id: request_id.clone(),
-                    input: input.clone(),
-                })
-            }
-            Reducer::EditOperationDraft {
+}),
+            Reducer::CreateCommand{
+                level,
+                slug,
+                name,
+}             => __sats::bsatn::to_vec(&create_command_reducer::CreateCommandArgs {
+                level: level.clone(),
+                slug: slug.clone(),
+                name: name.clone(),
+}),
+            Reducer::CreateOperationDraft{
+                request_id,
+                input,
+}             => __sats::bsatn::to_vec(&create_operation_draft_reducer::CreateOperationDraftArgs {
+                request_id: request_id.clone(),
+                input: input.clone(),
+}),
+            Reducer::EditOperationDraft{
                 operation_id,
                 expected_updated_at,
                 patch,
-            } => __sats::bsatn::to_vec(&edit_operation_draft_reducer::EditOperationDraftArgs {
+}             => __sats::bsatn::to_vec(&edit_operation_draft_reducer::EditOperationDraftArgs {
                 operation_id: operation_id.clone(),
                 expected_updated_at: expected_updated_at.clone(),
                 patch: patch.clone(),
-            }),
-            Reducer::LeaveOperation {
+}),
+            Reducer::LeaveOperation{
                 operation_id,
                 joined_at,
-            } => __sats::bsatn::to_vec(&leave_operation_reducer::LeaveOperationArgs {
+}             => __sats::bsatn::to_vec(&leave_operation_reducer::LeaveOperationArgs {
                 operation_id: operation_id.clone(),
                 joined_at: joined_at.clone(),
-            }),
-            Reducer::PublishOperation { operation_id } => {
-                __sats::bsatn::to_vec(&publish_operation_reducer::PublishOperationArgs {
-                    operation_id: operation_id.clone(),
-                })
-            }
-            Reducer::SaveOperationAfterActionReview {
+}),
+            Reducer::LeaveSquadron{
+                squadron_id,
+                expected,
+}             => __sats::bsatn::to_vec(&leave_squadron_reducer::LeaveSquadronArgs {
+                squadron_id: squadron_id.clone(),
+                expected: expected.clone(),
+}),
+            Reducer::PublishOperation{
+                operation_id,
+}             => __sats::bsatn::to_vec(&publish_operation_reducer::PublishOperationArgs {
+                operation_id: operation_id.clone(),
+}),
+            Reducer::RemoveSquadronMembership{
+                squadron_id,
+                user_id,
+                expected,
+}             => __sats::bsatn::to_vec(&remove_squadron_membership_reducer::RemoveSquadronMembershipArgs {
+                squadron_id: squadron_id.clone(),
+                user_id: user_id.clone(),
+                expected: expected.clone(),
+}),
+            Reducer::SaveOperationAfterActionReview{
                 operation_id,
                 expected_report_id,
                 body,
                 verdicts,
-            } => __sats::bsatn::to_vec(
-                &save_operation_after_action_review_reducer::SaveOperationAfterActionReviewArgs {
-                    operation_id: operation_id.clone(),
-                    expected_report_id: expected_report_id.clone(),
-                    body: body.clone(),
-                    verdicts: verdicts.clone(),
-                },
-            ),
-            Reducer::SaveOperationSettlementDraft {
+}             => __sats::bsatn::to_vec(&save_operation_after_action_review_reducer::SaveOperationAfterActionReviewArgs {
+                operation_id: operation_id.clone(),
+                expected_report_id: expected_report_id.clone(),
+                body: body.clone(),
+                verdicts: verdicts.clone(),
+}),
+            Reducer::SaveOperationSettlementDraft{
                 operation_id,
                 expected_settlement_id,
                 attendance_report_id,
                 wipe_cycle_id,
                 lines,
-            } => __sats::bsatn::to_vec(
-                &save_operation_settlement_draft_reducer::SaveOperationSettlementDraftArgs {
-                    operation_id: operation_id.clone(),
-                    expected_settlement_id: expected_settlement_id.clone(),
-                    attendance_report_id: attendance_report_id.clone(),
-                    wipe_cycle_id: wipe_cycle_id.clone(),
-                    lines: lines.clone(),
-                },
-            ),
-            Reducer::SaveOperationVoiceLayout {
+}             => __sats::bsatn::to_vec(&save_operation_settlement_draft_reducer::SaveOperationSettlementDraftArgs {
+                operation_id: operation_id.clone(),
+                expected_settlement_id: expected_settlement_id.clone(),
+                attendance_report_id: attendance_report_id.clone(),
+                wipe_cycle_id: wipe_cycle_id.clone(),
+                lines: lines.clone(),
+}),
+            Reducer::SaveOperationVoiceLayout{
                 operation_id,
                 expected_revision,
                 channels,
-            } => __sats::bsatn::to_vec(
-                &save_operation_voice_layout_reducer::SaveOperationVoiceLayoutArgs {
-                    operation_id: operation_id.clone(),
-                    expected_revision: expected_revision.clone(),
-                    channels: channels.clone(),
-                },
-            ),
-            Reducer::SetAccessRole {
+}             => __sats::bsatn::to_vec(&save_operation_voice_layout_reducer::SaveOperationVoiceLayoutArgs {
+                operation_id: operation_id.clone(),
+                expected_revision: expected_revision.clone(),
+                channels: channels.clone(),
+}),
+            Reducer::SetAccessRole{
                 user_id,
                 role_slug,
                 granted,
-            } => __sats::bsatn::to_vec(&set_access_role_reducer::SetAccessRoleArgs {
+}             => __sats::bsatn::to_vec(&set_access_role_reducer::SetAccessRoleArgs {
                 user_id: user_id.clone(),
                 role_slug: role_slug.clone(),
                 granted: granted.clone(),
-            }),
-            Reducer::SetCommandAssignee { scope, user_id } => {
-                __sats::bsatn::to_vec(&set_command_assignee_reducer::SetCommandAssigneeArgs {
-                    scope: scope.clone(),
-                    user_id: user_id.clone(),
-                })
-            }
-            Reducer::SetCommandParent { scope, parent_id } => {
-                __sats::bsatn::to_vec(&set_command_parent_reducer::SetCommandParentArgs {
-                    scope: scope.clone(),
-                    parent_id: parent_id.clone(),
-                })
-            }
-            Reducer::SetSquadronLieutenant {
+}),
+            Reducer::SetCommandAssignee{
+                scope,
+                user_id,
+}             => __sats::bsatn::to_vec(&set_command_assignee_reducer::SetCommandAssigneeArgs {
+                scope: scope.clone(),
+                user_id: user_id.clone(),
+}),
+            Reducer::SetCommandParent{
+                scope,
+                parent_id,
+}             => __sats::bsatn::to_vec(&set_command_parent_reducer::SetCommandParentArgs {
+                scope: scope.clone(),
+                parent_id: parent_id.clone(),
+}),
+            Reducer::SetSquadronLieutenant{
                 squadron_id,
                 user_id,
                 appointed,
-            } => __sats::bsatn::to_vec(
-                &set_squadron_lieutenant_reducer::SetSquadronLieutenantArgs {
-                    squadron_id: squadron_id.clone(),
-                    user_id: user_id.clone(),
-                    appointed: appointed.clone(),
-                },
-            ),
-            Reducer::SignupForOperation {
+}             => __sats::bsatn::to_vec(&set_squadron_lieutenant_reducer::SetSquadronLieutenantArgs {
+                squadron_id: squadron_id.clone(),
+                user_id: user_id.clone(),
+                appointed: appointed.clone(),
+}),
+            Reducer::SignupForOperation{
                 operation_id,
                 role_id,
                 notes,
-            } => __sats::bsatn::to_vec(&signup_for_operation_reducer::SignupForOperationArgs {
+}             => __sats::bsatn::to_vec(&signup_for_operation_reducer::SignupForOperationArgs {
                 operation_id: operation_id.clone(),
                 role_id: role_id.clone(),
                 notes: notes.clone(),
-            }),
-            Reducer::StartOperation { operation_id } => {
-                __sats::bsatn::to_vec(&start_operation_reducer::StartOperationArgs {
-                    operation_id: operation_id.clone(),
-                })
-            }
-            Reducer::SyncCitizenIdentity => {
-                __sats::bsatn::to_vec(&sync_citizen_identity_reducer::SyncCitizenIdentityArgs {})
-            }
-            Reducer::UpdateOperationRosterMember {
+}),
+            Reducer::SignupForOperationWithPreferences{
+                operation_id,
+                preferred_role_ids,
+                notes,
+}             => __sats::bsatn::to_vec(&signup_for_operation_with_preferences_reducer::SignupForOperationWithPreferencesArgs {
+                operation_id: operation_id.clone(),
+                preferred_role_ids: preferred_role_ids.clone(),
+                notes: notes.clone(),
+}),
+            Reducer::StartOperation{
+                operation_id,
+}             => __sats::bsatn::to_vec(&start_operation_reducer::StartOperationArgs {
+                operation_id: operation_id.clone(),
+}),
+            Reducer::SyncCitizenIdentity => __sats::bsatn::to_vec(&sync_citizen_identity_reducer::SyncCitizenIdentityArgs {
+                }),
+Reducer::UpdateOperationRosterMember{
                 operation_id,
                 user_id,
                 expected_updated_at,
                 status,
                 notes,
-            } => __sats::bsatn::to_vec(
-                &update_operation_roster_member_reducer::UpdateOperationRosterMemberArgs {
-                    operation_id: operation_id.clone(),
-                    user_id: user_id.clone(),
-                    expected_updated_at: expected_updated_at.clone(),
-                    status: status.clone(),
-                    notes: notes.clone(),
-                },
-            ),
+}             => __sats::bsatn::to_vec(&update_operation_roster_member_reducer::UpdateOperationRosterMemberArgs {
+                operation_id: operation_id.clone(),
+                user_id: user_id.clone(),
+                expected_updated_at: expected_updated_at.clone(),
+                status: status.clone(),
+                notes: notes.clone(),
+}),
             _ => unreachable!(),
-        }
+}
     }
 }
 
@@ -788,9 +870,11 @@ impl __sdk::Reducer for Reducer {
 pub struct DbUpdate {
     access_command_directory: __sdk::TableUpdate<CommandDirectoryEntry>,
     current_user: __sdk::TableUpdate<CurrentUser>,
+    managed_squadron_memberships: __sdk::TableUpdate<VisibleSquadronMembership>,
     my_access: __sdk::TableUpdate<MyAccess>,
     my_operation_attendance: __sdk::TableUpdate<OwnReviewedOperationAttendance>,
     my_operation_participation_stats: __sdk::TableUpdate<OwnOperationParticipationStats>,
+    my_squadron_membership: __sdk::TableUpdate<VisibleSquadronMembership>,
     operation_after_action_reviews: __sdk::TableUpdate<OperationAfterActionReview>,
     operation_draft_versions: __sdk::TableUpdate<OperationDraftVersion>,
     operation_live_rosters: __sdk::TableUpdate<OperationLiveRoster>,
@@ -800,6 +884,7 @@ pub struct DbUpdate {
     operation_voice_layouts: __sdk::TableUpdate<VisibleOperationVoiceLayout>,
     settlement_wipe_cycle_options: __sdk::TableUpdate<SettlementWipeCycleOption>,
     visible_operations: __sdk::TableUpdate<VisibleOperation>,
+    visible_squadrons: __sdk::TableUpdate<SquadronDirectoryEntry>,
 }
 
 impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
@@ -814,6 +899,9 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "current_user" => db_update
                     .current_user
                     .append(current_user_table::parse_table_update(table_update)?),
+                "managed_squadron_memberships" => db_update.managed_squadron_memberships.append(
+                    managed_squadron_memberships_table::parse_table_update(table_update)?,
+                ),
                 "my_access" => db_update
                     .my_access
                     .append(my_access_table::parse_table_update(table_update)?),
@@ -825,6 +913,9 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                         my_operation_participation_stats_table::parse_table_update(table_update)?,
                     )
                 }
+                "my_squadron_membership" => db_update.my_squadron_membership.append(
+                    my_squadron_membership_table::parse_table_update(table_update)?,
+                ),
                 "operation_after_action_reviews" => {
                     db_update.operation_after_action_reviews.append(
                         operation_after_action_reviews_table::parse_table_update(table_update)?,
@@ -854,6 +945,9 @@ impl TryFrom<__ws::v2::TransactionUpdate> for DbUpdate {
                 "visible_operations" => db_update
                     .visible_operations
                     .append(visible_operations_table::parse_table_update(table_update)?),
+                "visible_squadrons" => db_update
+                    .visible_squadrons
+                    .append(visible_squadrons_table::parse_table_update(table_update)?),
 
                 unknown => {
                     return Err(__sdk::InternalError::unknown_name(
@@ -886,6 +980,12 @@ impl __sdk::DbUpdate for DbUpdate {
         );
         diff.current_user =
             cache.apply_diff_to_table::<CurrentUser>("current_user", &self.current_user);
+        diff.managed_squadron_memberships = cache
+            .apply_diff_to_table::<VisibleSquadronMembership>(
+                "managed_squadron_memberships",
+                &self.managed_squadron_memberships,
+            )
+            .with_updates_by_pk(|row| &row.user_id);
         diff.my_access = cache.apply_diff_to_table::<MyAccess>("my_access", &self.my_access);
         diff.my_operation_attendance = cache.apply_diff_to_table::<OwnReviewedOperationAttendance>(
             "my_operation_attendance",
@@ -896,6 +996,10 @@ impl __sdk::DbUpdate for DbUpdate {
                 "my_operation_participation_stats",
                 &self.my_operation_participation_stats,
             );
+        diff.my_squadron_membership = cache.apply_diff_to_table::<VisibleSquadronMembership>(
+            "my_squadron_membership",
+            &self.my_squadron_membership,
+        );
         diff.operation_after_action_reviews = cache
             .apply_diff_to_table::<OperationAfterActionReview>(
                 "operation_after_action_reviews",
@@ -935,6 +1039,12 @@ impl __sdk::DbUpdate for DbUpdate {
             "visible_operations",
             &self.visible_operations,
         );
+        diff.visible_squadrons = cache
+            .apply_diff_to_table::<SquadronDirectoryEntry>(
+                "visible_squadrons",
+                &self.visible_squadrons,
+            )
+            .with_updates_by_pk(|row| &row.id);
 
         diff
     }
@@ -948,6 +1058,9 @@ impl __sdk::DbUpdate for DbUpdate {
                 "current_user" => db_update
                     .current_user
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "managed_squadron_memberships" => db_update
+                    .managed_squadron_memberships
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "my_access" => db_update
                     .my_access
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
@@ -956,6 +1069,9 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "my_operation_participation_stats" => db_update
                     .my_operation_participation_stats
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "my_squadron_membership" => db_update
+                    .my_squadron_membership
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "operation_after_action_reviews" => db_update
                     .operation_after_action_reviews
@@ -983,6 +1099,9 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 "visible_operations" => db_update
                     .visible_operations
+                    .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
+                "visible_squadrons" => db_update
+                    .visible_squadrons
                     .append(__sdk::parse_row_list_as_inserts(table_rows.rows)?),
                 unknown => {
                     return Err(
@@ -1003,6 +1122,9 @@ impl __sdk::DbUpdate for DbUpdate {
                 "current_user" => db_update
                     .current_user
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "managed_squadron_memberships" => db_update
+                    .managed_squadron_memberships
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "my_access" => db_update
                     .my_access
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
@@ -1011,6 +1133,9 @@ impl __sdk::DbUpdate for DbUpdate {
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "my_operation_participation_stats" => db_update
                     .my_operation_participation_stats
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "my_squadron_membership" => db_update
+                    .my_squadron_membership
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 "operation_after_action_reviews" => db_update
                     .operation_after_action_reviews
@@ -1039,6 +1164,9 @@ impl __sdk::DbUpdate for DbUpdate {
                 "visible_operations" => db_update
                     .visible_operations
                     .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
+                "visible_squadrons" => db_update
+                    .visible_squadrons
+                    .append(__sdk::parse_row_list_as_deletes(table_rows.rows)?),
                 unknown => {
                     return Err(
                         __sdk::InternalError::unknown_name("table", unknown, "QueryRows").into(),
@@ -1056,9 +1184,11 @@ impl __sdk::DbUpdate for DbUpdate {
 pub struct AppliedDiff<'r> {
     access_command_directory: __sdk::TableAppliedDiff<'r, CommandDirectoryEntry>,
     current_user: __sdk::TableAppliedDiff<'r, CurrentUser>,
+    managed_squadron_memberships: __sdk::TableAppliedDiff<'r, VisibleSquadronMembership>,
     my_access: __sdk::TableAppliedDiff<'r, MyAccess>,
     my_operation_attendance: __sdk::TableAppliedDiff<'r, OwnReviewedOperationAttendance>,
     my_operation_participation_stats: __sdk::TableAppliedDiff<'r, OwnOperationParticipationStats>,
+    my_squadron_membership: __sdk::TableAppliedDiff<'r, VisibleSquadronMembership>,
     operation_after_action_reviews: __sdk::TableAppliedDiff<'r, OperationAfterActionReview>,
     operation_draft_versions: __sdk::TableAppliedDiff<'r, OperationDraftVersion>,
     operation_live_rosters: __sdk::TableAppliedDiff<'r, OperationLiveRoster>,
@@ -1068,6 +1198,7 @@ pub struct AppliedDiff<'r> {
     operation_voice_layouts: __sdk::TableAppliedDiff<'r, VisibleOperationVoiceLayout>,
     settlement_wipe_cycle_options: __sdk::TableAppliedDiff<'r, SettlementWipeCycleOption>,
     visible_operations: __sdk::TableAppliedDiff<'r, VisibleOperation>,
+    visible_squadrons: __sdk::TableAppliedDiff<'r, SquadronDirectoryEntry>,
     __unused: std::marker::PhantomData<&'r ()>,
 }
 
@@ -1091,6 +1222,11 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
             &self.current_user,
             event,
         );
+        callbacks.invoke_table_row_callbacks::<VisibleSquadronMembership>(
+            "managed_squadron_memberships",
+            &self.managed_squadron_memberships,
+            event,
+        );
         callbacks.invoke_table_row_callbacks::<MyAccess>("my_access", &self.my_access, event);
         callbacks.invoke_table_row_callbacks::<OwnReviewedOperationAttendance>(
             "my_operation_attendance",
@@ -1100,6 +1236,11 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         callbacks.invoke_table_row_callbacks::<OwnOperationParticipationStats>(
             "my_operation_participation_stats",
             &self.my_operation_participation_stats,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<VisibleSquadronMembership>(
+            "my_squadron_membership",
+            &self.my_squadron_membership,
             event,
         );
         callbacks.invoke_table_row_callbacks::<OperationAfterActionReview>(
@@ -1145,6 +1286,11 @@ impl<'r> __sdk::AppliedDiff<'r> for AppliedDiff<'r> {
         callbacks.invoke_table_row_callbacks::<VisibleOperation>(
             "visible_operations",
             &self.visible_operations,
+            event,
+        );
+        callbacks.invoke_table_row_callbacks::<SquadronDirectoryEntry>(
+            "visible_squadrons",
+            &self.visible_squadrons,
             event,
         );
     }
@@ -1833,9 +1979,11 @@ impl __sdk::SpacetimeModule for RemoteModule {
     fn register_tables(client_cache: &mut __sdk::ClientCache<Self>) {
         access_command_directory_table::register_table(client_cache);
         current_user_table::register_table(client_cache);
+        managed_squadron_memberships_table::register_table(client_cache);
         my_access_table::register_table(client_cache);
         my_operation_attendance_table::register_table(client_cache);
         my_operation_participation_stats_table::register_table(client_cache);
+        my_squadron_membership_table::register_table(client_cache);
         operation_after_action_reviews_table::register_table(client_cache);
         operation_draft_versions_table::register_table(client_cache);
         operation_live_rosters_table::register_table(client_cache);
@@ -1845,13 +1993,16 @@ impl __sdk::SpacetimeModule for RemoteModule {
         operation_voice_layouts_table::register_table(client_cache);
         settlement_wipe_cycle_options_table::register_table(client_cache);
         visible_operations_table::register_table(client_cache);
+        visible_squadrons_table::register_table(client_cache);
     }
     const ALL_TABLE_NAMES: &'static [&'static str] = &[
         "access_command_directory",
         "current_user",
+        "managed_squadron_memberships",
         "my_access",
         "my_operation_attendance",
         "my_operation_participation_stats",
+        "my_squadron_membership",
         "operation_after_action_reviews",
         "operation_draft_versions",
         "operation_live_rosters",
@@ -1861,5 +2012,6 @@ impl __sdk::SpacetimeModule for RemoteModule {
         "operation_voice_layouts",
         "settlement_wipe_cycle_options",
         "visible_operations",
+        "visible_squadrons",
     ];
 }

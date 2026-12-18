@@ -266,6 +266,9 @@ Future reducer/adapter acceptance checklist, after D01-D13 are resolved:
   original result through `visible_operations.draft_request_id` for the
   creator; use a new nonce for a different draft. Creation does not enroll
   the creator as a participant.
+- Drafts can set `max_players` to a positive limit. No limit means unlimited
+  and preserves the behavior of existing operations. Every active signup
+  takes one place; signed-off rows do not count.
 - Organization-level operation authority can manage unowned operations.
   A scoped manager needs `operation.create` in the owning squadron or a
   command above it in the actual assignment chain. The creator's identity
@@ -282,9 +285,16 @@ Future reducer/adapter acceptance checklist, after D01-D13 are resolved:
   an active signup. A role must belong to the operation; an omitted role
   is allowed, and signed-off rows do not fill slots. Null capacity is
   unlimited, zero is closed. Required-role metadata does not gate signup.
+- `signup_for_operation_with_preferences` takes zero or more role IDs from
+  the same operation. Duplicate IDs and order do not change the request.
+  Preferences are not assignments and do not reserve role capacity. The
+  signup takes one player place and remains unassigned until a role is
+  assigned separately. A matching retry still succeeds when the operation
+  is full.
 - `visible_operations` lists accessible drafts, published operations, and
   operations in progress. It publishes role counts, not other members'
-  signups or notes. The caller sees their own signup and managers can
+  signups, preferences, or notes. The caller sees their own signup and
+  preferences, and managers can
   see the configured audience links. The audience flag is not a clock:
   clients must also consider status and deadlines, and the reducer always
   rechecks them against server time.
@@ -297,7 +307,8 @@ Future reducer/adapter acceptance checklist, after D01-D13 are resolved:
   Ownership is fixed. When supplied, the audience and ordered roles are
   replacement lists. Retained role IDs keep their identity; foreign or
   duplicate IDs are rejected. Roles linked to existing signups cannot be
-  removed, and capacity cannot be set below active occupancy.
+  removed (including roles referenced as preferences), and either the player
+  limit or a role capacity cannot be set below its active occupancy.
 - `leave_operation` affects only the caller's signup. Before the RSVP cutoff
   (or with no cutoff) it removes the signup. From cutoff until start it
   retains the signup with a sign-off timestamp and frees the slot. It can

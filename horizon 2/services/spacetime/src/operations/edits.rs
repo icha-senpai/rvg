@@ -7,7 +7,7 @@ use spacetimedb::{
 use super::reads::OperationActor;
 use super::workflow::{
     NOT_ACCESSIBLE, OperationDraftRole, choice, optional, prepare_roles, required,
-    validate_audience, validate_schedule,
+    validate_audience, validate_max_players, validate_schedule,
 };
 use super::{
     Operation, OperationAudienceSquadron, OperationKind, OperationRole, OperationStatus,
@@ -24,6 +24,12 @@ pub enum DraftTextEdit {
 #[derive(SpacetimeType)]
 pub enum DraftTimeEdit {
     Set(Timestamp),
+    Clear,
+}
+
+#[derive(SpacetimeType)]
+pub enum DraftCapacityEdit {
+    Set(u32),
     Clear,
 }
 
@@ -48,6 +54,7 @@ pub struct OperationDraftPatch {
     pub starts_at: Option<Timestamp>,
     pub ends_at: Option<DraftTimeEdit>,
     pub rsvp_deadline: Option<DraftTimeEdit>,
+    pub max_players: Option<DraftCapacityEdit>,
     pub visibility: Option<OperationVisibility>,
     pub audience_squadron_ids: Option<Vec<u64>>,
     pub roles: Option<Vec<DraftRoleEdit>>,
@@ -123,6 +130,26 @@ fn edit_operation_draft(
     row.ends_at = patch_time(patch.ends_at, row.ends_at);
     row.rsvp_deadline = patch_time(patch.rsvp_deadline, row.rsvp_deadline);
     validate_schedule(ctx.timestamp, row.starts_at, row.ends_at, row.rsvp_deadline)?;
+    if let Some(capacity) = patch.max_players {
+        let limit = match capacity {
+            DraftCapacityEdit::Set(limit) => Some(limit),
+            DraftCapacityEdit::Clear => None,
+        };
+        validate_max_players(limit)?;
+        if let Some(limit) = limit
+            && ctx
+                .db
+                .operation_participant()
+                .by_operation_user()
+                .filter(operation_id)
+                .filter(|signup| signup.signed_off_at.is_none())
+                .nth(limit as usize)
+                .is_some()
+        {
+            return Err("maximum players cannot be below its active signups".into());
+        }
+        row.max_players = limit;
+    }
     if let Some(roles) = patch.roles {
         replace_roles(ctx, operation_id, roles)?;
     }
@@ -205,6 +232,9 @@ fn replace_roles(
     {
         if let Some(id) = row.role_id {
             *referenced.entry(id).or_default() += u64::from(row.signed_off_at.is_none());
+        }
+        for id in row.preferred_role_ids.into_iter().flatten() {
+            referenced.entry(id).or_default();
         }
     }
     let replacement = ids

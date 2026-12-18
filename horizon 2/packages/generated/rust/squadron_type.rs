@@ -84,6 +84,7 @@ pub struct SquadronIxCols {
     pub id: __sdk::__query_builder::IxCol<Squadron, u64>,
     pub name: __sdk::__query_builder::IxCol<Squadron, String>,
     pub slug: __sdk::__query_builder::IxCol<Squadron, String>,
+    pub status: __sdk::__query_builder::IxCol<Squadron, SquadronStatus>,
 }
 
 impl __sdk::__query_builder::HasIxCols for Squadron {
@@ -93,6 +94,7 @@ impl __sdk::__query_builder::HasIxCols for Squadron {
             id: __sdk::__query_builder::IxCol::new(table_name, "id"),
             name: __sdk::__query_builder::IxCol::new(table_name, "name"),
             slug: __sdk::__query_builder::IxCol::new(table_name, "slug"),
+            status: __sdk::__query_builder::IxCol::new(table_name, "status"),
         }
     }
 }

@@ -15,6 +15,7 @@ pub struct OperationParticipant {
     pub joined_at: __sdk::Timestamp,
     pub updated_at: __sdk::Timestamp,
     pub signed_off_at: Option<__sdk::Timestamp>,
+    pub preferred_role_ids: Option<Vec<u64>>,
 }
 
 impl __sdk::InModule for OperationParticipant {
@@ -33,6 +34,7 @@ pub struct OperationParticipantCols {
     pub joined_at: __sdk::__query_builder::Col<OperationParticipant, __sdk::Timestamp>,
     pub updated_at: __sdk::__query_builder::Col<OperationParticipant, __sdk::Timestamp>,
     pub signed_off_at: __sdk::__query_builder::Col<OperationParticipant, Option<__sdk::Timestamp>>,
+    pub preferred_role_ids: __sdk::__query_builder::Col<OperationParticipant, Option<Vec<u64>>>,
 }
 
 impl __sdk::__query_builder::HasCols for OperationParticipant {
@@ -47,6 +49,7 @@ impl __sdk::__query_builder::HasCols for OperationParticipant {
             joined_at: __sdk::__query_builder::Col::new(table_name, "joined_at"),
             updated_at: __sdk::__query_builder::Col::new(table_name, "updated_at"),
             signed_off_at: __sdk::__query_builder::Col::new(table_name, "signed_off_at"),
+            preferred_role_ids: __sdk::__query_builder::Col::new(table_name, "preferred_role_ids"),
         }
     }
 }

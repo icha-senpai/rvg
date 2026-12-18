@@ -40,6 +40,7 @@ pub struct OperationDraftInput {
     pub starts_at: Timestamp,
     pub ends_at: Option<Timestamp>,
     pub rsvp_deadline: Option<Timestamp>,
+    pub max_players: Option<u32>,
     pub roles: Vec<OperationDraftRole>,
 }
 
@@ -54,7 +55,7 @@ pub struct OperationDraftRole {
 }
 
 #[reducer]
-fn create_operation_draft(
+pub(super) fn create_operation_draft(
     ctx: &ReducerContext,
     request_id: u64,
     input: OperationDraftInput,
@@ -95,6 +96,7 @@ fn create_operation_draft(
         input.ends_at,
         input.rsvp_deadline,
     )?;
+    validate_max_players(input.max_players)?;
     let operation = Operation {
         id: 0,
         creator_user_id: actor.user_id(),
@@ -126,6 +128,7 @@ fn create_operation_draft(
         cancellation_reason: None,
         created_at: ctx.timestamp,
         updated_at: ctx.timestamp,
+        max_players: input.max_players,
     };
     let roles = prepare_roles(input.roles, ctx.timestamp)?;
     let operation = ctx.db.operation().insert(operation);
@@ -154,7 +157,7 @@ fn create_operation_draft(
 }
 
 #[reducer]
-fn publish_operation(ctx: &ReducerContext, operation_id: u64) -> Result<(), String> {
+pub(super) fn publish_operation(ctx: &ReducerContext, operation_id: u64) -> Result<(), String> {
     let db = ctx.db_read_only();
     let actor = OperationActor::resolve(db, ctx.sender()).ok_or(NOT_ACCESSIBLE)?;
     let operation = ctx
@@ -185,6 +188,13 @@ fn publish_operation(ctx: &ReducerContext, operation_id: u64) -> Result<(), Stri
         updated_at: ctx.timestamp,
         ..operation
     });
+    Ok(())
+}
+
+pub(super) fn validate_max_players(max_players: Option<u32>) -> Result<(), String> {
+    if max_players == Some(0) {
+        return Err("maximum players must be at least one".into());
+    }
     Ok(())
 }
 

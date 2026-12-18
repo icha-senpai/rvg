@@ -11,6 +11,9 @@ mod templates;
 mod voice;
 mod workflow;
 
+#[cfg(all(test, not(target_arch = "wasm32")))]
+mod tests;
+
 use spacetimedb::{SpacetimeType, Timestamp, table};
 
 #[derive(SpacetimeType, Clone, Copy, PartialEq, Eq)]
@@ -73,6 +76,8 @@ pub struct Operation {
     pub cancellation_reason: Option<String>,
     pub created_at: Timestamp,
     pub updated_at: Timestamp,
+    #[default(None)]
+    pub max_players: Option<u32>,
 }
 
 // These are additional audience squadrons, not owners or grants of command.
@@ -127,6 +132,8 @@ pub struct OperationParticipant {
     pub joined_at: Timestamp,
     pub updated_at: Timestamp,
     pub signed_off_at: Option<Timestamp>,
+    #[default(None)]
+    pub preferred_role_ids: Option<Vec<u64>>,
 }
 
 impl OperationParticipant {
@@ -134,6 +141,7 @@ impl OperationParticipant {
         operation_id: u64,
         user_id: u64,
         role_id: Option<u64>,
+        preferred_role_ids: Option<Vec<u64>>,
         notes: Option<String>,
         joined_at: Timestamp,
     ) -> Self {
@@ -146,6 +154,7 @@ impl OperationParticipant {
             joined_at,
             updated_at: joined_at,
             signed_off_at: None,
+            preferred_role_ids,
         }
     }
 

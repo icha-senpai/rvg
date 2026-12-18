@@ -1,17 +1,24 @@
 # Horizon 2
 
-The separately scaffolded Horizon Interstellar rebuild. The supplied foundation specification is preserved in [docs/architecture/foundation-design-spec.md](docs/architecture/foundation-design-spec.md). Horizon 1 remains the behavioral reference in the parent repository.
+Horizon 2 is the separate Horizon Interstellar rebuild. The [foundation specification](docs/architecture/foundation-design-spec.md) describes the architecture, and Horizon 1 remains the behavioral reference in the parent repository.
 
-The first source-backed workflow review is in [docs/domains/operations-behavior-map.md](docs/domains/operations-behavior-map.md). It records Horizon 1 operation behavior, test references, and decisions to resolve before implementation; it is not an implemented Horizon 2 feature.
+The [Operations behavior map](docs/domains/operations-behavior-map.md) records Horizon 1 behavior and documents the [implemented Horizon 2 workflows](docs/domains/operations-behavior-map.md#horizon-2-first-backend-slice), including intentional differences.
+
+The [squadron membership workflow](docs/domains/squadron-membership.md) describes applications, approvals, removal, and their effect on Operations access.
 
 The [Horizon 1 schema migration map](docs/domains/horizon-1-schema-map.md) tracks which Laravel tables are replaced, ported, deferred, or retired. A schema port does not import existing rows.
 
-Citizen iD discovery is in [docs/domains/citizenid-identity-research.md](docs/domains/citizenid-identity-research.md). It records the current public OAuth/OIDC, RSI claim, Discord claim, and integration constraints before any auth implementation.
+The [Citizen iD research notes](docs/domains/citizenid-identity-research.md) record the OAuth/OIDC, RSI and Discord claim constraints that informed the staging sign-in proof.
 
-## Installed foundation
+The [SpaceTimeDB release map](docs/architecture/spacetimedb-release-map.md) tracks changes from June 2026 through 2.18; the [Horizon field guide](docs/architecture/spacetimedb-field-guide.md) explains what to apply, test, or defer.
 
-- `apps/web`: Svelte 5, SvelteKit, TypeScript, Vite, static adapter, and vanilla CSS. TipTap core, ProseMirror, and StarterKit are installed for a future Horizon editor wrapper.
-- `services/spacetime`: Rust SpaceTimeDB 2.18.0 module with Citizen iD identity sync and private schema-only storage for access control, operations, Discord orchestration, squadrons, promotions, media, ledger, UEX, and Archive. Access grants are not seeded or used for authorization yet.
+## Current implementation
+
+- `apps/web`: Client-only Svelte 5 and SvelteKit app with TypeScript, Vite, the static adapter, and vanilla CSS. The current UI is a Citizen iD staging sign-in and account view with SpaceTimeDB connection recovery. It does not yet expose the Operations or access-management workflows. TipTap core, ProseMirror, and StarterKit are installed for a future editor wrapper.
+- `apps/portal-preview`: Separate Rust/WASM experiment for the Penpot Arrival Platform and Operations designs. The list, details, signup and sign-off can connect to SpaceTimeDB with a member token; the Creator and ship picker are sample-only. It does not replace `apps/web` or implement Citizen iD sign-in. See [preview setup](apps/portal-preview/README.md).
+- `apps/gpui-operations`: Shared [GPUI portal preview](apps/gpui-operations/README.md) for Windows and browser WASM, recreating Arrival and the Operations overview, details, signup, and sample Creator. It uses the existing SpaceTimeDB signup contract and does not replace either frontend.
+- `services/spacetime`: Rust SpaceTimeDB 2.18.0 module. Citizen iD sync does not grant Horizon roles. The database owner explicitly bootstraps access; reducers enforce role grants, scoped permissions, and command assignments. The Operations backend implements drafts, publication, signup changes, lifecycle transitions, live rosters, voice layouts, after-action review, statistics, and settlement drafts. Settlement drafts do not post payouts, and the voice layout does not provision Discord channels. Other domains, including promotions, media, ledger transfers, UEX, and Archive, still have storage without end-to-end workflows.
+- `services/edge`: Same-origin token exchange bridge for Citizen iD staging sign-in. Vite proxies `/auth/token` to it; a static deployment needs an equivalent reverse-proxy route.
 - `services/discord`: Rust executable with Twilight Gateway/HTTP/model, Tokio, tracing, and the SpaceTimeDB SDK. It compiles the generated Rust bindings; running it currently only reports that the scaffold is ready.
 - `apps/desktop`: Tauri 2 shell using the same built Svelte UI.
 - `packages/generated`: generated TypeScript and Rust SpaceTimeDB bindings. Never edit these by hand.
@@ -47,7 +54,7 @@ Windows desktop builds require Visual Studio C++ build tools and the WebView2 ru
 npm run dev
 ```
 
-The initial route is a minimal Horizon 2 placeholder at `http://127.0.0.1:5173`. Penpot artwork and UI design are not implemented yet. The web app is a client-only static shell; Horizon domain behavior will live in SpaceTimeDB reducers.
+The dev server listens at `http://127.0.0.1:5173`. The initial route shows the Citizen iD staging UI; opening it locally does not replace the configured staging origin for sign-in. For the staging setup and verification commands, see [AGENTS.md](AGENTS.md#citizen-id-staging-identity-proof-verification-notes).
 
 For Citizen iD testing at `https://horizon.ichaa.dev`, build with
 `PUBLIC_SPACETIME_URI=wss://horizon.ichaa.dev` and
@@ -86,10 +93,11 @@ npm run lint
 npm run build
 cargo fmt --all --check
 cargo clippy --workspace --all-targets -- -D warnings
+cargo test --locked -p horizon-spacetime
 cargo test -p horizon-discord -p horizon-desktop --all-targets
 ```
 
-`npm run format` formats the web source. Regenerate bindings whenever the module schema or reducer signatures change. The SpaceTimeDB module is verified by its WASM build: its runtime imports cannot link into a native Windows test executable. Reducer integration tests must execute in a SpaceTimeDB host; native unit tests can cover pure domain functions when those exist. Domain tests and E2E workflows will be added with their implementation; the initial native test harnesses contain zero tests.
+`npm run format` formats the web source. Regenerate bindings whenever the module schema or reducer signatures change. The native SpaceTimeDB `test-utils` harness runs the [Operations tests](services/spacetime/src/operations/tests.rs) and claims unit tests without a server. Keep the WASM build and host-level tests for publication, authentication, subscriptions, recovery, and concurrent requests. Playwright covers the [staging identity flow](apps/web/tests/citizen-id-auth.spec.ts); the [portal verification steps](apps/portal-preview/README.md#connect-live-operations) exercise live updates and reconnect in two windows.
 
 ## Local artifact cleanup
 
@@ -97,17 +105,41 @@ Automatic deployment backups and retained rollback copies are disabled by Boss's
 
 From the parent `dev2` folder, run `powershell -NoProfile -ExecutionPolicy Bypass -File cleanup-local-artifacts.ps1` to preview known disposable files. Add `-Apply` to remove them without saving a cleanup report. The helper protects live `.runtime/citizenid-auth` data, credentials, current builds/bindings, dependencies, uploads, service logs and claims-harness source. It rejects linked or active paths. Only generated claims-test build output, duplicate old bindings, probes and browser reports are removed.
 
+### Central Rust build cache on Windows
+
+Set the Windows user environment variable `CARGO_BUILD_BUILD_DIR` to
+`C:/Rust/build/{workspace-path-hash}` to put Cargo's intermediate files in one
+place, partitioned by workspace or checkout. Reopen terminals and build tools
+after changing it. This uses Cargo's `build.build-dir` setting, not
+`CARGO_TARGET_DIR`: final executables and WASM stay at their existing paths.
+Older Cargo versions without `build.build-dir` may ignore it. Store only
+Cargo intermediate artifacts in `C:\Rust\build`, never database data.
+
+From `horizon 2`, install the helper once if you want to run it from anywhere:
+
+```powershell
+Copy-Item -LiteralPath .\tooling\clean-rust-build-cache.ps1 -Destination C:\Rust\clean-build-cache.ps1
+```
+
+Run `C:\Rust\clean-build-cache.ps1` to preview, or
+`C:\Rust\clean-build-cache.ps1 -OlderThanDays 7 -Apply` to remove older caches.
+You can also run the project copy directly.
+
+Omit `-OlderThanDays` to include every recognized cache. `-Apply` removes
+only tagged Cargo caches in the dedicated directory and makes the next build
+recompile those intermediates. It does not touch local `target` outputs,
+Cargo's downloads, or Rust toolchains. Stop active builds before cleaning.
+To go back to project-local build caches, remove the user environment variable.
+
 ## Next Integration Steps
 
-The install is not the foundation definition of done. These are still outstanding:
+The staging identity proof and Operations backend are not yet a complete product. These are still outstanding:
 
-- Citizen iD/OIDC registration, authenticated SpaceTimeDB connection, and the identity/authorization proof.
-- Discord application credentials, account mapping, gateway connection, interaction handling, and durable jobs.
-- R2 account/bucket configuration and signed uploads. The optional Axum edge service is deferred until a concrete trusted HTTP integration needs it.
-- Penpot source assets, tokens, UI primitives, and the operation vertical slice.
-- PWA manifest, actual Horizon icons, shell caching, reconnection, install testing, and push notifications. SvelteKit provides native service-worker support; a PWA dependency is not needed at this stage.
+- Production Citizen iD registration and endpoints, the deployed `/auth/token` route, and desktop CSP updates for production endpoints. The desktop CSP permits only the local SpaceTimeDB endpoint.
+- Penpot assets, design tokens, and UI primitives; wire the Operations and access-management screens to the existing reducers and views.
+- Live Discord account mapping, gateway and interaction handling, and a worker for durable Discord jobs.
+- Settlement finalization and payout posting, plus R2 configuration and signed uploads.
+- PWA manifest, Horizon icons, shell caching, install testing, and push notifications. Browser connection recovery is already implemented.
 - CI enforcement and generated-binding drift checks when CI is established.
-- Production endpoints and desktop CSP updates for those endpoints. The current desktop CSP permits only the local SpaceTimeDB endpoint.
-- Replace the scaffold's Svelte/Tauri icons before distribution.
 
-Environment examples document the upcoming connection settings. They are not consumed by live integrations yet. Keep credentials out of committed files.
+Keep credentials out of committed files.

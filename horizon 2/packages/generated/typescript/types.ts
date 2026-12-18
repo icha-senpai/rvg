@@ -376,6 +376,13 @@ export const DiscordVoiceChannelProvision = __t.object("DiscordVoiceChannelProvi
 });
 export type DiscordVoiceChannelProvision = __Infer<typeof DiscordVoiceChannelProvision>;
 
+// The tagged union or sum type for the algebraic type `DraftCapacityEdit`.
+export const DraftCapacityEdit = __t.enum("DraftCapacityEdit", {
+  Set: __t.u32(),
+  Clear: __t.unit(),
+});
+export type DraftCapacityEdit = __Infer<typeof DraftCapacityEdit>;
+
 export const DraftRoleEdit = __t.object("DraftRoleEdit", {
   id: __t.option(__t.u64()),
   get role() {
@@ -1044,6 +1051,7 @@ export const Operation = __t.object("Operation", {
   cancellationReason: __t.option(__t.string()),
   createdAt: __t.timestamp(),
   updatedAt: __t.timestamp(),
+  maxPlayers: __t.option(__t.u32()),
 });
 export type Operation = __Infer<typeof Operation>;
 
@@ -1122,6 +1130,7 @@ export const OperationDraftInput = __t.object("OperationDraftInput", {
   startsAt: __t.timestamp(),
   endsAt: __t.option(__t.timestamp()),
   rsvpDeadline: __t.option(__t.timestamp()),
+  maxPlayers: __t.option(__t.u32()),
   get roles() {
     return __t.array(OperationDraftRole);
   },
@@ -1163,6 +1172,9 @@ export const OperationDraftPatch = __t.object("OperationDraftPatch", {
   },
   get rsvpDeadline() {
     return __t.option(DraftTimeEdit);
+  },
+  get maxPlayers() {
+    return __t.option(DraftCapacityEdit);
   },
   get visibility() {
     return __t.option(OperationVisibility);
@@ -1243,6 +1255,7 @@ export const OperationParticipant = __t.object("OperationParticipant", {
   joinedAt: __t.timestamp(),
   updatedAt: __t.timestamp(),
   signedOffAt: __t.option(__t.timestamp()),
+  preferredRoleIds: __t.option(__t.array(__t.u64())),
 });
 export type OperationParticipant = __Infer<typeof OperationParticipant>;
 
@@ -1588,6 +1601,7 @@ export const OwnOperationSignup = __t.object("OwnOperationSignup", {
   notes: __t.option(__t.string()),
   joinedAt: __t.timestamp(),
   signedOffAt: __t.option(__t.timestamp()),
+  preferredRoleIds: __t.array(__t.u64()),
 });
 export type OwnOperationSignup = __Infer<typeof OwnOperationSignup>;
 
@@ -1714,6 +1728,16 @@ export const Squadron = __t.object("Squadron", {
 });
 export type Squadron = __Infer<typeof Squadron>;
 
+export const SquadronDirectoryEntry = __t.object("SquadronDirectoryEntry", {
+  id: __t.u64(),
+  slug: __t.string(),
+  name: __t.string(),
+  branch: __t.option(__t.string()),
+  recruiting: __t.bool(),
+  canManageMembers: __t.bool(),
+});
+export type SquadronDirectoryEntry = __Infer<typeof SquadronDirectoryEntry>;
+
 export const SquadronMembership = __t.object("SquadronMembership", {
   userId: __t.u64(),
   squadronId: __t.u64(),
@@ -1736,6 +1760,14 @@ export const SquadronMembershipStatus = __t.enum("SquadronMembershipStatus", {
   Banned: __t.unit(),
 });
 export type SquadronMembershipStatus = __Infer<typeof SquadronMembershipStatus>;
+
+export const SquadronMembershipVersion = __t.object("SquadronMembershipVersion", {
+  get status() {
+    return SquadronMembershipStatus;
+  },
+  updatedAt: __t.timestamp(),
+});
+export type SquadronMembershipVersion = __Infer<typeof SquadronMembershipVersion>;
 
 // The tagged union or sum type for the algebraic type `SquadronRole`.
 export const SquadronRole = __t.enum("SquadronRole", {
@@ -2191,6 +2223,7 @@ export const VisibleOperation = __t.object("VisibleOperation", {
   get mySignup() {
     return __t.option(OwnOperationSignup);
   },
+  maxPlayers: __t.option(__t.u32()),
 });
 export type VisibleOperation = __Infer<typeof VisibleOperation>;
 
@@ -2252,6 +2285,21 @@ export const VisibleSettlementRevision = __t.object("VisibleSettlementRevision",
   },
 });
 export type VisibleSettlementRevision = __Infer<typeof VisibleSettlementRevision>;
+
+export const VisibleSquadronMembership = __t.object("VisibleSquadronMembership", {
+  userId: __t.u64(),
+  squadronId: __t.u64(),
+  displayName: __t.option(__t.string()),
+  get role() {
+    return SquadronRole;
+  },
+  createdAt: __t.timestamp(),
+  joinedAt: __t.option(__t.timestamp()),
+  get version() {
+    return SquadronMembershipVersion;
+  },
+});
+export type VisibleSquadronMembership = __Infer<typeof VisibleSquadronMembership>;
 
 export const VisibleVoiceChannel = __t.object("VisibleVoiceChannel", {
   id: __t.u64(),

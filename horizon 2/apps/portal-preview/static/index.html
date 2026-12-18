@@ -1,0 +1,22 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>Arrival Platform · Horizon 2</title>
+    <link rel="stylesheet" href="./portal.css">
+    <link rel="stylesheet" href="./operations.css">
+  </head>
+  <body>
+    <div id="portal"><p role="status">Loading the Horizon 2 portal preview…</p></div>
+    <noscript>This preview requires WebAssembly and JavaScript.</noscript>
+    <script type="module">
+      import init from './portal.js';
+      init().catch((error) => {
+        console.error(error);
+        const root = document.querySelector('#portal');
+        root.textContent = 'The portal preview could not load.';
+      });
+    </script>
+  </body>
+</html>
