@@ -16,6 +16,8 @@
 /public/build
 /public/hot
 /public/storage
+# Local source for the public landing page's WebM.
+/public/images/public-valley.mp4
 /playwright-report
 /storage/*.key
 /storage/pail

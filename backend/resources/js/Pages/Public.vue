@@ -95,7 +95,7 @@ const outline = 'inline-flex items-center justify-center gap-5 border border-[#7
     <section class="relative isolate min-h-[clamp(42rem,56.25vw,67.5rem)] bg-[url('/images/public-valley.webp')] bg-cover bg-center">
       <video
         v-if="motionEnabled"
-        src="/images/public-valley.mp4"
+        src="/images/public-valley.webm"
         poster="/images/public-valley.webp"
         autoplay muted loop playsinline
         aria-hidden="true"
