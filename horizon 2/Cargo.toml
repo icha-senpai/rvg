@@ -15,8 +15,8 @@ edition = "2024"
 publish = false
 
 [workspace.dependencies]
-spacetimedb = "=2.18.0"
-spacetimedb-sdk = "=2.18.0"
+spacetimedb = "=2.19.0"
+spacetimedb-sdk = "=2.19.0"
 tokio = { version = "1", features = ["macros", "rt-multi-thread", "signal"] }
 tracing = "0.1"
 tracing-subscriber = { version = "0.3", features = ["env-filter"] }

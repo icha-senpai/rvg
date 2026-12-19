@@ -9,6 +9,8 @@ const proxy: Record<string, ProxyOptions> = {
 // The HTTPS staging page cannot rely on a browser granting loopback access.
 // Expose only the two SDK routes needed for Horizon sign-in, not the database API.
 const stagingDatabase = process.env.HORIZON_STAGING_SPACETIME_PROXY;
+const stagingSite =
+	process.env.HORIZON_STAGING_BUILD === '1' ? '../../.runtime/staging-site' : undefined;
 if (stagingDatabase) {
 	if (!/^http:\/\/127\.0\.0\.1:[1-9]\d{0,4}$/.test(stagingDatabase)) {
 		throw new Error('HORIZON_STAGING_SPACETIME_PROXY must be a loopback HTTP origin.');
@@ -32,7 +34,7 @@ export default defineConfig({
 				runes: ({ filename }) =>
 					filename.split(/[/\\]/).includes('node_modules') ? undefined : true
 			},
-			adapter: adapter({ fallback: 'index.html' })
+			adapter: adapter({ fallback: 'index.html', pages: stagingSite, assets: stagingSite })
 		})
 	]
 });

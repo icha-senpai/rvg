@@ -1,12 +1,12 @@
-# SpaceTimeDB 2.18 field guide for Horizon 2
+# SpaceTimeDB field guide for Horizon 2
 
-Research checked December 16, 2026. Read the [release map](spacetimedb-release-map.md) for the June 1 model cutoff, the version timeline, and release citations. This guide describes the current worktree and proposes follow-up checks; the [foundation specification](foundation-design-spec.md) remains the architecture reference.
+Research checked December 16, 2026. Horizon now pins [SpaceTimeDB 2.19.0](https://github.com/clockworklabs/SpacetimeDB/releases/tag/v2.19.0); no new migration or file-storage feature is required for this upgrade. Read the [release map](spacetimedb-release-map.md) for the historical timeline through 2.18. The [foundation specification](foundation-design-spec.md) remains the architecture reference.
 
 ## Start with the implementation, not a framework template
 
 | Layer | In Horizon today | Source of truth |
 | --- | --- | --- |
-| Database and backend | SpaceTimeDB 2.18 and Rust reducers. Operations and permissions are enforced here. | [`services/spacetime`](../../services/spacetime/src/lib.rs), especially [Operations reads](../../services/spacetime/src/operations/reads.rs) and [participation](../../services/spacetime/src/operations/participation.rs) |
+| Database and backend | SpaceTimeDB 2.19 and Rust reducers. Operations and permissions are enforced here. | [`services/spacetime`](../../services/spacetime/src/lib.rs), especially [Operations reads](../../services/spacetime/src/operations/reads.rs) and [participation](../../services/spacetime/src/operations/participation.rs) |
 | Penpot portal | Separate Rust/WASM and CSS preview. Opt-in live list, detail, signup and sign-off use the Rust SDK; the Creator and ship picker are still sample-only. | [Portal setup](../../apps/portal-preview/README.md), [live connection](../../apps/portal-preview/src/live_operations.rs) |
 | Web and desktop sign-in | SvelteKit has the Citizen iD staging flow and TS SDK recovery. Tauri wraps that web app, not the Rust portal. | [Web auth adapter](../../apps/web/src/lib/auth.ts), [auth research](../domains/citizenid-identity-research.md), [Horizon 2 setup](../../README.md) |
 | Discord | Twilight scaffold; the schema includes private job and delivery rows, but the worker isn't connected. | [Discord schema](../../services/spacetime/src/discord.rs) and [bot entry point](../../services/discord/src/main.rs) |
@@ -15,16 +15,16 @@ Use one owner for each kind of state: SpaceTimeDB for shared facts and permissio
 
 ## Rust/WASM: cache, reconnect, and command outcomes
 
-The [`spacetimedb` crate](https://docs.rs/spacetimedb/2.18.0/spacetimedb/) is the **module** API. [`spacetimedb-sdk`](https://docs.rs/spacetimedb-sdk/2.18.0/spacetimedb_sdk/) is the **client** API; Horizon enables its `browser` feature on `wasm32` for the portal. Both build to WASM in different contexts: the server module runs in the SpacetimeDB host, while the portal runs in a browser. They do not share a binary. Use the matching `wasm-bindgen` CLI for the portal as documented in its README.
+The [`spacetimedb` crate](https://docs.rs/spacetimedb/2.19.0/spacetimedb/) is the **module** API. [`spacetimedb-sdk`](https://docs.rs/spacetimedb-sdk/2.19.0/spacetimedb_sdk/) is the **client** API; Horizon enables its `browser` feature on `wasm32` for the portal. Both build to WASM in different contexts: the server module runs in the SpacetimeDB host, while the portal runs in a browser. They do not share a binary. Use the matching `wasm-bindgen` CLI for the portal as documented in its README.
 
-**Follow the 2.18 lifecycle:**
+**Follow the SDK reconnect lifecycle:**
 
 1. On the first `on_connect`, register table callbacks and subscribe. The Rust browser builder is async, and the connection must keep advancing messages; the portal uses `advance_one_message_async()`.
 2. `on_applied` means the snapshot is in the SDK cache. Read the cache outside the SDK callbacks after the message has been fully processed. Treat row callbacks as change notifications, not a separate stream to reconstruct a roster from.
 3. Enable `.with_automatic_reconnect()`. Use `on_disconnect` to mark the UI as reconnecting when the SDK schedules a retry. An open replacement socket or `on_automatic_reconnect` is **not** readiness: the SDK replays subscriptions, and only their `on_applied` callbacks confirm the new snapshot. Do not subscribe a second time on resume.
 4. Guard actions while reconnecting. A per-call result can mean success, server rejection, or an unconfirmed outcome if the connection broke. Display the refreshed signup state before offering a retry. Do not automatically resend a mutation whose response was lost. Sign-out or switching modes must cancel the old connection and any pending reconnect; an old session must not update the new UI.
 
-For callback details use the [tagged Rust connection source](https://github.com/clockworklabs/SpacetimeDB/blob/v2.18.0/sdks/rust/src/db_connection.rs) and [subscription source](https://github.com/clockworklabs/SpacetimeDB/blob/v2.18.0/sdks/rust/src/subscription.rs). `on_disconnect` and `on_connect_error` take an optional next attempt and use `FnMut`; subscription `on_applied` is also `FnMut` so it can run after replay. `on_connect` remains `FnOnce` for the initial connection. The old 2.17 generated Rust `DbContext` implementation does not satisfy 2.18's `is_reconnecting` requirement. `npm run bindings` is the fix, not a handwritten trait patch.
+For callback details use the [tagged Rust connection source](https://github.com/clockworklabs/SpacetimeDB/blob/v2.19.0/sdks/rust/src/db_connection.rs) and [subscription source](https://github.com/clockworklabs/SpacetimeDB/blob/v2.19.0/sdks/rust/src/subscription.rs). `on_disconnect` and `on_connect_error` take an optional next attempt and use `FnMut`; subscription `on_applied` is also `FnMut` so it can run after replay. `on_connect` remains `FnOnce` for the initial connection. If generated Rust traits no longer match the pinned SDK, run `npm run bindings` rather than patching them by hand.
 
 **Keep commands distinct from projections.** Signups and sign-offs use the existing reducers. A signup takes one player seat even with multiple preferences, and those preferences do not reserve individual role slots. Capacity, cutoff, permissions, and membership checks belong in the reducer; a browser can only present the latest subscribed result. Use the [Operations behavior map](../domains/operations-behavior-map.md) for the actual rules, including changes to an existing signup.
 

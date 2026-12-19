@@ -17,7 +17,7 @@ The [SpaceTimeDB release map](docs/architecture/spacetimedb-release-map.md) trac
 - `apps/web`: Client-only Svelte 5 and SvelteKit app with TypeScript, Vite, the static adapter, and vanilla CSS. The current UI is a Citizen iD staging sign-in and account view with SpaceTimeDB connection recovery. It does not yet expose the Operations or access-management workflows. TipTap core, ProseMirror, and StarterKit are installed for a future editor wrapper.
 - `apps/portal-preview`: Separate Rust/WASM experiment for the Penpot Arrival Platform and Operations designs. The list, details, signup and sign-off can connect to SpaceTimeDB with a member token; the Creator and ship picker are sample-only. It does not replace `apps/web` or implement Citizen iD sign-in. See [preview setup](apps/portal-preview/README.md).
 - `apps/gpui-operations`: Shared [GPUI portal preview](apps/gpui-operations/README.md) for Windows and browser WASM, recreating Arrival and the Operations overview, details, signup, and sample Creator. It uses the existing SpaceTimeDB signup contract and does not replace either frontend.
-- `services/spacetime`: Rust SpaceTimeDB 2.18.0 module. Citizen iD sync does not grant Horizon roles. The database owner explicitly bootstraps access; reducers enforce role grants, scoped permissions, and command assignments. The Operations backend implements drafts, publication, signup changes, lifecycle transitions, live rosters, voice layouts, after-action review, statistics, and settlement drafts. Settlement drafts do not post payouts, and the voice layout does not provision Discord channels. Other domains, including promotions, media, ledger transfers, UEX, and Archive, still have storage without end-to-end workflows.
+- `services/spacetime`: Rust SpaceTimeDB 2.19.0 module. Citizen iD sync does not grant Horizon roles. The database owner explicitly bootstraps access; reducers enforce role grants, scoped permissions, and command assignments. The Operations backend implements drafts, publication, signup changes, lifecycle transitions, live rosters, voice layouts, after-action review, statistics, and settlement drafts. Settlement drafts do not post payouts, and the voice layout does not provision Discord channels. Other domains, including promotions, media, ledger transfers, UEX, and Archive, still have storage without end-to-end workflows.
 - `services/edge`: Same-origin token exchange bridge for Citizen iD staging sign-in. Vite proxies `/auth/token` to it; a static deployment needs an equivalent reverse-proxy route.
 - `services/discord`: Rust executable with Twilight Gateway/HTTP/model, Tokio, tracing, and the SpaceTimeDB SDK. It compiles the generated Rust bindings; running it currently only reports that the scaffold is ready.
 - `apps/desktop`: Tauri 2 shell using the same built Svelte UI.
@@ -33,12 +33,12 @@ Run these commands from this folder:
 
 ```powershell
 npm ci
-spacetime version install 2.18.0
+spacetime version install 2.19.0
 npm run bindings
 npm exec -- playwright install chromium
 ```
 
-Horizon 2 targets SpaceTimeDB 2.18.0 for the runtime, Rust module, Rust and web SDKs, and both binding generators. On Windows, the CLI wrapper selects the installed version directly without changing other projects' global SpaceTimeDB version. Set `HORIZON_SPACETIME_CLI` to override the executable; otherwise the wrapper falls back to checking `spacetime` on PATH. Installing the CLI and generating bindings does not upgrade an existing database.
+Horizon 2 targets SpaceTimeDB 2.19.0 for the runtime, Rust module, Rust and web SDKs, and both binding generators. On Windows, the CLI wrapper selects the installed version directly without changing other projects' global SpaceTimeDB version. Set `HORIZON_SPACETIME_CLI` to override the executable; otherwise the wrapper falls back to checking `spacetime` on PATH. Installing the CLI and generating bindings does not upgrade an existing database.
 
 ## Connection recovery
 
@@ -56,13 +56,14 @@ npm run dev
 
 The dev server listens at `http://127.0.0.1:5173`. The initial route shows the Citizen iD staging UI; opening it locally does not replace the configured staging origin for sign-in. For the staging setup and verification commands, see [AGENTS.md](AGENTS.md#citizen-id-staging-identity-proof-verification-notes).
 
-For Citizen iD testing at `https://horizon.ichaa.dev`, build with
-`PUBLIC_SPACETIME_URI=wss://horizon.ichaa.dev` and
-`PUBLIC_SPACETIME_DATABASE=horizon-2-owned`. Run the staging Vite preview with
-`HORIZON_STAGING_SPACETIME_PROXY=http://127.0.0.1:3100` to send the SDK's token
-exchange and Horizon subscription through the staging origin. This avoids the
-browser's loopback permission prompt without forwarding SQL or other databases.
-The sign-in bridge still handles `/auth/token` on port `3102`.
+For Citizen iD testing at `https://horizon.ichaa.dev`, run
+`npm run preview:staging`. It builds for the public staging origin and serves a
+separate static output on `127.0.0.1:5273`, so ordinary local builds do not
+replace files being served. Stop that preview before rebuilding staging.
+The preview only proxies the SDK's token exchange and the Horizon subscription
+to `127.0.0.1:3100`; it does not expose SQL or other databases. The sign-in bridge
+still handles `/auth/token` on port `3102`. Use the public staging origin for
+sign-in; the loopback URL is useful for checking that the frontend renders.
 
 Desktop development starts the same web client:
 
