@@ -46,6 +46,60 @@ pub(super) fn write_hash(_route: Route) {
     }
 }
 
+pub(super) fn reduced_motion() -> bool {
+    #[cfg(target_arch = "wasm32")]
+    if let Some(query) = web_sys::window().and_then(|window| {
+        window
+            .match_media("(prefers-reduced-motion: reduce)")
+            .ok()
+            .flatten()
+    }) {
+        return query.matches();
+    }
+    false
+}
+
+pub(super) fn select_text(_text: &str) -> bool {
+    #[cfg(target_arch = "wasm32")]
+    {
+        use wasm_bindgen::JsCast;
+
+        let elements = || {
+            let document = web_sys::window()?.document()?;
+            let dialog = document
+                .get_element_by_id("select-text-dialog")?
+                .dyn_into::<web_sys::HtmlDialogElement>()
+                .ok()?;
+            let field = document
+                .get_element_by_id("select-text-content")?
+                .dyn_into::<web_sys::HtmlTextAreaElement>()
+                .ok()?;
+            Some((dialog, field))
+        };
+        if let Some((dialog, field)) = elements() {
+            field.set_value(_text);
+            if dialog.show_modal().is_ok() {
+                field.set_selection_range(0, 0).ok();
+                field.set_scroll_top(0);
+                return true;
+            }
+            field.set_value("");
+        }
+    }
+    false
+}
+
+pub(super) fn clear_creator_hash(_route: Route) {
+    #[cfg(target_arch = "wasm32")]
+    if initial_route().opens_creator()
+        && let Some(window) = web_sys::window()
+        && let Ok(history) = window.history()
+    {
+        let _ =
+            history.replace_state_with_url(&wasm_bindgen::JsValue::NULL, "", Some(&_route.hash()));
+    }
+}
+
 pub(super) fn link(route: Route) -> String {
     #[cfg(target_arch = "wasm32")]
     if let Some(location) = web_sys::window().and_then(|window| window.location().href().ok()) {

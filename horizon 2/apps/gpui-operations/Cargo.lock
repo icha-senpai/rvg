@@ -1005,6 +1005,23 @@ dependencies = [
 ]
 
 [[package]]
+name = "crabtime-domain"
+version = "0.1.0"
+dependencies = [
+ "serde",
+ "serde_json",
+]
+
+[[package]]
+name = "crabtime-studio"
+version = "0.1.0"
+dependencies = [
+ "crabtime-domain",
+ "gpui",
+ "unicode-segmentation",
+]
+
+[[package]]
 name = "crc32fast"
 version = "1.5.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -2531,6 +2548,7 @@ name = "horizon-gpui-operations"
 version = "0.1.0"
 dependencies = [
  "chrono",
+ "crabtime-studio",
  "futures-channel",
  "gpui",
  "gpui_platform",

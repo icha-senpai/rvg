@@ -9,12 +9,62 @@
     html, body { margin: 0; height: 100%; background: #020a13; color: #edf5ff; }
     canvas { display: block; width: 100%; height: 100%; touch-action: none; }
     #boot { position: absolute; padding: 1rem; font: 1rem system-ui; }
+    #select-text-dialog {
+      box-sizing: border-box;
+      width: min(44rem, calc(100% - 2rem));
+      max-height: calc(100% - 2rem);
+      padding: 1.25rem;
+      border: 1px solid #345e91;
+      background: #0b192c;
+      color: inherit;
+      color-scheme: dark;
+      font: 1rem system-ui;
+    }
+    #select-text-dialog::backdrop { background: rgb(0 0 0 / 65%); }
+    #select-text-title { margin: 0; font-size: 1.25rem; }
+    #select-text-hint { margin-block: .5rem .75rem; color: #acbfd9; }
+    #select-text-content {
+      box-sizing: border-box;
+      width: 100%;
+      height: min(24rem, 50dvh);
+      padding: .75rem;
+      resize: none;
+      background: #061223;
+      color: inherit;
+      border: 1px solid #345e91;
+      font: inherit;
+      line-height: 1.55;
+    }
+    #select-text-dialog form { display: flex; justify-content: flex-end; margin-top: .75rem; }
+    #select-text-dialog button {
+      padding: .45rem .9rem;
+      border: 1px solid #345e91;
+      background: #152f51;
+      color: inherit;
+      font: inherit;
+    }
+    #select-text-dialog :focus-visible { outline: 2px solid #76dfff; outline-offset: 2px; }
   </style>
 </head>
 <body>
   <p id="boot" role="status">Loading the Horizon portal…</p>
   <noscript>This preview requires WebAssembly and JavaScript.</noscript>
+  <dialog id="select-text-dialog" aria-labelledby="select-text-title">
+    <h2 id="select-text-title">Select text</h2>
+    <p id="select-text-hint">Highlight an excerpt, then right-click to copy it or use your usual copy shortcut.</p>
+    <textarea id="select-text-content" aria-label="Text to copy" aria-describedby="select-text-hint" readonly autofocus></textarea>
+    <form method="dialog"><button>Close</button></form>
+  </dialog>
   <script type="module">
+    document.addEventListener("contextmenu", event => {
+      // GPUI's canvas listener cancels the browser menu. Stop propagation
+      // before it reaches the canvas, but leave the default action intact.
+      if (event.target instanceof HTMLCanvasElement) event.stopPropagation();
+    }, { capture: true });
+    const dialog = document.querySelector("#select-text-dialog");
+    dialog.addEventListener("close", () => {
+      document.querySelector("#select-text-content").value = "";
+    });
     const status = document.querySelector("#boot");
     try {
       const { default: init } = await import("./horizon_gpui_operations.js");

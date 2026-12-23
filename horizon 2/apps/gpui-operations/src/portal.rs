@@ -1,7 +1,11 @@
 mod chrome;
+mod databank;
+mod drawer;
+mod motion;
 mod operations;
 mod platform;
 mod schedule;
+mod studio;
 
 use std::{borrow::Cow, cell::Cell, collections::HashMap, rc::Rc};
 
@@ -12,14 +16,20 @@ use gpui::{
 };
 
 use crate::{
+    databank::Page as DatabankPage,
     input::TextField,
     model::{Draft, Field, Operation, Route, Select, Signup, samples},
     style::{Tone, button},
     transport::{Config, Session, Update, connect},
 };
+use drawer::OperationDrawer;
+use motion::{CardSlide, Slide};
 use schedule::{Picker, ScheduleAction};
+use studio::{Studio, StudioAction};
+use web_time::Instant;
 
 pub fn open(cx: &mut App, config: Option<Config>, trace: bool) {
+    crabtime_studio::bind_keys(cx);
     if cx
         .text_system()
         .add_fonts(vec![
@@ -69,8 +79,17 @@ pub fn open(cx: &mut App, config: Option<Config>, trace: bool) {
 enum Action {
     Go(Route),
     Nav(Route),
+    ToggleOperation(Route),
+    DatabankOpen(DatabankPage),
+    DatabankToggle(DatabankPage),
+    DatabankBrowse,
+    Studio(StudioAction),
     Skip,
-    Collapse(Route),
+    OpenCreator,
+    EditOperation(u64),
+    DismissDrawer,
+    CancelDrawer,
+    EditDraft,
     Rail,
     Inbox,
     Profile,
@@ -94,6 +113,7 @@ enum Action {
     Close,
     CopyLink,
     CopyFromDialog,
+    SelectText,
     Calendar,
 }
 
@@ -131,9 +151,19 @@ enum Popup {
     Share,
 }
 
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Layer {
+    Main,
+    Drawer,
+    Popup,
+}
+
 struct Portal {
     route: Route,
+    page_entrance: Option<Slide>,
     rail: Option<bool>,
+    rail_slide: Option<Slide>,
+    card_slides: HashMap<Route, CardSlide>,
     account: Option<Account>,
     popup: Option<Popup>,
     joined_only: bool,
@@ -141,6 +171,9 @@ struct Portal {
     fields: HashMap<Field, Entity<TextField>>,
     draft: Draft,
     draft_view: Option<Operation>,
+    drawer: Option<OperationDrawer>,
+    drawer_scroll: ScrollHandle,
+    drawer_focus: FocusHandle,
     sample: Vec<Operation>,
     live: Live,
     database: String,
@@ -153,6 +186,11 @@ struct Portal {
     creator_notice: &'static str,
     trace: bool,
     scroll: ScrollHandle,
+    linked_operation: Rc<Cell<Option<Route>>>,
+    databank_scroll: ScrollHandle,
+    databank_expanded: HashMap<DatabankPage, bool>,
+    databank_browse: bool,
+    studio: Studio,
     modal_scroll: ScrollHandle,
     root_focus: FocusHandle,
     modal_focus: FocusHandle,
@@ -161,16 +199,22 @@ struct Portal {
     focus_after_render: Option<Action>,
     focused_layer: Vec<FocusHandle>,
     reveal_focus: Rc<Cell<bool>>,
-    foreground: bool,
+    layer: Layer,
     restore: Option<Action>,
 }
 
 impl Portal {
     fn new(route: Route, trace: bool, window: &mut Window, cx: &mut Context<Self>) -> Self {
+        let creator_link = route.opens_creator();
+        let route = if creator_link {
+            Route::Operations
+        } else {
+            route
+        };
         let fields = Field::all()
             .map(|field| {
                 let entity = cx.new(|cx| TextField::new(field, cx));
-                if field == Field::Search {
+                if matches!(field, Field::Search | Field::DatabankSearch) {
                     cx.observe(&entity, |_, _, cx| cx.notify()).detach();
                 }
                 (field, entity)
@@ -180,7 +224,10 @@ impl Portal {
         window.focus(&root_focus, cx);
         Self {
             route,
+            page_entrance: None,
             rail: None,
+            rail_slide: None,
+            card_slides: HashMap::new(),
             account: None,
             popup: None,
             joined_only: false,
@@ -188,6 +235,9 @@ impl Portal {
             fields,
             draft: Draft::default(),
             draft_view: None,
+            drawer: creator_link.then(|| OperationDrawer::new(None)),
+            drawer_scroll: ScrollHandle::new(),
+            drawer_focus: cx.focus_handle(),
             sample: samples(),
             live: Live::Samples,
             database: String::new(),
@@ -200,15 +250,22 @@ impl Portal {
             creator_notice: "",
             trace,
             scroll: ScrollHandle::new(),
+            linked_operation: Rc::new(Cell::new(
+                matches!(route, Route::Details { .. }).then_some(route),
+            )),
+            databank_scroll: ScrollHandle::new(),
+            databank_expanded: HashMap::new(),
+            databank_browse: false,
+            studio: Studio::default(),
             modal_scroll: ScrollHandle::new(),
             root_focus,
             modal_focus: cx.focus_handle(),
             main_focus: cx.focus_handle(),
             controls: HashMap::new(),
-            focus_after_render: None,
+            focus_after_render: creator_link.then_some(Action::DismissDrawer),
             focused_layer: Vec::new(),
             reveal_focus: Rc::new(Cell::new(false)),
-            foreground: false,
+            layer: Layer::Main,
             restore: None,
         }
     }
@@ -245,17 +302,62 @@ impl Portal {
     }
 
     fn navigate(&mut self, route: Route, window: &mut Window, cx: &mut Context<Self>) {
+        if route.opens_creator() {
+            if !matches!(self.route, Route::Operations | Route::Details { .. }) {
+                self.navigate(Route::Operations, window, cx);
+            }
+            self.open_operation_drawer(None, window, cx);
+            cx.notify();
+            return;
+        }
+        if self.route != route
+            && let Some(drawer) = &mut self.drawer
+        {
+            drawer.close(None);
+        }
         if matches!(self.popup, Some(Popup::Connection)) {
             self.clear(Field::Token, "", window, cx);
         }
+        if let Route::Databank(page) = route {
+            // Opening a deep link (or going back to it) reveals its ancestors.
+            self.databank_expanded
+                .retain(|branch, open| *open || !branch.contains(page));
+            self.databank_browse = false;
+        }
+        if self.route != route {
+            self.studio.close();
+        }
+        let within_operations = matches!(self.route, Route::Operations | Route::Details { .. })
+            && matches!(route, Route::Operations | Route::Details { .. });
+        let focus = match (route, self.route) {
+            (Route::Operations, previous @ Route::Details { .. }) => {
+                Some(Action::ToggleOperation(previous))
+            }
+            _ => None,
+        };
+        // Direct links and browser history restore a settled card immediately.
+        self.card_slides.clear();
+        if self.route.section() != route.section() {
+            self.page_entrance =
+                (!platform::reduced_motion()).then(|| Slide::new(0., true, Instant::now()));
+        }
         self.route = route;
+        self.linked_operation
+            .set(matches!(route, Route::Details { .. }).then_some(route));
         self.account = None;
         self.popup = None;
         self.restore = None;
+        self.focus_after_render = focus;
         self.notice.clear();
-        self.scroll.set_offset(point(px(0.), px(0.)));
+        if !within_operations {
+            self.scroll.set_offset(point(px(0.), px(0.)));
+        }
         window.focus(&self.root_focus, cx);
         cx.notify();
+    }
+
+    fn rail_expanded(&self, compact: bool) -> bool {
+        self.rail.unwrap_or(!compact && !self.route.is_databank())
     }
 
     fn start_live(&mut self, config: Config, cx: &mut Context<Self>) {
@@ -356,7 +458,7 @@ impl Portal {
             } else if op.can_join() {
                 Action::Join(id)
             } else {
-                Action::Go(op.route())
+                Action::ToggleOperation(op.route())
             }
         });
     }
@@ -422,16 +524,51 @@ impl Portal {
 
     fn action(&mut self, action: Action, window: &mut Window, cx: &mut Context<Self>) {
         match action {
-            Action::Go(route) | Action::Nav(route) | Action::Collapse(route) => {
-                if matches!(route, Route::Creator | Route::Draft) && self.live != Live::Samples {
-                    return;
+            Action::Go(route) | Action::Nav(route) => {
+                if matches!(action, Action::Nav(Route::Databank(_)))
+                    && window.viewport_size().width <= px(760.)
+                {
+                    self.rail = Some(false);
                 }
                 self.go(route, window, cx);
             }
+            Action::OpenCreator => self.open_operation_drawer(None, window, cx),
+            Action::EditOperation(id) => self.open_operation_drawer(Some(id), window, cx),
+            Action::DismissDrawer | Action::CancelDrawer => self.close_operation_drawer(window, cx),
+            Action::EditDraft => {
+                self.resume_operation_form();
+            }
+            Action::ToggleOperation(route @ Route::Details { .. }) => {
+                self.linked_operation.set(None);
+                let next = if self.route == route {
+                    Route::Operations
+                } else {
+                    route
+                };
+                self.slide_operation_cards(next);
+                self.route = next;
+                platform::write_hash(self.route);
+                // Keep the disclosure focused and in view if closing a card
+                // above it moved this summary during layout.
+                self.focus_after_render = Some(action);
+            }
+            Action::ToggleOperation(_) => {}
+            Action::DatabankOpen(page) => self.go(Route::Databank(page), window, cx),
+            Action::DatabankBrowse => self.databank_browse = !self.databank_browse,
+            Action::Studio(action) => self.studio_action(action, window, cx),
+            Action::DatabankToggle(branch) => {
+                if let Route::Databank(page) = self.route {
+                    let state = self
+                        .databank_expanded
+                        .entry(branch)
+                        .or_insert_with(|| branch.contains(page));
+                    *state = !*state;
+                }
+            }
             Action::Skip => window.focus(&self.main_focus, cx),
             Action::Rail => {
-                let narrow = window.viewport_size().width < px(760.);
-                self.rail = Some(!self.rail.unwrap_or(!narrow));
+                let narrow = window.viewport_size().width <= px(760.);
+                self.rail = Some(!self.rail_expanded(narrow));
             }
             Action::Inbox | Action::Profile => {
                 let next = if action == Action::Inbox {
@@ -540,43 +677,12 @@ impl Portal {
                 }
             }
             Action::AllowShips => self.draft.allow_ships = !self.draft.allow_ships,
-            Action::Preview | Action::Publish if self.live == Live::Samples => {
-                let next_id = self.sample.len() as u64 + 1;
-                self.creator_notice = "";
-                self.role_notice = "";
-                // Match the DOM form: an unsubmitted role name is included on preview/publish.
-                let unsaved = self.value(Field::Role, cx).trim().to_string();
-                if !unsaved.is_empty() {
-                    if let Err(message) = self.draft.add_role(&unsaved) {
-                        self.creator_notice = message;
-                        cx.notify();
-                        return;
-                    }
-                    self.clear(Field::Role, "", window, cx);
-                }
-                match self.draft.operation(next_id, |field| self.value(field, cx)) {
-                    Ok(op) if action == Action::Preview => {
-                        self.draft_view = Some(op);
-                        self.go(Route::Draft, window, cx);
-                    }
-                    Ok(op) => {
-                        let route = op.route();
-                        self.sample.push(op);
-                        self.draft = Draft::default();
-                        self.draft_view = None;
-                        for field in Field::CREATOR {
-                            self.clear(field, field.setup().2, window, cx);
-                        }
-                        self.go(route, window, cx);
-                        self.notice = "Published to this preview session.".into();
-                    }
-                    Err(message) => self.creator_notice = message,
-                }
-            }
-            Action::Preview | Action::Publish => {}
+            Action::Preview | Action::Publish => self.submit_operation(action, window, cx),
             Action::Close => {
                 if self.popup.is_some() {
                     self.close_popup(window, cx);
+                } else if self.drawer.is_some() {
+                    self.close_operation_drawer(window, cx);
                 } else {
                     self.account = None;
                 }
@@ -596,6 +702,18 @@ impl Portal {
                 ));
                 self.close_popup(window, cx);
             }
+            Action::SelectText => {
+                let text = match self.route {
+                    Route::Details { id, .. } => self.operation(id).map(|op| op.briefing_text()),
+                    Route::Databank(page) => self.databank_text(page, cx),
+                    _ => None,
+                };
+                if let Some(text) = text
+                    && !platform::select_text(&text)
+                {
+                    self.notice = "Could not open the text selection dialog.".into();
+                }
+            }
             Action::Calendar => {
                 if let Route::Details { id, .. } = self.route
                     && let Some(op) = self.operation(id)
@@ -610,7 +728,7 @@ impl Portal {
     fn field(&mut self, field: Field, cx: &App) -> Div {
         let entity = self.fields[&field].clone();
         let focus = entity.read(cx).focus.clone();
-        if self.foreground {
+        if self.layer != Layer::Main && self.layer == self.active_layer() {
             self.focused_layer.push(focus.clone());
         }
         div()
@@ -618,7 +736,7 @@ impl Portal {
             .min_w_0()
             .w_full()
             .child(entity)
-            .child(self.focus_bounds(focus))
+            .child(self.focus_bounds(focus, field == Field::DatabankSearch))
     }
 
     fn control(
@@ -631,7 +749,12 @@ impl Portal {
         cx: &mut Context<Self>,
     ) -> AnyElement {
         let key = gpui::SharedString::from(format!("{action:?}"));
-        let enabled = enabled && (self.popup.is_none() || self.foreground);
+        let enabled = enabled
+            && self.layer == self.active_layer()
+            && !self
+                .drawer
+                .as_ref()
+                .is_some_and(OperationDrawer::is_closing);
         let (role, checked) = match action {
             Action::Role(id) => (gpui::Role::CheckBox, self.popup.as_ref().is_some_and(|popup| matches!(popup, Popup::Signup(_, signup) if signup.preferences.contains(&id)))),
             Action::Ship(ship) => (gpui::Role::RadioButton, self.popup.as_ref().is_some_and(|popup| matches!(popup, Popup::Signup(_, signup) if signup.ship == ship))),
@@ -639,9 +762,20 @@ impl Portal {
             Action::Filter(joined) => (gpui::Role::RadioButton, self.joined_only == joined),
             _ => (gpui::Role::Button, false),
         };
+        let expanded = match (action, self.route) {
+            (Action::ToggleOperation(route), selected) => Some(route == selected),
+            (Action::DatabankToggle(branch), Route::Databank(page)) => {
+                Some(self.databank_branch_open(branch, page, ""))
+            }
+            (Action::DatabankBrowse, _) => Some(self.databank_browse),
+            (Action::Rail, _) => Some(self.rail_expanded(window.viewport_size().width <= px(760.))),
+            (Action::OpenCreator, _) => Some(self.drawer.is_some()),
+            _ => None,
+        };
         let item = item
             .id(key.clone())
             .role(role)
+            .when_some(expanded, |item, open| item.aria_expanded(open))
             .when(role != gpui::Role::Button, |item| {
                 item.aria_toggled(if checked {
                     gpui::Toggled::True
@@ -663,26 +797,42 @@ impl Portal {
                     .tab_stop(true)
             })
             .clone();
-        if self.foreground {
+        if self.layer != Layer::Main {
             self.focused_layer.push(focus.clone());
         }
         if self.focus_after_render == Some(action) {
             self.focus_after_render = None;
             let target = focus.clone();
-            window.on_next_frame(move |window, cx| window.focus(&target, cx));
+            let reveal = self.reveal_focus.clone();
+            window.on_next_frame(move |window, cx| {
+                if matches!(action, Action::ToggleOperation(_)) {
+                    reveal.set(true);
+                    window.refresh();
+                }
+                window.focus(&target, cx);
+            });
         }
         item.track_focus(&focus)
             .when(
-                self.foreground
-                    || !matches!(
-                        action,
-                        Action::Skip
-                            | Action::Rail
-                            | Action::Inbox
-                            | Action::Profile
-                            | Action::Nav(_)
-                    ),
-                |item| item.child(self.focus_bounds(focus)),
+                !matches!(
+                    action,
+                    Action::Skip
+                        | Action::Rail
+                        | Action::Inbox
+                        | Action::Profile
+                        | Action::Nav(_)
+                        | Action::DismissDrawer
+                        | Action::CancelDrawer
+                        | Action::EditDraft
+                        | Action::Preview
+                        | Action::Publish
+                ),
+                |item| {
+                    item.child(self.focus_bounds(
+                        focus,
+                        matches!(action, Action::DatabankOpen(_) | Action::DatabankToggle(_)),
+                    ))
+                },
             )
             .cursor_pointer()
             .focus_visible(move |s| {
@@ -719,7 +869,7 @@ impl Portal {
 
     fn tab(&self, reverse: bool, window: &mut Window, cx: &mut Context<Self>) {
         self.reveal_focus.set(true);
-        if self.popup.is_none() {
+        if self.active_layer() == Layer::Main {
             if reverse {
                 window.focus_prev(cx);
             } else {
@@ -740,18 +890,27 @@ impl Portal {
         }
     }
 
-    fn focus_bounds(&self, focus: FocusHandle) -> impl IntoElement + use<> {
+    fn focus_bounds(&self, focus: FocusHandle, databank_nav: bool) -> impl IntoElement + use<> {
         let pending = self.reveal_focus.clone();
-        let scroll = if self.foreground {
-            self.modal_scroll.clone()
-        } else {
-            self.scroll.clone()
+        let scroll = self.scroll.clone();
+        let nav_scroll = self.databank_scroll.clone();
+        let overlay_scroll = match self.layer {
+            Layer::Main => None,
+            Layer::Drawer => Some(self.drawer_scroll.clone()),
+            Layer::Popup => Some(self.modal_scroll.clone()),
         };
         canvas(
             move |bounds, window, _| {
                 if !focus.is_focused(window) || !pending.replace(false) {
                     return;
                 }
+                let scroll = overlay_scroll.as_ref().unwrap_or_else(|| {
+                    if databank_nav && window.viewport_size().width > px(760.) {
+                        &nav_scroll
+                    } else {
+                        &scroll
+                    }
+                });
                 let viewport = scroll.bounds();
                 let gap = px(6.);
                 let dy = if bounds.top() < viewport.top() + gap {
@@ -761,6 +920,7 @@ impl Portal {
                 } else {
                     return;
                 };
+                let scroll = scroll.clone();
                 window.on_next_frame(move |window, _| {
                     let mut offset = scroll.offset();
                     offset.y = (offset.y + dy).clamp(-scroll.max_offset().y, px(0.));
@@ -772,5 +932,15 @@ impl Portal {
         )
         .absolute()
         .inset_0()
+    }
+
+    fn active_layer(&self) -> Layer {
+        if self.popup.is_some() {
+            Layer::Popup
+        } else if self.drawer.is_some() {
+            Layer::Drawer
+        } else {
+            Layer::Main
+        }
     }
 }

@@ -411,7 +411,7 @@ impl Render for TextField {
         let (label, placeholder, _, _) = self.field.setup();
         let multiline = self.multiline();
         let focus = self.focus.clone();
-        let search = self.field == Field::Search;
+        let search = matches!(self.field, Field::Search | Field::DatabankSearch);
         let shell = if search {
             frame(Cut::All, 10., FRAME, rgb(INPUT))
         } else {
@@ -439,7 +439,11 @@ impl Render for TextField {
             .flex()
             .items_center()
             .gap(u(12.))
-            .min_h(u(if search { 61. } else { 44. }))
+            .min_h(u(if self.field == Field::Search {
+                61.
+            } else {
+                44.
+            }))
             .focus(|style| style.border_color(rgb(0x76dfff)))
             .on_key_down(cx.listener(Self::key))
             .on_mouse_down(MouseButton::Left, cx.listener(Self::mouse_down))

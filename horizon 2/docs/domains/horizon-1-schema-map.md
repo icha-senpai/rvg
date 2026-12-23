@@ -492,6 +492,14 @@ without re-creating permanently deleted records. Review restore and purge
 cascades separately, especially when a direct entry is in multiple
 categories. No imports, content rendering, user views, or writers are added.
 
+The [GPUI Databank preview](../../apps/gpui-operations/README.md) exercises
+the Horizon 1 navigation shape with fixtures: a direct entry can sit beside
+a topic, the topic can open independently, and its entries have their own
+links. The sample editor uses CrabTime Studio's structured document and
+updates the reader in the current session, without exposing private tables.
+For live authoring, Horizon still owns topic and category links, rank
+visibility, and publishing.
+
 ## Legacy Data Not Carried Forward
 
 Do not import legacy `operation_participants.attendance_status` or `stats`,

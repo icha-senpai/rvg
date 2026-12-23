@@ -40,18 +40,48 @@ pub const AFFILIATIONS: [(&str, [&str; 4]); 3] = [
 pub enum Route {
     Arrival,
     Operations,
-    Details { id: u64, live: bool },
+    Details {
+        id: u64,
+        live: bool,
+    },
+    #[cfg(any(test, target_arch = "wasm32"))]
     Creator,
-    Draft,
+    Databank(crate::databank::Page),
 }
 
 impl Route {
+    pub fn opens_creator(self) -> bool {
+        #[cfg(any(test, target_arch = "wasm32"))]
+        {
+            self == Self::Creator
+        }
+        #[cfg(not(any(test, target_arch = "wasm32")))]
+        false
+    }
+
+    pub fn is_databank(self) -> bool {
+        matches!(self, Self::Databank(_))
+    }
+
+    pub fn section(self) -> Self {
+        match self {
+            Self::Arrival => Self::Arrival,
+            Self::Databank(_) => Self::Databank(crate::databank::Page::HOME),
+            Self::Operations | Self::Details { .. } => Self::Operations,
+            #[cfg(any(test, target_arch = "wasm32"))]
+            Self::Creator => Self::Operations,
+        }
+    }
+
     #[cfg(any(test, target_arch = "wasm32"))]
     pub fn parse(hash: &str) -> Self {
         match hash {
             "#operations" => Self::Operations,
-            "#operations/create" => Self::Creator,
-            "#operations/preview" => Self::Draft,
+            "#operations/create" | "#operations/preview" => Self::Creator,
+            "#databank" => Self::Databank(crate::databank::Page::HOME),
+            other if other.starts_with("#databank/") => {
+                Self::Databank(crate::databank::Page::parse(&other[10..]).unwrap_or_default())
+            }
             other => {
                 if let Some(id) = other
                     .strip_prefix("#operations/live/")
@@ -76,10 +106,12 @@ impl Route {
         match self {
             Self::Arrival => "#arrival".into(),
             Self::Operations => "#operations".into(),
+            #[cfg(any(test, target_arch = "wasm32"))]
             Self::Creator => "#operations/create".into(),
-            Self::Draft => "#operations/preview".into(),
             Self::Details { id, live: true } => format!("#operations/live/{id}"),
             Self::Details { id, live: false } => format!("#operations/{id}"),
+            Self::Databank(page) if page == crate::databank::Page::HOME => "#databank".into(),
+            Self::Databank(page) => format!("#databank/{}", page.path()),
         }
     }
 }
@@ -293,6 +325,7 @@ fn roles(names: impl IntoIterator<Item = String>) -> Vec<Role> {
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Hash)]
 pub enum Field {
     Search,
+    DatabankSearch,
     Title,
     Location,
     Voice,
@@ -324,6 +357,7 @@ impl Field {
     pub fn all() -> impl Iterator<Item = Self> {
         Self::CREATOR.into_iter().chain([
             Self::Search,
+            Self::DatabankSearch,
             Self::Server,
             Self::Database,
             Self::Token,
@@ -334,6 +368,7 @@ impl Field {
     pub fn setup(self) -> (&'static str, &'static str, &'static str, usize) {
         match self {
             Self::Search => ("Search operations", "Search operations…", "", 160),
+            Self::DatabankSearch => ("Search Databank", "Search Databank…", "", 160),
             Self::Title => ("Operation title", samples::TITLES[0], "", 160),
             Self::Location => ("Starting location", "New Babbage", "", 120),
             Self::Voice => ("Voice lobby", "Operation lobby #1", "", 120),
@@ -411,6 +446,27 @@ pub struct Draft {
 }
 
 impl Draft {
+    pub fn for_operation(op: &Operation) -> Self {
+        let index = |options: &[&str], value| {
+            options
+                .iter()
+                .position(|option| *option == value)
+                .unwrap_or(0)
+        };
+        Self {
+            date: Some(op.starts.date()),
+            time: Some(op.starts.time()),
+            roles: op.roles.iter().map(|role| role.name.clone()).collect(),
+            allow_ships: op.allow_ships,
+            branch: index(&samples::BRANCHES, op.branch),
+            kind: index(&KINDS, op.kind),
+            difficulty: index(&DIFFICULTIES, &op.difficulty),
+            affiliations: std::array::from_fn(|i| {
+                op.affiliations[i].map_or(0, |value| index(&AFFILIATIONS[i].1, value))
+            }),
+        }
+    }
+
     pub fn add_role(&mut self, name: &str) -> Result<(), &'static str> {
         let name = name.trim();
         if name.is_empty() {
@@ -476,10 +532,50 @@ impl Draft {
             description: field(Field::Description).into(),
             attention: field(Field::Attention).into(),
             affiliations: std::array::from_fn(|i| {
-                (self.affiliations[i] > 0).then_some(AFFILIATIONS[i].1[self.affiliations[i]])
+                let choice = self.affiliations[i];
+                AFFILIATIONS[i]
+                    .1
+                    .get(choice)
+                    .copied()
+                    .filter(|label| choice != 0 && !label.is_empty())
             }),
             calendar_uid: format!("preview-{id}-{}", now().timestamp_millis()),
         })
+    }
+}
+
+impl Operation {
+    pub fn preserve_session_state(&mut self, previous: &Self) {
+        self.leader.clone_from(&previous.leader);
+        self.calendar_uid.clone_from(&previous.calendar_uid);
+        self.others = previous.others;
+        self.closed = previous.closed;
+        self.signup.clone_from(&previous.signup);
+        let mut next = previous
+            .roles
+            .iter()
+            .map(|role| role.id)
+            .max()
+            .map_or(0, |id| id + 1);
+        for role in &mut self.roles {
+            role.id = previous
+                .roles
+                .iter()
+                .find(|old| old.name == role.name)
+                .map_or_else(
+                    || {
+                        let id = next;
+                        next += 1;
+                        id
+                    },
+                    |old| old.id,
+                );
+        }
+        if let Some(signup) = &mut self.signup {
+            signup
+                .preferences
+                .retain(|id| self.roles.iter().any(|role| role.id == *id));
+        }
     }
 }
 
@@ -488,17 +584,49 @@ mod tests {
     use super::*;
 
     #[test]
+    fn section_navigation_distinguishes_sections_not_nested_routes() {
+        assert_eq!(Route::Arrival.section(), Route::Arrival);
+        assert_eq!(
+            Route::parse("#operations/live/42").section(),
+            Route::Operations
+        );
+        assert_eq!(
+            Route::parse("#operations/create").section(),
+            Route::Operations
+        );
+        assert_eq!(
+            Route::parse("#databank/horizon-interstellar/discord-code-of-conduct/members")
+                .section(),
+            Route::parse("#databank"),
+        );
+    }
+
+    #[test]
     fn routes_distinguish_live_and_sample_ids() {
         for route in [
             Route::Arrival,
             Route::Operations,
             Route::Creator,
-            Route::Draft,
             Route::Details { id: 2, live: false },
             Route::Details { id: 2, live: true },
         ] {
             assert_eq!(Route::parse(&route.hash()), route);
         }
+    }
+
+    #[test]
+    fn databank_routes_keep_the_full_article_path() {
+        for slug in [
+            "#databank",
+            "#databank/horizon-interstellar/introduction",
+            "#databank/horizon-interstellar/discord-code-of-conduct",
+            "#databank/horizon-interstellar/discord-code-of-conduct/members",
+        ] {
+            let route = Route::parse(slug);
+            assert!(route.is_databank());
+            assert_eq!(route.hash(), slug);
+        }
+        assert_eq!(Route::parse("#databank/missing").hash(), "#databank");
     }
 
     #[test]
@@ -518,6 +646,33 @@ mod tests {
         op.signup = None;
         assert_eq!(op.count(), 3);
         assert!(!op.matches(true, None, ""));
+    }
+
+    #[test]
+    fn editing_sample_preserves_identity_attendance_and_surviving_role_ids() {
+        let mut original = samples().remove(1);
+        let removed = original.roles[0].id;
+        let retained = original.roles[1].id;
+        original.signup.as_mut().unwrap().preferences = [removed, retained].into();
+        let mut draft = Draft::for_operation(&original);
+        draft.roles.remove(0);
+        draft.add_role("Pathfinder").unwrap();
+        let mut updated = draft
+            .operation(original.id, |field| match field {
+                Field::Title => "Updated briefing",
+                Field::Capacity => "12",
+                Field::Cutoff => "30",
+                _ => "",
+            })
+            .unwrap();
+        updated.preserve_session_state(&original);
+        assert_eq!(updated.route(), original.route());
+        assert_eq!(updated.calendar_uid, original.calendar_uid);
+        assert_eq!(updated.count(), original.count());
+        assert_eq!(updated.affiliations, original.affiliations);
+        assert_eq!(updated.roles[0].id, retained);
+        assert_eq!(updated.signup.unwrap().preferences, [retained].into());
+        assert!(!updated.roles.iter().any(|role| role.id == removed));
     }
 
     #[test]

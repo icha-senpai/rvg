@@ -1,23 +1,46 @@
-use gpui::{AnyElement, App, Context, Div, Window, div, prelude::*, rgb};
+use gpui::{AnyElement, App, Context, Div, Window, div, prelude::*, px, rgb};
+use web_time::Instant;
 
 use super::{Action, Field, Live, Portal, Route, Select, Signup, chrome::Layout};
+use super::{
+    motion::{CardSlide, Slide},
+    platform,
+};
 use crate::{
     art::{icon, image},
     model::{AFFILIATIONS, Operation},
     sample_data,
     style::{
         BLUE, Cut, FRAME, INPUT, MUTED, PANEL, RED, RULE, Tone, blank, button, column, frame,
-        heading, panel, row, u,
+        heading, row, u,
     },
 };
 
 impl Portal {
-    fn notice_banner(&self) -> Div {
+    pub(super) fn notice_banner(&self) -> Div {
         frame(Cut::All, 8., RULE, rgb(INPUT))
             .px(u(18.))
             .py(u(12.))
             .text_color(rgb(0xffc3a2))
             .child(self.notice.clone())
+    }
+
+    pub(super) fn slide_operation_cards(&mut self, next: Route) {
+        if platform::reduced_motion() {
+            self.card_slides.clear();
+            return;
+        }
+        let now = Instant::now();
+        for (route, open) in [(self.route, false), (next, true)] {
+            if matches!(route, Route::Details { .. }) {
+                let card = self
+                    .card_slides
+                    .entry(route)
+                    .or_insert_with(|| CardSlide::new(Slide::settled(!open, now)));
+                let (from, _) = card.slide.sample(now);
+                card.slide = Slide::new(from, open, now);
+            }
+        }
     }
 
     pub(super) fn overview(
@@ -41,7 +64,7 @@ impl Portal {
                             .text_size(u(18.))
                             .child(icon("plus").size(u(22.)).text_color(rgb(0xffffff)))
                             .child("Create operation"),
-                        Action::Go(Route::Creator),
+                        Action::OpenCreator,
                         "Create operation",
                         true,
                         window,
@@ -120,11 +143,48 @@ impl Portal {
         }
         let query = self.value(Field::Search, cx).trim().to_lowercase();
         let mut rows = self.rows();
+        let available = rows.iter().any(|row| row.route() == self.route);
         if self.live == Live::Samples {
             let created = rows.split_off(sample_data::TITLES.len());
             rows.splice(..0, created.into_iter().rev());
         }
         rows.retain(|row| row.matches(self.joined_only, self.filter.checked_sub(1), &query));
+        let now = Instant::now();
+        let mut moving = false;
+        let mut finished_close = false;
+        self.card_slides.retain(|route, card| {
+            let (_, running) = card.slide.sample(now);
+            let visible = rows.iter().any(|op| op.route() == *route);
+            moving |= running && visible;
+            finished_close |= !running && !card.slide.open && visible;
+            visible && (running || card.slide.open)
+        });
+        if moving {
+            window.request_animation_frame();
+        }
+        if finished_close {
+            // A closing card above the focused disclosure can move it again
+            // after the first focus reveal.
+            self.reveal_focus.set(true);
+        }
+        if let Route::Details { live, .. } = self.route
+            && !rows.iter().any(|row| row.route() == self.route)
+        {
+            page = page.child(
+                frame(Cut::All, 8., RULE, rgb(INPUT))
+                    .px(u(18.))
+                    .py(u(12.))
+                    .mb(u(14.))
+                    .text_color(rgb(BLUE))
+                    .child(if available {
+                        "The open operation is hidden by the current filters."
+                    } else if live && self.live != Live::Ready {
+                        "Connect to the operation’s database to open this link."
+                    } else {
+                        "The linked operation isn’t available."
+                    }),
+            );
+        }
         if rows.is_empty() {
             page = page.child(frame(Cut::All, 10., FRAME, rgb(PANEL)).p(u(22.)).child(
                 match self.live {
@@ -137,7 +197,7 @@ impl Portal {
         } else {
             let mut list = column().gap(u(22.));
             for op in &rows {
-                list = list.child(self.card(op, layout, window, cx));
+                list = list.child(self.card(op, layout, now, window, cx));
             }
             page = page.child(list);
         }
@@ -148,21 +208,40 @@ impl Portal {
         &mut self,
         op: &Operation,
         layout: Layout,
+        now: Instant,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
         let narrow = layout.narrow();
         let compact = layout.compact();
+        let route = op.route();
+        let expanded = self.route == route;
+        let disclosure = if expanded {
+            "Hide details"
+        } else {
+            "View operation"
+        };
         let view = self.control(
-            button(Tone::Plain)
-                .min_h(u(56.))
-                .text_color(rgb(0x8aabff))
-                .when(!compact, |el| el.min_w(u(layout.vw(0.1416, 165., 272.))))
-                .justify_between()
-                .child("View operation")
-                .child(icon("chevron-down").size(u(19.))),
-            Action::Go(op.route()),
-            format!("View operation: {}", op.title),
+            button(if expanded {
+                Tone::Selected
+            } else {
+                Tone::Plain
+            })
+            .min_h(u(56.))
+            .text_color(rgb(0x8aabff))
+            .when(!compact, |el| el.min_w(u(layout.vw(0.1416, 165., 272.))))
+            .justify_between()
+            .child(disclosure)
+            .child(
+                icon(if expanded {
+                    "chevron-up"
+                } else {
+                    "chevron-down"
+                })
+                .size(u(19.)),
+            ),
+            Action::ToggleOperation(route),
+            format!("{disclosure}: {}", op.title),
             true,
             window,
             cx,
@@ -226,19 +305,10 @@ impl Portal {
                 )
             })
             .child(info);
-        let body = frame(
-            Cut::All,
-            10.,
-            if op.signup.is_some() && compact {
-                0x64d7ff
-            } else {
-                FRAME
-            },
-            rgb(PANEL),
-        )
-        .min_h(u(158.))
-        .px(u(layout.vw(0.015, 14., 29.)))
-        .py(u(22.));
+        let body = div()
+            .min_h(u(158.))
+            .px(u(layout.vw(0.015, 14., 29.)))
+            .py(u(22.));
         let body = if narrow {
             body.flex()
                 .flex_col()
@@ -252,10 +322,40 @@ impl Portal {
                 .child(header.flex_1())
                 .child(actions.flex_none())
         };
-        div()
+        let summary = div()
             .relative()
             .min_w_0()
             .child(body)
+            .when(self.linked_operation.get() == Some(route), |el| {
+                let scroll = self.scroll.clone();
+                let linked = self.linked_operation.clone();
+                el.on_children_prepainted(move |children, window, _| {
+                    let Some(summary) = children.first() else {
+                        return;
+                    };
+                    let viewport = scroll.bounds();
+                    // The first browser frame can have a zero-size viewport.
+                    // Wait for real layout before consuming the link's reveal.
+                    if linked.get() != Some(route)
+                        || viewport.size.width <= px(0.)
+                        || viewport.size.height <= px(0.)
+                    {
+                        return;
+                    }
+                    linked.set(None);
+                    if summary.top() >= viewport.top() && summary.bottom() <= viewport.bottom() {
+                        return;
+                    }
+                    let target = scroll.offset().y + viewport.top() + px(12.) - summary.top();
+                    let scroll = scroll.clone();
+                    window.on_next_frame(move |window, _| {
+                        let mut offset = scroll.offset();
+                        offset.y = target.clamp(-scroll.max_offset().y, px(0.));
+                        scroll.set_offset(offset);
+                        window.refresh();
+                    });
+                })
+            })
             .when(op.signup.is_some() && !compact, |el| {
                 el.child(
                     image("operation-joined.png")
@@ -266,7 +366,53 @@ impl Portal {
                         .w(u(if narrow { 48. } else { 122. }))
                         .h_full(),
                 )
-            })
+            });
+        let mut card = frame(
+            Cut::All,
+            10.,
+            if expanded || (op.signup.is_some() && compact) {
+                0x64d7ff
+            } else {
+                FRAME
+            },
+            rgb(PANEL),
+        )
+        .min_w_0()
+        .child(summary);
+        if expanded || self.card_slides.contains_key(&route) {
+            let motion = self
+                .card_slides
+                .entry(route)
+                .or_insert_with(|| CardSlide::new(Slide::settled(true, now)));
+            let (progress, running) = motion.slide.sample(now);
+            let height = motion.natural_height.clone();
+            let body = div()
+                .border_t_1()
+                .border_color(rgb(RULE))
+                .child(self.details_body(op, false, expanded && !running, layout, window, cx));
+            let revealed = if running && (height.get().is_some() || expanded) {
+                // Keep content at its natural height and animate only the clip.
+                div()
+                    .relative()
+                    .overflow_hidden()
+                    .h(height.get().unwrap_or(px(0.)) * progress)
+                    .child(
+                        body.absolute()
+                            .left_0()
+                            .right_0()
+                            .top_0()
+                            .opacity(0.65 + 0.35 * progress),
+                    )
+            } else {
+                div().child(body)
+            };
+            card = card.child(revealed.on_children_prepainted(move |children, _, _| {
+                if let Some(body) = children.first() {
+                    height.set(Some(body.size.height));
+                }
+            }));
+        }
+        card
     }
 
     fn signup_action(
@@ -302,75 +448,58 @@ impl Portal {
         )
     }
 
-    pub(super) fn details(
+    pub(super) fn operation_preview_body(
         &mut self,
         op: &Operation,
-        preview: bool,
         layout: Layout,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let compact = layout.compact();
-        let back = if preview {
-            Route::Creator
-        } else {
-            Route::Operations
-        };
-        let mut actions = row().flex_wrap().gap(u(16.));
-        if !preview {
-            actions = actions.child(self.signup_action(op, window, cx));
-        }
-        actions = actions.child(
-            self.control(
-                button(Tone::Selected)
-                    .w(u(64.))
-                    .min_h(u(56.))
-                    .child(icon("chevron-up").size(u(22.))),
-                Action::Collapse(back),
-                "Collapse operation",
-                true,
-                window,
-                cx,
-            ),
+        let title = row().gap(u(18.)).child(date_badge(op, layout)).child(
+            column()
+                .flex_1()
+                .gap(u(7.))
+                .child(heading(op.title.clone(), 25.))
+                .child(div().text_color(rgb(MUTED)).child(affiliation(op)))
+                .child(
+                    div()
+                        .text_size(u(13.))
+                        .text_color(rgb(MUTED))
+                        .child("Draft preview · not published"),
+                ),
         );
-        let mut affiliations = op
-            .affiliations
-            .iter()
-            .flatten()
-            .copied()
-            .collect::<Vec<_>>();
-        let affiliation = if op.affiliations[0].is_some() {
-            format!("{} for: {}", op.kind, affiliations.join(" · "))
-        } else {
-            if !op.branch.is_empty() {
-                affiliations.insert(0, op.branch);
-            }
-            affiliations.join(" · ")
-        };
-        let title = row()
-            .gap(u(18.))
-            .min_w_0()
-            .flex_1()
-            .child(date_badge(op, layout))
-            .when(!compact, |bar| {
-                bar.child(
-                    image("squadrons.webp")
-                        .w(u(layout.vw(0.035, 34., 68.)))
-                        .h(u(64.))
-                        .flex_none(),
-                )
-            })
-            .child(
-                column()
-                    .flex_1()
-                    .gap(u(7.))
-                    .child(heading(op.title.clone(), layout.vw(0.018, 21., 34.)))
-                    .child(div().text_color(rgb(MUTED)).child(affiliation)),
-            );
-        let leader = self.leader(op, preview, layout, window, cx);
-        let briefing = briefing(op, layout);
+        column()
+            .bg(rgb(PANEL))
+            .child(title.border_b_1().border_color(rgb(RULE)).p(u(22.)))
+            .child(self.details_body(op, true, false, layout, window, cx))
+    }
+
+    fn details_body(
+        &mut self,
+        op: &Operation,
+        preview: bool,
+        interactive: bool,
+        layout: Layout,
+        window: &mut Window,
+        cx: &mut Context<Self>,
+    ) -> Div {
+        let leader = self.leader(op, preview, interactive, layout, window, cx);
+        let organization = affiliation(op);
+        let briefing =
+            column()
+                .child(briefing(op, layout))
+                .when(!preview && !organization.is_empty(), |el| {
+                    el.child(
+                        div()
+                            .px(u(18.))
+                            .pb(u(20.))
+                            .text_size(u(14.))
+                            .text_color(rgb(MUTED))
+                            .child(organization),
+                    )
+                });
         let people = people(op);
-        let body = if compact {
+        if layout.compact() {
             column()
                 .child(leader.border_b_1().border_color(rgb(RULE)))
                 .child(briefing)
@@ -393,7 +522,7 @@ impl Portal {
         } else {
             div()
                 .flex()
-                .min_h(u(760.))
+                .when(preview, |el| el.min_h(u(760.)))
                 .child(
                     leader
                         .w(u(layout.vw(0.151, 180., 316.)))
@@ -409,75 +538,14 @@ impl Portal {
                         .border_l_1()
                         .border_color(rgb(RULE)),
                 )
-        };
-        let sheet = frame(Cut::Detail, 26., FRAME, rgb(PANEL))
-            .child(
-                div()
-                    .flex()
-                    .min_h(u(162.))
-                    .gap(u(18.))
-                    .border_b_1()
-                    .border_color(rgb(RULE))
-                    .px(u(layout.vw(0.02, 14., 38.)))
-                    .py(u(24.))
-                    .when(compact, |header| header.flex_col())
-                    .when(!compact, |header| header.items_center())
-                    .child(title)
-                    .child(actions.flex_none()),
-            )
-            .child(body);
-        let margin = if compact {
-            11.
-        } else {
-            layout.vw(0.051, 15., 106.)
-        };
-        column()
-            .mx_auto()
-            .w_full()
-            .max_w(u(1850.))
-            .px(u(margin))
-            .pt(u(layout.vw(0.021, 20., 39.)))
-            .pb(u(40.))
-            .gap(u(17.))
-            .child(
-                row()
-                    .justify_between()
-                    .flex_wrap()
-                    .gap(u(12.))
-                    .child(self.control(
-                        row().text_color(rgb(0xb3ceff)).py(u(5.)).child(if preview {
-                            "← Back to creator"
-                        } else {
-                            "← Operations"
-                        }),
-                        Action::Go(back),
-                        if preview {
-                            "Back to creator"
-                        } else {
-                            "Back to Operations"
-                        },
-                        true,
-                        window,
-                        cx,
-                    ))
-                    .when(preview, |row| {
-                        row.child(
-                            div()
-                                .text_color(rgb(MUTED))
-                                .text_size(u(13.))
-                                .child("Draft preview · not published"),
-                        )
-                    })
-                    .when(!preview, |row| row.child(self.mode(window, cx))),
-            )
-            .when(!self.notice.is_empty(), |el| el.child(self.notice_banner()))
-            .child(sheet)
+        }
     }
 
     fn leader(
         &mut self,
         op: &Operation,
         preview: bool,
+        interactive: bool,
         layout: Layout,
         window: &mut Window,
         cx: &mut Context<Self>,
@@ -497,7 +565,7 @@ impl Portal {
                 .child(link_label),
             Action::CopyLink,
             link_label,
-            !preview && (op.live || built_in),
+            interactive && (op.live || built_in),
             window,
             cx,
         );
@@ -511,7 +579,7 @@ impl Portal {
                 .child(calendar_label),
             Action::Calendar,
             calendar_label,
-            !preview,
+            interactive,
             window,
             cx,
         );
@@ -550,7 +618,22 @@ impl Portal {
                     .mt(u(8.))
                     .gap(u(10.))
                     .child(link)
-                    .child(calendar),
+                    .child(calendar)
+                    .when(cfg!(target_arch = "wasm32") && !preview, |actions| {
+                        actions.child(
+                            self.control(
+                                button(Tone::Quiet)
+                                    .w_full()
+                                    .justify_start()
+                                    .child("Select text"),
+                                Action::SelectText,
+                                "Select text from operation briefing",
+                                interactive,
+                                window,
+                                cx,
+                            ),
+                        )
+                    }),
             )
             .child(
                 column()
@@ -567,7 +650,18 @@ impl Portal {
                             .child("OPERATION CONTROLS"),
                     )
                     .child(disabled("Run operation", Tone::Success))
-                    .child(disabled("Edit operation", Tone::Plain)),
+                    .child(if !preview && self.live == Live::Samples {
+                        self.control(
+                            button(Tone::Plain).child("Edit operation"),
+                            Action::EditOperation(op.id),
+                            "Edit operation",
+                            interactive,
+                            window,
+                            cx,
+                        )
+                    } else {
+                        disabled("Edit operation", Tone::Plain).into_any_element()
+                    }),
             )
     }
 
@@ -619,13 +713,13 @@ impl Portal {
             .child(self.select_control(select, false, window, cx))
     }
 
-    pub(super) fn creator(
+    pub(super) fn operation_form(
         &mut self,
         layout: Layout,
         window: &mut Window,
         cx: &mut Context<Self>,
     ) -> Div {
-        let compact = layout.compact();
+        let compact = layout.width <= 590.;
         let section = |title, subtitle, content| form_section(title, subtitle, content, layout);
         let mission = column()
             .gap(u(16.))
@@ -750,7 +844,7 @@ impl Portal {
             }
         }
         let organization = column().gap(u(14.)).child(org).child(chips);
-        let footer = row()
+        let extras = row()
             .flex_wrap()
             .justify_between()
             .gap(u(12.))
@@ -765,21 +859,8 @@ impl Portal {
                     .child("Announce operation in channel · Not connected")
                     .child(disabled("#Operations", Tone::Quiet)),
             )
-            .child(
-                row()
-                    .flex_wrap()
-                    .gap(u(10.))
-                    .child(disabled("Save as template", Tone::Plain))
-                    .child(self.button(Action::Preview, "Preview", Tone::Plain, window, cx))
-                    .child(self.button(
-                        Action::Publish,
-                        "Publish operation",
-                        Tone::Primary,
-                        window,
-                        cx,
-                    )),
-            );
-        let shell = panel()
+            .child(disabled("Save as template", Tone::Plain));
+        column()
             .child(section(
                 "Mission",
                 "Give your operation a clear objective.",
@@ -797,50 +878,7 @@ impl Portal {
                 "Optional affiliations. The preview does not read from the organisation directory.",
                 organization,
             ))
-            .when(!self.creator_notice.is_empty(), |el| {
-                el.child(
-                    div()
-                        .px(u(26.))
-                        .pt(u(15.))
-                        .text_color(rgb(RED))
-                        .child(self.creator_notice),
-                )
-            })
-            .child(footer);
-        column()
-            .mx_auto()
-            .w_full()
-            .max_w(u(1790.))
-            .px(u(if compact {
-                11.
-            } else {
-                layout.vw(0.057, 18., 109.)
-            }))
-            .pt(u(layout.vw(0.03, 20., 54.)))
-            .pb(u(40.))
-            .gap(u(16.))
-            .child(
-                row()
-                    .flex_wrap()
-                    .gap(u(12.))
-                    .justify_between()
-                    .child(self.control(
-                        row().text_color(rgb(0xb3ceff)).child("← Operations"),
-                        Action::Go(Route::Operations),
-                        "Back to Operations",
-                        true,
-                        window,
-                        cx,
-                    ))
-                    .child(
-                        div()
-                            .text_color(rgb(MUTED))
-                            .text_size(u(13.))
-                            .child("Preview · changes only affect this page session"),
-                    ),
-            )
-            .when(!self.notice.is_empty(), |el| el.child(self.notice_banner()))
-            .child(shell)
+            .child(extras)
     }
 
     pub(super) fn signup_dialog(
@@ -1013,14 +1051,31 @@ fn form_section(title: &'static str, subtitle: &'static str, content: Div, layou
         .child(content.flex_1())
 }
 
-fn briefing(op: &Operation, layout: Layout) -> Div {
+fn affiliation(op: &Operation) -> String {
+    let mut affiliations = op
+        .affiliations
+        .iter()
+        .flatten()
+        .copied()
+        .collect::<Vec<_>>();
+    if op.affiliations[0].is_some() {
+        format!("{} for: {}", op.kind, affiliations.join(" · "))
+    } else {
+        if !op.branch.is_empty() {
+            affiliations.insert(0, op.branch);
+        }
+        affiliations.join(" · ")
+    }
+}
+
+fn briefing_facts(op: &Operation) -> [(&'static str, String, String); 6] {
     let roles = op
         .roles
         .iter()
         .map(|r| r.name.as_str())
         .collect::<Vec<_>>()
         .join(", ");
-    let facts = [
+    [
         (
             "calendar",
             "When".into(),
@@ -1043,7 +1098,26 @@ fn briefing(op: &Operation, layout: Layout) -> Div {
         ("headset", "Voice channel".into(), blank(&op.voice).into()),
         ("crew", "Roles".into(), blank(&roles).into()),
         ("clock", "Signups close".into(), op.cutoff.clone()),
-    ];
+    ]
+}
+
+impl Operation {
+    pub(super) fn briefing_text(&self) -> String {
+        let mut facts = briefing_facts(self)
+            .map(|(_, label, value)| format!("{label}: {value}"))
+            .join("\n");
+        if !self.description.is_empty() {
+            facts.push_str(&format!("\n\nDescription\n{}", self.description));
+        }
+        if !self.attention.is_empty() {
+            facts.push_str(&format!("\n\nAttention\n{}", self.attention));
+        }
+        format!("{}\n\n{facts}", self.title)
+    }
+}
+
+fn briefing(op: &Operation, layout: Layout) -> Div {
+    let facts = briefing_facts(op);
     let mut grid = column().gap(u(19.));
     for group in facts.chunks(if layout.compact() { 1 } else { 2 }) {
         let mut pair = div().flex().gap(u(10.));
